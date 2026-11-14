@@ -2,7 +2,7 @@
 
 **Phase 1 accepted by the owner on 2026-11-14** and merged to `main` (PR #1, `9c7b45e`). **Phase 2a accepted by the owner on 2026-11-14** (gate 2 passed). The owner then answered every decision one by one (D-63): keep one role per member; team management all-corporation only; MFA gate = already-enrolled authenticator (built as a 24-hour factor-age rule, D-62, ninth migration); keep the conservative Viewer default; keep the storage read policy; the owner will create a staging Supabase project in `ca-central-1`; Google OAuth later with the real domain. The branch is not yet merged to `main`.
 
-**Last updated:** 2026-11-14 · **Phase:** 2a (Authentication and tenant security) · **Branch:** `phase-2a-auth-tenant-security` · **State:** built and verified locally; **OWNER STOP GATE 2** (cross-tenant results). Phase 2b has not started. **GitHub Actions run 43609774977 on the pushed branch: `verify`, `database` (pgTAP, types drift, all integration tests) and `e2e` all success.** Branch pushed for CI only; no PR opened.
+**Last updated:** 2026-11-14 · **Phase:** 2a (Authentication and tenant security) · **Branch:** `phase-2a-auth-tenant-security` · **State:** built and verified locally; **OWNER STOP GATE 2** (cross-tenant results). Phase 2b has not started. **GitHub Actions run 43630258547 (after the MFA change; the earlier green run was 43609774977) on the pushed branch: `verify`, `database` (pgTAP, types drift, all integration tests) and `e2e` all success.** Branch pushed for CI only; no PR opened.
 
 ## Owner decisions in force (carried from Phase 0; still true)
 
