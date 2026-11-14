@@ -1,0 +1,1 @@
+{ "extends": "@northledger/config/tsconfig.base.json", "include": ["src"] }
