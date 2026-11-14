@@ -231,10 +231,14 @@ begin
   return v_closing;
 end $$;
 
--- Reopen the LATEST closed year (reason required): the same mechanism in reverse. The closing entry is reversed by a new
--- entry dated at the year end; months stay locked afterwards, each is unlocked on its own (with a reason) when needed.
+-- Reopen a closed year (reason required): the same mechanism in reverse. The closing entry is reversed by a new entry dated at
+-- the year end; months stay locked afterwards, each is unlocked on its own (with a reason) when needed. By DEFAULT only the
+-- latest closed year can be reopened; an EARLIER closed year needs the explicit p_allow_earlier_year = true (owner decision:
+-- closed stays the default, reopening the past is an option). Later years' closing entries stay valid: each closes only its own
+-- year's revenue and expense. The Owner is notified and the audit row records that an earlier year was reopened.
 create function workflow.reopen_fiscal_year(
-  p_actor_user_id uuid, p_corporation_id uuid, p_fiscal_year_id uuid, p_client_request_id uuid, p_reason text
+  p_actor_user_id uuid, p_corporation_id uuid, p_fiscal_year_id uuid, p_client_request_id uuid, p_reason text,
+  p_allow_earlier_year boolean default false
 ) returns uuid language plpgsql security definer set search_path = '' as $$
 declare
   v_ws uuid;
@@ -244,6 +248,7 @@ declare
   v_closing uuid := gen_random_uuid();
   v_old_entry uuid;
   v_lines jsonb;
+  v_earlier boolean;
 begin
   select g.workspace_id into v_ws from private.workflow_gate(p_actor_user_id, p_corporation_id, 'year.close') g;
   if p_client_request_id is null then
@@ -276,9 +281,11 @@ begin
   if v_year.status <> 'closed' then
     raise exception 'This fiscal year is not closed.' using errcode = '23505';
   end if;
-  if exists (select 1 from ledger.fiscal_years fy where fy.corporation_id = p_corporation_id
-             and fy.start_date > v_year.start_date and fy.status = 'closed') then
-    raise exception 'Only the latest closed fiscal year can be reopened.' using errcode = '22023';
+  v_earlier := exists (select 1 from ledger.fiscal_years fy where fy.corporation_id = p_corporation_id
+                       and fy.start_date > v_year.start_date and fy.status = 'closed');
+  if v_earlier and not coalesce(p_allow_earlier_year, false) then
+    raise exception 'Only the latest closed fiscal year is reopened by default. To reopen an earlier year, confirm it explicitly (p_allow_earlier_year).'
+      using errcode = '22023';
   end if;
   perform fp.id from ledger.fiscal_periods fp
    where fp.corporation_id = p_corporation_id and fp.fiscal_year_id = p_fiscal_year_id order by fp.period_start for update;
@@ -300,7 +307,13 @@ begin
   end if;
   perform ledger.set_period_lock(p_actor_user_id, p_corporation_id, v_ws, v_last.id, true, 'year_close', p_reason);
   perform audit.write(p_actor_user_id, 'user', v_ws, p_corporation_id, 'fiscal_year.reopened', 'fiscal_year', p_fiscal_year_id::text,
-    null, pg_catalog.jsonb_build_object('reversed_entry_id', v_old_entry, 'reason', p_reason));
+    null, pg_catalog.jsonb_build_object('reversed_entry_id', v_old_entry, 'reason', p_reason, 'earlier_year', v_earlier));
+  if v_earlier then
+    perform private.notify_workspace_owner(v_ws, p_corporation_id, 'fiscal_year.reopened_earlier',
+      'An earlier closed fiscal year was reopened',
+      'The fiscal year ' || v_year.start_date || ' to ' || v_year.end_date || ' was reopened although later years are closed. Reason: '
+      || p_reason || '. Take advice from a certified CPA before changing a prior year.');
+  end if;
   return v_closing;
 end $$;
 
@@ -327,7 +340,7 @@ end $$;
 grant execute on function
   workflow.lock_period(uuid, uuid, uuid, text), workflow.unlock_period(uuid, uuid, uuid, text),
   workflow.relock_period(uuid, uuid, uuid, text),
-  workflow.close_fiscal_year(uuid, uuid, uuid, uuid, text), workflow.reopen_fiscal_year(uuid, uuid, uuid, uuid, text),
+  workflow.close_fiscal_year(uuid, uuid, uuid, uuid, text), workflow.reopen_fiscal_year(uuid, uuid, uuid, uuid, text, boolean),
   workflow.generate_fiscal_year(uuid, uuid, date, date)
   to service_role;
 

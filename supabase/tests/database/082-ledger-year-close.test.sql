@@ -1,7 +1,7 @@
 -- Phase 2b: closing and reopening fiscal years (ACCOUNTING-MODEL §4 rule 5): one transaction, through the ordinary
 -- post_entry (no exception), latest-year-only reopening, idempotent requests, role gating, no posting into a closed year.
 begin;
-select plan(60);
+select plan(70);
 
 select tests.build_world();
 select tests.install_ledger_example();
@@ -94,7 +94,7 @@ select is(pg_temp.probe_owner('delete from ledger.fiscal_year_closings'), '42501
 -- ── close year 2, then the reopen rules ────────────────────────────────────────────────────────────────────────────────
 select tests.login_as_service();
 select lives_ok(format($f$select workflow.close_fiscal_year(%L, %L, %L, %L)$f$, tests.u('alice'), tests.corp('A1'), pg_temp.fy(1), md5('c2')::uuid), 'year 2 closes once year 1 is closed');
-select throws_ok(format($f$select workflow.reopen_fiscal_year(%L, %L, %L, gen_random_uuid(), 'need to adjust')$f$, tests.u('alice'), tests.corp('A1'), pg_temp.fy(0)), '22023', null, 'only the latest closed year can be reopened');
+select throws_ok(format($f$select workflow.reopen_fiscal_year(%L, %L, %L, gen_random_uuid(), 'need to adjust')$f$, tests.u('alice'), tests.corp('A1'), pg_temp.fy(0)), '22023', null, 'by default only the latest closed year can be reopened (closed stays closed unless explicitly allowed)');
 select throws_ok(format($f$select workflow.reopen_fiscal_year(%L, %L, %L, gen_random_uuid(), 'need to adjust')$f$, tests.u('dave'), tests.corp('A1'), pg_temp.fy(1)), '42501', null, 'a Bookkeeper cannot reopen');
 select throws_ok(format($f$select workflow.reopen_fiscal_year(%L, %L, %L, gen_random_uuid(), 'x')$f$, tests.u('alice'), tests.corp('A1'), pg_temp.fy(1)), '22023', null, 'reopening needs a reason');
 create temp table reopen2 as select workflow.reopen_fiscal_year(tests.u('alice'), tests.corp('A1'), pg_temp.fy(1), md5('r2')::uuid, 'auditor found an error') as id;
@@ -125,6 +125,22 @@ select is((select closing_entry_id from ledger.fiscal_years where corporation_id
 select tests.login_as_service();
 select lives_ok(format($f$select workflow.reopen_fiscal_year(%L, %L, %L, gen_random_uuid(), 'reopening an empty year')$f$,
   tests.u('alice'), tests.corp('A1'), pg_temp.fy(2)), 'reopening a year that has no closing entry posts no reversal');
+-- the explicit option: reopen an EARLIER closed year (year 2 is closed), then unlock one of its months, relock, re-close
+select lives_ok(format($f$select workflow.reopen_fiscal_year(%L, %L, %L, gen_random_uuid(), 'prior-year correction', true)$f$, tests.u('alice'), tests.corp('A1'), pg_temp.fy(0)),
+  'with the explicit flag an earlier closed year can be reopened');
+select tests.logout();
+select is((select status from ledger.fiscal_years where id = pg_temp.fy(0)), 'open', 'the earlier year is open');
+select is((select status from ledger.fiscal_years where id = pg_temp.fy(1)), 'closed', 'while the later year stays closed with its closing entry intact');
+select is(pg_temp.bal('revenue_services', pg_temp.fy_start(0), pg_temp.fy_end(0)), -1000.00, 'the earlier year''s revenue balance is restored by the reversal');
+select is((select count(*)::int from public.notifications where kind = 'fiscal_year.reopened_earlier' and user_id = tests.u('alice')), 1, 'the Owner was notified that an earlier year was reopened');
+select tests.login_as_service();
+select lives_ok(format($f$select workflow.unlock_period(%L, %L, %L, 'correct a prior-year month')$f$, tests.u('alice'), tests.corp('A1'), pg_temp.nth_period(0, 0)), 'a month of the reopened earlier year can now be unlocked');
+select lives_ok(format($f$select workflow.relock_period(%L, %L, %L, 'done')$f$, tests.u('alice'), tests.corp('A1'), pg_temp.nth_period(0, 0)), 'and relocked');
+select lives_ok(format($f$select workflow.close_fiscal_year(%L, %L, %L, gen_random_uuid())$f$, tests.u('alice'), tests.corp('A1'), pg_temp.fy(0)), 'the earlier year is closed again');
+select tests.logout();
+select is(pg_temp.bal('revenue_services', pg_temp.fy_start(0), pg_temp.fy_end(0)), 0.00, 'and its revenue is closed to zero again');
+select is((select status from ledger.fiscal_years where id = pg_temp.fy(0)), 'closed', 'and it is closed');
+select tests.login_as_service();
 select throws_ok(format($f$select workflow.generate_fiscal_year(%L, %L, %L)$f$, tests.u('alice'), tests.corp('A1'), pg_temp.fy_end(1) + 400), '22023', null, 'a fiscal year that leaves a gap is refused');
 select throws_ok(format($f$select workflow.generate_fiscal_year(%L, %L, %L)$f$, tests.u('alice'), tests.corp('A1'), pg_temp.fy_start(1) + 10), '23P01', null, 'an overlapping fiscal year is refused by the exclusion constraint');
 select throws_ok(format($f$select workflow.generate_fiscal_year(%L, %L, %L)$f$, tests.u('dave'), tests.corp('A1'), pg_temp.fy_end(1) + 1), '42501', null, 'a Bookkeeper cannot generate fiscal years');

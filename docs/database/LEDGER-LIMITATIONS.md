@@ -21,7 +21,7 @@ Known limits of the ledger as built. Each one is either a deliberate scope cut, 
 
 ## Behaviour to confirm with the owner
 
-12. **Months stay locked after a reopen**; a month of a closed year cannot be unlocked (reopen the year first); years close in order and only the latest closed year reopens.
+12. **Months stay locked after a reopen**; a month of a closed year cannot be unlocked directly (reopen the year first); years close in order; **the latest closed year reopens by default, an earlier one only with the explicit `p_allow_earlier_year` flag** (owner decision at the 2b gate). Owner-confirmed.
 13. **Owner and Admin (not Accountant) can generate fiscal years**, with any end date that is a legal year length and contiguous with an existing year.
 14. **Creating a corporation fails if ledger provisioning fails** (the trigger is in the same transaction).
 15. **`report.read` exposes raw lines**, including payroll and shareholder-loan lines, to every holder (Owner, Admin, Bookkeeper, Accountant). Viewers read only the chart, years and periods (`report.read_limited`). A finer split (for example Bookkeeper without payroll lines) is a Phase 4 decision.

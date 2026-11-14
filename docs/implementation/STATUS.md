@@ -2,7 +2,7 @@
 
 **Phase 1 accepted by the owner on 2026-11-14** and merged to `main` (PR #1, `9c7b45e`). **Phase 2a accepted by the owner on 2026-11-14** (gate 2 passed). The owner then answered every decision one by one (D-63): keep one role per member; team management all-corporation only; MFA gate = already-enrolled authenticator (built as a 24-hour factor-age rule, D-62, ninth migration); keep the conservative Viewer default; keep the storage read policy; the owner will create a staging Supabase project in `ca-central-1`; Google OAuth later with the real domain. **Phase 2a was merged to `main` (PR #2, `c2c6748`).**
 
-**Last updated:** 2026-11-14 · **Phase:** 2b (Ledger primitives, database only) · **Branch:** `phase-2b-ledger-primitives` (cut from `main` at the merge of Phase 2a, `c2c6748`) · **State:** built and verified locally; **OWNER STOP GATE (end of 2b)**: invariant, isolation and concurrency evidence below. No Phase 3 work started. **GitHub Actions run 43653637360 on the pushed branch (commit before this note): `verify`, `database` (pgTAP, types drift, all integration tests incl. the concurrency file) and `e2e` (53 tests) all success.** Branch pushed for CI only; no PR; nothing merged.
+**Last updated:** 2026-11-14 · **Phase:** 2b (Ledger primitives, database only; owner change applied: reopen of earlier closed years) · **Branch:** `phase-2b-ledger-primitives` (cut from `main` at the merge of Phase 2a, `c2c6748`) · **State:** built and verified locally; **OWNER STOP GATE (end of 2b)**: invariant, isolation and concurrency evidence below. No Phase 3 work started. **GitHub Actions run 43653637360 on the pushed branch (commit before this note): `verify`, `database` (pgTAP, types drift, all integration tests incl. the concurrency file) and `e2e` (53 tests) all success.** Branch pushed for CI only; no PR; nothing merged.
 
 ## Owner decisions in force (carried from Phase 0; still true)
 
@@ -22,7 +22,7 @@
 
 | Check | Result |
 |---|---|
-| `pnpm exec supabase db reset` then `pnpm test:db` | 13 files, **603 assertions pass** (337 from 2a, 266 new: catalog 36 total, ledger isolation 58, posting and locks 108, year close 60, calendar 30). Also passes on the database as the integration run leaves it (no reset) |
+| `pnpm exec supabase db reset` then `pnpm test:db` | 13 files, **613 assertions pass** (337 from 2a, 276 new: catalog 36 total, ledger isolation 58, posting and locks 108, year close 70, calendar 30). Also passes on the database as the integration run leaves it (no reset) |
 | `pnpm test:integration` | **68 HTTP tests** (15 in `ledger-concurrency.test.ts`) + 21 API handler tests pass; the concurrency file passed 10 consecutive runs before the last additions (the parallel close/reopen test was added after Review 12 and has run in the full suite once) |
 | `pnpm check:db-types`, `pnpm verify` | types match; format, typecheck, lint, unit and build pass |
 | `pnpm test:e2e --grep-invert screenshot` (the CI form) | 53 pass after a rebuild with the stack env exported. A first local run failed 28 tests because this worktree has no git-ignored `apps/web/.env.local` and the build had no Supabase URL: environment, not code (the failing ones were exactly the server-login flows) |
@@ -84,7 +84,7 @@ Screenshots: 108 in `apps/web/test-results/screens/` (git-ignored). I opened 8 d
 
 | Check | Result |
 |---|---|
-| `pnpm exec supabase db reset` then `pnpm test:db` | 13 files, **603 assertions pass** (337 from 2a, 266 new: catalog 36 total, ledger isolation 58, posting and locks 108, year close 60, calendar 30). Also passes on the database as the integration run leaves it (no reset) |
+| `pnpm exec supabase db reset` then `pnpm test:db` | 13 files, **613 assertions pass** (337 from 2a, 276 new: catalog 36 total, ledger isolation 58, posting and locks 108, year close 70, calendar 30). Also passes on the database as the integration run leaves it (no reset) |
 | `pnpm test:integration` | **68 HTTP tests** (15 in `ledger-concurrency.test.ts`) + 21 API handler tests pass; the concurrency file passed 10 consecutive runs before the last additions (the parallel close/reopen test was added after Review 12 and has run in the full suite once) |
 | `pnpm check:db-types`, `pnpm verify` | types match; format, typecheck, lint, unit and build pass |
 | `pnpm test:e2e --grep-invert screenshot` (the CI form) | 53 pass after a rebuild with the stack env exported. A first local run failed 28 tests because this worktree has no git-ignored `apps/web/.env.local` and the build had no Supabase URL: environment, not code (the failing ones were exactly the server-login flows) |
@@ -129,7 +129,7 @@ Screenshots: 108 in `apps/web/test-results/screens/` (git-ignored). I opened 8 d
 
 ## Owner decisions
 
-**Phase 2b gate: please confirm or change** (all recorded as built; LEDGER-LIMITATIONS 12 to 16): (1) months stay locked after a reopen, a month of a closed year cannot be unlocked, years close in order and only the latest closed year reopens; (2) only the current and next fiscal year are provisioned, other dates are refused until a year is generated; (3) Owner and Admin (not Accountant) generate fiscal years; (4) the closing entry is computed in SQL, not in `packages/domain` (D-69); (5) creating a corporation fails if ledger provisioning fails; (6) `report.read` shows raw payroll and shareholder-loan lines to Owner, Admin, Bookkeeper and Accountant; (7) the 53-week fiscal-year cap is unverified: a CPA question. Still open from 2a: creating the **staging Supabase project** in `ca-central-1`, the 24-hour MFA delay (D-62), Google OAuth at domain time.
+**Phase 2b gate: please confirm or change** (all recorded as built; LEDGER-LIMITATIONS 12 to 16): (1) **changed at the gate: an earlier closed year can be reopened with an explicit flag (default stays closed)**; months stay locked after a reopen, a month of a closed year is unlocked by reopening its year, years close in order; (2) only the current and next fiscal year are provisioned, other dates are refused until a year is generated; (3) Owner and Admin (not Accountant) generate fiscal years; (4) the closing entry is computed in SQL, not in `packages/domain` (D-69); (5) creating a corporation fails if ledger provisioning fails; (6) `report.read` shows raw payroll and shareholder-loan lines to Owner, Admin, Bookkeeper and Accountant; (7) the 53-week fiscal-year cap is unverified: a CPA question. Still open from 2a: creating the **staging Supabase project** in `ca-central-1`, the 24-hour MFA delay (D-62), Google OAuth at domain time.
 
 ## Known defects / caveats
 

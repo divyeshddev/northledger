@@ -675,6 +675,7 @@ export type Database = {
       reopen_fiscal_year: {
         Args: {
           p_actor_user_id: string;
+          p_allow_earlier_year?: boolean;
           p_client_request_id: string;
           p_corporation_id: string;
           p_fiscal_year_id: string;
