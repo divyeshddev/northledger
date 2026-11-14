@@ -455,3 +455,25 @@ Called after orientation and before any code. Summary of the advisor's reply (co
 | Honest UI | Implemented; keyboard test asserts the "not available" message and that the sidebar lists only Dashboard. |
 | CI and cloud resources | CI file written; push status in STATUS. No cloud resources created. |
 
+
+---
+
+## Review 6 — Phase 1 completion check (2026-11-13)
+
+Called after the work was committed, before declaring Phase 1 complete. Verdict: **not complete**; two exit criteria unmet at that moment. Summary of the reply (condensed, not verbatim):
+
+- **Blocking:** (1) "CI is green" not observed, and everything had run on Node 26 only; run the CI commands locally, check pnpm's engines against Node 22, push the phase branch and watch all jobs. (2) "Every shell page reviewed by screenshot" not met (7 of 66 viewed; Features, Pricing, About, Contact, Privacy, Terms, Login never opened); add open-state captures (drawers, dialog, select, date popover, toast, error forms, "not available" alert).
+- **Fix now:** `isoDateInZone` invalid-`Date` check was dead code (swallowed as a time-zone error); `MoneyInput` left the parent's old valid value beside a visible error; `quarterPeriods` produced a stub period for a mid-month start; Features copy overpromised GST/HST; axe ran only at desktop width with overlays closed.
+- **Record truthfully:** screenshot counts differed between files; D-37 overstated the peer check; `tests/` dirs are untracked; undocumented departures (hand-written Radix vs shadcn CLI, drawer vs bottom nav, `apps/web/e2e`, `no-restricted-imports`); STATUS rewrite dropped the owner-decisions block.
+- **Disclose:** `pkill -f next-server` may have stopped other projects' Next servers; Docker images pulled; Corepack in `~/.local`; Supabase ports moved to 544xx; Playwright browser installed.
+
+### Resolutions to Review 6
+
+| Finding | Resolution |
+|---|---|
+| CI unobserved | Ran `pnpm install --frozen-lockfile` and the e2e command with `--grep-invert screenshot` locally (33 of 101 tests ran, so the flag is forwarded); pnpm 12.18.0 engines `node >=18`. Pushed `phase-1-foundation` (only): GitHub Actions run 43552555664, jobs `verify`, `e2e`, `database` all **success** (Node from `.nvmrc` = 22). |
+| Screenshots | 19 distinct captures of 84 opened and read, covering every route at least once (home, Features, Pricing, About, Contact, Privacy, Terms, Login, Register, Dashboard, gallery) and the open states. The other 65 are the same layouts at other widths/themes and were **not** individually viewed. Found and fixed: the select capture was taken before the list rendered (test timing, not a UI bug). |
+| Defects | All five fixed with tests: timezone `RangeError` ordering, `MoneyInput` clears the value on invalid text, quarters on month boundaries (D-49), Features copy, axe at 375 px and on open drawer/dialog/select/date popover/toast in both themes. The extra axe coverage found two real issues: the calendar's day buttons failed WCAG 2.5.3 label-in-name (fixed with an en-CA label) and an `aria-hidden-focus` report while a Radix Select is open (kept as a documented, test-scoped exemption after tabbing showed focus cannot leave the list). |
+| Records | D-37 corrected; D-48/D-49 added; STATUS rewritten with the owner-decisions block restored and disclosures added. |
+
+Rejected findings: none. The final edits were **not** shown to the advisor a second time.
