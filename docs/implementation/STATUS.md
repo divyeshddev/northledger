@@ -2,13 +2,96 @@
 
 **Phase 1 accepted by the owner on 2026-11-14** and merged to `main` (PR #1, `9c7b45e`). **Phase 2a accepted by the owner on 2026-11-14** (gate 2 passed). The owner then answered every decision one by one (D-63): keep one role per member; team management all-corporation only; MFA gate = already-enrolled authenticator (built as a 24-hour factor-age rule, D-62, ninth migration); keep the conservative Viewer default; keep the storage read policy; the owner will create a staging Supabase project in `ca-central-1`; Google OAuth later with the real domain. The branch is not yet merged to `main`.
 
-**Last updated:** 2026-11-14 · **Phase:** 2a (Authentication and tenant security) · **Branch:** `phase-2a-auth-tenant-security` · **State:** built and verified locally; **OWNER STOP GATE 2** (cross-tenant results). Phase 2b has not started. **GitHub Actions run 43630258547 (after the MFA change; the earlier green run was 43609774977) on the pushed branch: `verify`, `database` (pgTAP, types drift, all integration tests) and `e2e` all success.** Branch pushed for CI only; no PR opened.
+**Last updated:** 2026-11-15 · **Phase:** 2b (Ledger primitives, database only) · **Branch:** `phase-2b-ledger-primitives` (cut from `main` at the merge of Phase 2a, `c2c6748`) · **State:** built and verified locally; **OWNER STOP GATE (end of 2b)**: invariant, isolation and concurrency evidence below. No Phase 3 work started. Branch pushed for CI only; no PR; nothing merged.
 
 ## Owner decisions in force (carried from Phase 0; still true)
 
 - **Repository:** local git on `main` + private GitHub repo `divyeshddev/northledger`; one branch per phase.
 - **OQ-1** Canada region, free plan "wherever possible" (backups/PITR are Pro+ only; production plan decided before launch). **OQ-4/OQ-5** Sentry and Resend in the US (disclosed). **OQ-8** no CPA yet (gated features stay recordkeeping-only). **OQ-12** home hard-drive backup now, NAS later. **OQ-23** no new Accountant powers; every export and key screen carries "you are responsible for your filings; consult a certified CPA; NorthLedger facilitates and does not replace one" (implemented in the marketing footer and About page).
 - **OQ-6 / D-7** period locks: unlock and relock; unlocking never un-files a GST/HST return (OQ-24). **OQ-13/OQ-25** Phase 2 is split into **2a (security/tenancy, owner gate)** and **2b (ledger primitives, owner gate)**; `prompts/02` = 2a, `prompts/02b-ledger-primitives.md`, `prompts/04` updated. **OQ-21** postponed: foreign-currency screens, asset-sale postings. **OQ-15** Phase 1 tool installs approved (done: pnpm, Playwright Chromium, Supabase CLI as a devDependency; Expo CLI used through the throwaway spike only). **OQ-26** home-drive backup is on the lawyer-review list.
+
+## What exists now (Phase 2b, added on top of 2a)
+
+- **Ledger** (`supabase/migrations/20261114100900`, `20261115100000`, `20261115100100`; schema `ledger`, not exposed): `accounts`, `fiscal_years`, `fiscal_periods`, `period_lock_events` (trial-balance snapshot per lock), `fiscal_year_closings`, `journal_entries`, `journal_lines`, the `posting_sources` verifier registry, the `trial_balance` view. No API role has any DML; only `nl_workflow` functions write; posted rows are immutable even to the owner role.
+- **`ledger.post_entry`**: the single posting function (idempotent with a database-computed payload hash, strict line parsing, registry-decided restricted accounts, reversal mirror on every dimension, verifier hook, balance asserted in-function and by a deferred trigger).
+- **Workflows** (`workflow.*`, `service_role` only, actor re-verified in SQL): `lock_period`, `unlock_period`, `relock_period`, `close_fiscal_year`, `reopen_fiscal_year`, `generate_fiscal_year`. New corporations get 38 system accounts and two fiscal years from a trigger.
+- **Reusable**: `private.guard_period_locked` (period guard for dated source tables), `private.workflow_gate` (the actor gate every Phase 3+ workflow calls first), `ledger.reversal_lines`.
+- Design and limits: ACCOUNTING-MODEL §5.1, `docs/database/LEDGER-LIMITATIONS.md`, DECISIONS D-64 to D-73, FABLE-REVIEWS 10 and 11, `docs/architecture/LEDGER-EXPLAIN.md`.
+
+## Phase 2b evidence (all run on 2026-11-15, local stack, PostgreSQL 17.11)
+
+| Check | Result |
+|---|---|
+| `pnpm exec supabase db reset` then `pnpm test:db` | 13 files, **602 assertions pass** (337 from 2a, 265 new: catalog 35 total, ledger isolation 58, posting and locks 108, year close 60, calendar 30). Also passes on the database as the integration run leaves it (no reset) |
+| `pnpm test:integration` | **67 HTTP tests** (14 in `ledger-concurrency.test.ts`) + 21 API handler tests pass; the concurrency file passed 10 consecutive runs |
+| `pnpm check:db-types`, `pnpm verify` | types match; format, typecheck, lint, unit and build pass |
+| `pnpm test:e2e --grep-invert screenshot` (the CI form) | 53 pass after a rebuild with the stack env exported. A first local run failed 28 tests because this worktree has no git-ignored `apps/web/.env.local` and the build had no Supabase URL: environment, not code (the failing ones were exactly the server-login flows) |
+| Mutation checks | disabling the balance trigger, the immutability trigger or the line guard, or granting INSERT to `authenticated`, each fails the intended assertions (run by hand, not automated) |
+| Ledger `EXPLAIN` | 2.4 M lines, Owner of 60 corporations: report-shaped queries 1 to 18 ms with one InitPlan and a leading-column index condition; `post_entry` about 0.4 ms (LEDGER-EXPLAIN.md) |
+
+**Invariants proven (pgTAP, rolled-back transactions):** every posted entry balances and an unbalanced or malformed payload persists nothing; ledger rows cannot be updated, deleted or truncated by any role (owner included) and no role can insert directly; the same key posts once, a different payload under the same key is rejected, a legitimate repeat on its own source row posts; nothing posts into a locked period or closed year (no exception for any entry kind); unlock then post then relock writes lock, unlock and relock events with snapshots; close posts its closing entry through `post_entry` and reopen reverses it; `allow_manual_posting = false` accounts refuse free-form entries and shareholder-loan lines need `shareholder_id`; ledger tables are tenant-isolated for every role (two workspaces, three corporations, scoped members, Viewer, anon, secret key); views are `security_invoker`; the trial balance sums to zero after scripted sequences. **Concurrency (real parallel connections and PostgREST):** 50 parallel posts with one key produce one entry; payload races never create a second entry; 20 post-versus-lock and 10 post-versus-unlock races never land a post in a locked period (the snapshot equals the settled ledger); parallel numbering is gapless including after refused posts; a close racing posts leaves every revenue and expense account of the year at zero; a line cannot be appended to an entry posted by an earlier transaction.
+
+**Fable (Reviews 10 and 11):** design consult before the SQL; code review after the tests had already run (the prompt asked for before: stated honestly in Review 11). Review 11 found four things fixed before this gate: reversals mirrored only account and amount (now every dimension, one `reversal_lines` builder), the period guard silently skipped deletes, the actor gate skipped read-only checks for read capabilities, the benchmark script was unguarded. The completion consult follows in the hand-off. One defect was found by the Node test, not by Fable (the deferred trigger could not run at COMMIT under `service_role`, D-64).
+
+## What exists now (Phase 2a)
+
+- **Database** (`supabase/migrations/`, 8 files): profiles, workspaces, members, corporations, `corporation_members` (effective access), invitations, entitlements, notifications, documents, append-only partitioned audit log, platform staff and support grants (tables plus owner approve/revoke), rate limits, `ref.role_capabilities` seeded from the TypeScript matrix, table classes, the Data API guard pattern, a private `documents` bucket with a tenant-aware read policy. RLS on every table; definer functions owned by the non-bypass role `nl_definer`; default privileges revoked. Deployed truth: `docs/security/RLS-POLICIES.md`.
+- **API** (`apps/web/src/app/api/v1`, 19 routes): guards `withPublic/withUser/withWorkspace/withTenant`, tenant resolution (404 for ids that are not yours), role checks, shared Zod schemas, error format, Postgres-backed rate limits, CSRF check for cookie sessions, document upload/finalize/download, audit-log read.
+- **Web**: real register, confirm-by-email, login (password, magic link, TOTP step), forgot/reset password, logout, onboarding, app shell with corporation switcher, team page (members, invitations, roles), security page (TOTP enrolment), invitation acceptance, responsibility notice. CSP with per-request nonce and security headers.
+- **Permission matrix** in one place: `packages/domain/src/permissions/matrix.ts`.
+
+## Verified (all exit 0 on 2026-11-14, local Supabase stack, PostgreSQL 17.11)
+
+| Check | Result |
+|---|---|
+| `pnpm verify` (format, typecheck, lint, unit, build) | pass (domain 82, validation 9, web 20, design-tokens 55, api-client 2) |
+| `pnpm exec supabase db reset` then `pnpm test:db` (pgTAP) | 9 files, **337 assertions pass** on a fresh database (incl. 14 for the MFA gate) |
+| `pnpm check:db-types` | generated types match the schema |
+| `pnpm test:integration` | **52 HTTP tests** (Auth, PostgREST, Storage, Realtime, real TOTP, cross-tenant, removed member with a pre-removal token, matrix drift) + **21 API handler tests** pass |
+| `pnpm build` + `pnpm check:bundle` | no secret key material in 31 client files; the scan fails on a planted secret (checked) |
+| `pnpm test:e2e` | **145 pass** (3 consecutive local runs, and in CI minus screenshots): 7 real sign-in flows (password login, logout and redirect, sign-in audited, password reset by email from Mailpit, magic link, reused link, TOTP enrolment in the UI and TOTP step at login), axe (WCAG 2.2 A/AA) on public, signed-in and onboarding pages in both themes, mobile width, overlays, keyboard, CSP header and no CSP console violations |
+| Spikes 1 to 8 | run; results in DECISIONS D-50 to D-57 |
+| Browser pane | registered, confirmed by email, onboarded, viewed dashboard, team and security (QR renders under the CSP) at desktop, and mobile light |
+
+Screenshots: 108 in `apps/web/test-results/screens/` (git-ignored). I opened 8 distinct ones in this phase (onboarding mobile, team desktop, app drawer, plus the live pages above); the rest were not individually viewed.
+
+## Not done / not verified
+
+- **Nothing was run against a hosted Supabase project** (stop gate 4): hosted function ownership, `SET true` role grants, exposed schemas, JWT keys and Auth settings are unverified (SECURITY-LIMITATIONS, LEDGER-LIMITATIONS 20).
+- **Ledger limits** are in `docs/database/LEDGER-LIMITATIONS.md` (20 items). The ones that matter most: `postgres` can disable triggers (detective test only); dimension columns have no foreign keys yet; no `/api/v1` route reaches the ledger and `NL010`-`NL013` are not in the API error map; only the current and next fiscal year exist and nothing generates more; fiscal years are capped at 53 weeks, a limit recalled and **unverified**; EXPLAIN covers 2.4 M lines, not 10^8.
+- No business workflow, screen or free-form `post_adjustment` exists (Phase 3 onward). The example workflow used by the tests lives in test helpers, not in a migration.
+- Email delivery of invitations (Phase 7); document download audit; staff support request path; malware scanning; a manual screen-reader pass.
+- The mutation checks were run by hand and are not in CI.
+- Phase 2a items still open: the staging Supabase project, the 24-hour MFA duration (D-62), Google OAuth at domain time.
+
+## Owner decisions in force (carried from Phase 0; still true)
+
+- **Repository:** local git on `main` + private GitHub repo `divyeshddev/northledger`; one branch per phase.
+- **OQ-1** Canada region, free plan "wherever possible" (backups/PITR are Pro+ only; production plan decided before launch). **OQ-4/OQ-5** Sentry and Resend in the US (disclosed). **OQ-8** no CPA yet (gated features stay recordkeeping-only). **OQ-12** home hard-drive backup now, NAS later. **OQ-23** no new Accountant powers; every export and key screen carries "you are responsible for your filings; consult a certified CPA; NorthLedger facilitates and does not replace one" (implemented in the marketing footer and About page).
+- **OQ-6 / D-7** period locks: unlock and relock; unlocking never un-files a GST/HST return (OQ-24). **OQ-13/OQ-25** Phase 2 is split into **2a (security/tenancy, owner gate)** and **2b (ledger primitives, owner gate)**; `prompts/02` = 2a, `prompts/02b-ledger-primitives.md`, `prompts/04` updated. **OQ-21** postponed: foreign-currency screens, asset-sale postings. **OQ-15** Phase 1 tool installs approved (done: pnpm, Playwright Chromium, Supabase CLI as a devDependency; Expo CLI used through the throwaway spike only). **OQ-26** home-drive backup is on the lawyer-review list.
+
+## What exists now (Phase 2b, added on top of 2a)
+
+- **Ledger** (`supabase/migrations/20261114100900`, `20261115100000`, `20261115100100`; schema `ledger`, not exposed): `accounts`, `fiscal_years`, `fiscal_periods`, `period_lock_events` (trial-balance snapshot per lock), `fiscal_year_closings`, `journal_entries`, `journal_lines`, the `posting_sources` verifier registry, the `trial_balance` view. No API role has any DML; only `nl_workflow` functions write; posted rows are immutable even to the owner role.
+- **`ledger.post_entry`**: the single posting function (idempotent with a database-computed payload hash, strict line parsing, registry-decided restricted accounts, reversal mirror on every dimension, verifier hook, balance asserted in-function and by a deferred trigger).
+- **Workflows** (`workflow.*`, `service_role` only, actor re-verified in SQL): `lock_period`, `unlock_period`, `relock_period`, `close_fiscal_year`, `reopen_fiscal_year`, `generate_fiscal_year`. New corporations get 38 system accounts and two fiscal years from a trigger.
+- **Reusable**: `private.guard_period_locked` (period guard for dated source tables), `private.workflow_gate` (the actor gate every Phase 3+ workflow calls first), `ledger.reversal_lines`.
+- Design and limits: ACCOUNTING-MODEL §5.1, `docs/database/LEDGER-LIMITATIONS.md`, DECISIONS D-64 to D-73, FABLE-REVIEWS 10 and 11, `docs/architecture/LEDGER-EXPLAIN.md`.
+
+## Phase 2b evidence (all run on 2026-11-15, local stack, PostgreSQL 17.11)
+
+| Check | Result |
+|---|---|
+| `pnpm exec supabase db reset` then `pnpm test:db` | 13 files, **602 assertions pass** (337 from 2a, 265 new: catalog 35 total, ledger isolation 58, posting and locks 108, year close 60, calendar 30). Also passes on the database as the integration run leaves it (no reset) |
+| `pnpm test:integration` | **67 HTTP tests** (14 in `ledger-concurrency.test.ts`) + 21 API handler tests pass; the concurrency file passed 10 consecutive runs |
+| `pnpm check:db-types`, `pnpm verify` | types match; format, typecheck, lint, unit and build pass |
+| `pnpm test:e2e --grep-invert screenshot` (the CI form) | 53 pass after a rebuild with the stack env exported. A first local run failed 28 tests because this worktree has no git-ignored `apps/web/.env.local` and the build had no Supabase URL: environment, not code (the failing ones were exactly the server-login flows) |
+| Mutation checks | disabling the balance trigger, the immutability trigger or the line guard, or granting INSERT to `authenticated`, each fails the intended assertions (run by hand, not automated) |
+| Ledger `EXPLAIN` | 2.4 M lines, Owner of 60 corporations: report-shaped queries 1 to 18 ms with one InitPlan and a leading-column index condition; `post_entry` about 0.4 ms (LEDGER-EXPLAIN.md) |
+
+**Invariants proven (pgTAP, rolled-back transactions):** every posted entry balances and an unbalanced or malformed payload persists nothing; ledger rows cannot be updated, deleted or truncated by any role (owner included) and no role can insert directly; the same key posts once, a different payload under the same key is rejected, a legitimate repeat on its own source row posts; nothing posts into a locked period or closed year (no exception for any entry kind); unlock then post then relock writes lock, unlock and relock events with snapshots; close posts its closing entry through `post_entry` and reopen reverses it; `allow_manual_posting = false` accounts refuse free-form entries and shareholder-loan lines need `shareholder_id`; ledger tables are tenant-isolated for every role (two workspaces, three corporations, scoped members, Viewer, anon, secret key); views are `security_invoker`; the trial balance sums to zero after scripted sequences. **Concurrency (real parallel connections and PostgREST):** 50 parallel posts with one key produce one entry; payload races never create a second entry; 20 post-versus-lock and 10 post-versus-unlock races never land a post in a locked period (the snapshot equals the settled ledger); parallel numbering is gapless including after refused posts; a close racing posts leaves every revenue and expense account of the year at zero; a line cannot be appended to an entry posted by an earlier transaction.
+
+**Fable (Reviews 10 and 11):** design consult before the SQL; code review after the tests had already run (the prompt asked for before: stated honestly in Review 11). Review 11 found four things fixed before this gate: reversals mirrored only account and amount (now every dimension, one `reversal_lines` builder), the period guard silently skipped deletes, the actor gate skipped read-only checks for read capabilities, the benchmark script was unguarded. The completion consult follows in the hand-off. One defect was found by the Node test, not by Fable (the deferred trigger could not run at COMMIT under `service_role`, D-64).
 
 ## What exists now (Phase 2a)
 
@@ -43,9 +126,11 @@ Screenshots: 108 in `apps/web/test-results/screens/` (git-ignored). I opened 8 d
 
 ## Owner decisions
 
-All Phase 2a decisions are answered (D-63). Still open for the owner: **the 24-hour MFA delay** (D-62: confirm the duration; a thief can still wait a day, and only the Supabase email tells the holder); creating the **staging Supabase project** in `ca-central-1` (then I verify the hosted-only items: function ownership, exposed schemas, JWT signing keys, Auth settings, the MFA-enrolled email); the Google OAuth client at domain time.
+**Phase 2b gate: please confirm or change** (all recorded as built; LEDGER-LIMITATIONS 12 to 16): (1) months stay locked after a reopen, a month of a closed year cannot be unlocked, years close in order and only the latest closed year reopens; (2) only the current and next fiscal year are provisioned, other dates are refused until a year is generated; (3) Owner and Admin (not Accountant) generate fiscal years; (4) the closing entry is computed in SQL, not in `packages/domain` (D-69); (5) creating a corporation fails if ledger provisioning fails; (6) `report.read` shows raw payroll and shareholder-loan lines to Owner, Admin, Bookkeeper and Accountant; (7) the 53-week fiscal-year cap is unverified: a CPA question. Still open from 2a: creating the **staging Supabase project** in `ca-central-1`, the 24-hour MFA delay (D-62), Google OAuth at domain time.
 
 ## Known defects / caveats
+
+- Ledger rows cannot be deleted by design, so integration runs leave ledger data (and test corporations) behind; pgTAP still passes on such a database (checked).
 
 - ESLint 10 plugin caveat (D-39); TypeScript 6.0.3 (D-38); Corepack shims in `~/.local/bin` (D-40).
 - Every page is now dynamically rendered (nonce CSP, D-58), so marketing pages lose static prerendering.
@@ -58,4 +143,4 @@ All Phase 1 items still apply. Phase 2a additionally: started the Colima VM (`co
 
 ## Next step
 
-Owner: read the hand-off report and `docs/security/SECURITY-LIMITATIONS.md`, then accept Phase 2a or list changes. Phase 2b (`prompts/02b-ledger-primitives.md`) starts in a new session after that, and only then any financial feature.
+Owner: read the Phase 2b hand-off, `docs/database/LEDGER-LIMITATIONS.md` and the seven confirmations above, then accept Phase 2b or list changes. Phase 3 (core business: onboarding, shareholders, clients, contracts, time, suppliers, documents) starts in a new session after that and builds the first workflows on `private.workflow_gate`, `ledger.post_entry` and `guard_period_locked`.
