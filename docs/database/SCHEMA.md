@@ -1,6 +1,6 @@
 # NorthLedger — Database Schema
 
-**Status: DRAFT v0.2 (Phase 0, reconciled with Fable reviews 1–2; awaiting owner approval).** PostgreSQL (Supabase). Spec Part 18 and "Added in v2" are the baseline; this document resolves every listed issue (section 9).
+**Status: Phase 0 draft v0.2, with Phase 2a overrides noted in [brackets] below; the deployed truth for identity, tenancy, audit and storage is `supabase/migrations/` and `docs/security/RLS-POLICIES.md`.** PostgreSQL (Supabase). Spec Part 18 and "Added in v2" are the baseline; this document resolves every listed issue (section 9).
 
 ## 1. Conventions
 
@@ -22,7 +22,7 @@
 
 | Schema | Contents | Exposed via Data API | USAGE | EXECUTE (functions) |
 |---|---|---|---|---|
-| `public` | tenant tables, `security_invoker` report views, **user-callable** RPCs (actor = `auth.uid()`, no actor parameter) | yes | anon: none; authenticated: yes | only allowlisted RPCs → `authenticated` |
+| `public` | tenant tables, `security_invoker` report views, **user-callable** RPCs (actor = the verified claim subject via `private.current_user_id()`, no actor parameter) | yes | anon: schema USAGE only (no object grants); authenticated: yes | only allowlisted RPCs → `authenticated` [Phase 2a: 16 RPCs, pinned by the catalog test] |
 | `workflow` | server-called workflow RPC wrappers (take `p_actor_user_id`, `p_corporation_id`) | yes (required: the server calls via PostgREST with the secret key) | service_role only | `service_role` only |
 | `ledger` | accounts, fiscal years/periods, journal tables, `post_entry`, ledger views | **no** | function owner only | `post_entry` owner-only (called by `workflow.*` definer wrappers) |
 | `private` | RLS helpers (`corporations_with`, `workspaces_with`, `current_actor`, `safe_uuid`), sync triggers | no | `authenticated` (needed to evaluate policies), no anon | helpers → `authenticated` only (stable, read-only) |
@@ -33,7 +33,7 @@
 | `ops` | `job_runs`, `job_queue`, change counters, rate-limit store | no | service_role | service_role |
 | `storage`, `auth`, `vault` | Supabase-managed | per Supabase | — | — |
 
-The Data API exposed-schema setting (config key and default) was **not retrievable from the official docs (UNVERIFIED)**; Phase 2 spike confirms it from the project settings and adds a CI test that the live exposed list equals this table.
+**[Phase 2a, D-50]** The exposed list is `[api] schemas` in `supabase/config.toml` (local; hosted: project Data API settings, unverified). In 2a the live list is exactly `public, workflow` (`graphql_public` removed; `support` is added with the admin panel in Phase 7). `tests/integration/src/stack-and-claims.test.ts` asserts it over HTTP.
 
 ## 2. Entity-relationship diagram (core)
 
@@ -86,7 +86,7 @@ erDiagram
 | `profiles` | `id uuid PK = auth.users.id`, `full_name`, `email`, `avatar_url`, `timezone`, `locale` | Created by trigger on `auth.users`; `email` is a display copy, **never** used for authorization. RLS: own row only (+ co-members' display name through a view `workspace_people`). |
 | `workspaces` | `name`, `slug unique`, `status (active,suspended,closed)`, `settings jsonb` | **No `owner_user_id`** (Fable M2: one fact once). The owner is the single `workspace_members` row with `role='owner'`, enforced by `UNIQUE (workspace_id) WHERE role='owner' AND status='active'`; transfer is an owner-only workflow that swaps two rows atomically. |
 | `workspace_members` | `workspace_id`, `user_id`, `role member_role`, `corporation_scope ('all','selected')`, `joined_at`, `status (active,removed)` | `UNIQUE (workspace_id,user_id)`. **No invitation state here.** Roles: `owner,admin,bookkeeper,accountant,viewer`. `removed` rows kept for audit; data access depends on `corporation_members` presence. Workspace-level capabilities (members, billing, workspace settings, null-corporation rows) are evaluated from this table via `private.workspaces_with(capability)` (Fable H5), because a new workspace has no corporations yet. |
-| `corporation_members` | `workspace_id`, `corporation_id`, `user_id`, `workspace_member_id`, `role member_role` | **One role column** (Fable M2; `role_override` dropped). `role` = the member's workspace role, unless the owner explicitly grants a *lower* role for that corporation (set by the definer function only; CHECK in the function that it never exceeds the workspace role, accountant seats excepted). `UNIQUE (corporation_id,user_id)`. Maintained **only** by `private.sync_corporation_members()` triggers/functions; index `(user_id, corporation_id)` and `(corporation_id, user_id)`. |
+| `corporation_members` | `workspace_id`, `corporation_id`, `user_id`, `workspace_member_id`, `role member_role` | **[Phase 2a, D-59: no per-corporation lower role; `role` always equals the workspace role, kept in step by a composite FK with `ON UPDATE CASCADE`.]** **One role column** (Fable M2; `role_override` dropped). `role` = the member's workspace role, unless the owner explicitly grants a *lower* role for that corporation (set by the definer function only; CHECK in the function that it never exceeds the workspace role, accountant seats excepted). `UNIQUE (corporation_id,user_id)`. Maintained **only** by `private.sync_corporation_members()` triggers/functions; index `(user_id, corporation_id)` and `(corporation_id, user_id)`. |
 | `invitations` | `workspace_id`, `email citext`, `role`, `corporation_ids uuid[]` (→ normalised to `invitation_corporations`), `token_hash bytea`, `expires_at`, `accepted_at`, `invited_by`, `status (pending,accepted,revoked,expired)` | Token = 32 random bytes shown once; only SHA-256 stored; single use; acceptance requires an authenticated user whose **verified** email matches (or explicit owner-approved mismatch). Rate limited. `UNIQUE (workspace_id, email) WHERE status='pending'`. |
 | `invitation_corporations` | `invitation_id`, `corporation_id` | Composite FK to `corporations (workspace_id,id)`. |
 | `corporations` | `workspace_id`, `legal_name`, `operating_name`, `business_number`, `jurisdiction`, `province`, `incorporation_date`, `fiscal_year_end_month smallint`, `fiscal_year_end_day smallint`, `timezone`, `functional_currency char(3) default 'CAD'`, `address_*` (columns), `status` | **Replaces** `accounting_method`/`gst_*` columns with dated child tables (below). `fiscal_year_start/end` as stored dates are dropped; fiscal years are *derived* from month/day. `business_number` / GST/HST number are **not** column-encrypted: pgsodium is "pending deprecation" per Supabase docs and no official column-encryption guidance exists (source-checked 2026-11-13); they print on invoices anyway. Protection = RLS + capability checks, excluded from logs/analytics/error events (Fable L3 accepted). Vault is used only for secrets. |

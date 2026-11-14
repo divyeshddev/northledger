@@ -2,13 +2,13 @@
 
 Financial management SaaS for Canadian incorporated contractors (Ontario and CAD first). A recordkeeping and reporting platform; it is not a tax filing engine and does not replace an accountant.
 
-**Status: Phase 1 (foundation).** A running skeleton with the real brand and design system. There is no authentication, no database and no financial feature yet; the app says so wherever it matters. See `docs/implementation/STATUS.md`.
+**Status: Phase 2a (authentication and tenant security), awaiting the owner's review.** Real sign-in, workspaces, corporations, team invitations, roles, row-level security, audit log and private document storage on a local Supabase database. There is no ledger and no financial feature yet; the app says so wherever it matters. See `docs/implementation/STATUS.md` and `docs/security/SECURITY-LIMITATIONS.md`.
 
 ## Requirements
 
 - Node.js **22.13 or newer** (`.nvmrc` says 22; developed on 26).
 - pnpm **12.18.0** via Corepack (`packageManager` in `package.json`). Corepack must be recent enough to verify npm's signing keys. If `corepack prepare` fails with "Cannot find matching keyid", update Corepack (`npm install -g corepack@latest`, or `--prefix ~/.local` if `/usr/local` is not writable) rather than disabling signature checks.
-- Docker (only for the database tests).
+- Docker (for the local Supabase stack: database tests, integration tests, E2E and the app itself). On macOS without Docker Desktop: `colima start`.
 
 ## Commands
 
@@ -33,25 +33,41 @@ pnpm test:e2e                                                     # axe on every
 
 Screenshots are written to `apps/web/test-results/screens/` for human review (375 / 768 / 1280 px, light and dark). Add every new route to `apps/web/e2e/routes.ts`.
 
-Database tests (pgTAP through the Supabase CLI, needs Docker; skeleton only until Phase 2a):
+The app needs the local Supabase stack. Start it once (ports are 544xx so it can sit beside other projects), then copy the values `supabase status` prints into `apps/web/.env.local` (names in `apps/web/.env.example`; the file is git-ignored):
 
 ```bash
-pnpm exec supabase start -x studio,imgproxy,mailpit,edge-runtime,vector,logflare,realtime,storage-api,postgres-meta
-pnpm test:db
+pnpm exec supabase start -x studio,imgproxy,edge-runtime,vector,logflare,postgres-meta   # first run pulls Docker images
+pnpm exec supabase status                                                                 # URL, publishable key, secret key
+pnpm dev                                                                                  # http://localhost:3000
 pnpm exec supabase stop
 ```
+
+Security and tenant-isolation tests (all need the stack running):
+
+```bash
+pnpm exec supabase db reset       # clean database from the migrations (pgTAP is most meaningful on a fresh one)
+pnpm test:db                      # pgTAP: catalog, isolation, roles, membership, guard pattern, audit/storage/workflow
+pnpm check:db-types               # generated database types match the schema (pnpm db:types rewrites them)
+pnpm test:integration             # HTTP: Auth, PostgREST, Storage, Realtime, MFA, /api/v1 handlers with real sign-ins
+pnpm build && pnpm check:bundle   # no secret key material in anything shipped to browsers
+pnpm test:e2e                     # needs the stack and a build; creates real users through the Auth admin API
+```
+
+Email sent by the local stack (confirmation, magic link, reset) appears in Mailpit at http://127.0.0.1:54424.
 
 ## Layout
 
 ```
-apps/web/              Next.js 16 App Router (marketing, auth screens, app shell)
+apps/web/              Next.js 16 App Router: marketing, auth, app shell, /api/v1 (src/app/api/v1), service layer (src/server)
 apps/mobile/           placeholder; Expo app arrives in Phase 9
-packages/domain/       pure TypeScript: money (decimal, named rounding), dates (fiscal years, timezones)
+packages/domain/       pure TypeScript: money (decimal, named rounding), dates (fiscal years, timezones), the permission matrix
 packages/validation/   Zod schemas shared by forms, API and mobile
 packages/api-client/   typed transport for /api/v1 (endpoints are generated later)
 packages/design-tokens/ colours, type, spacing, motion; generates the CSS variable file
 packages/config/       shared tsconfig and ESLint presets
-supabase/              local config and pgTAP tests (migrations start in Phase 2a)
+supabase/              local config, migrations and pgTAP tests
+tests/integration/     HTTP tests against the local stack (Auth, PostgREST, Storage, Realtime)
+scripts/               capability seed generator, bundle secret scan, types drift check
 docs/ prompts/         specification, architecture, phase prompts
 ```
 
@@ -67,4 +83,4 @@ Edit `packages/design-tokens/src/*.ts`, then run `pnpm --filter @northledger/des
 
 ## Environment
 
-`.env.example` lists variable names only. Nothing is required to run Phase 1. Never commit real values.
+`apps/web/.env.example` lists variable names only. The app needs the three Supabase variables (see above); `SUPABASE_SECRET_KEY` is server-only and must never be prefixed `NEXT_PUBLIC_`. Never commit real values.

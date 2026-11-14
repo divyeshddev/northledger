@@ -1,17 +1,19 @@
 import { NavLink } from './nav-link';
-import { appNavigation } from '@/lib/navigation';
+import type { NavGroup } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 
 export function SidebarNav({
+  groups,
   collapsed,
   onNavigate,
 }: {
+  groups: NavGroup[];
   collapsed?: boolean;
   onNavigate?: () => void;
 }) {
   return (
     <nav aria-label="Main" className="flex flex-col gap-6">
-      {appNavigation.map((group) => (
+      {groups.map((group) => (
         <div key={group.label} className="flex flex-col gap-1">
           <p
             className={cn(

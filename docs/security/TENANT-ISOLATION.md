@@ -1,6 +1,8 @@
 # NorthLedger — Tenant Isolation
 
-**Status: DRAFT v0.2 (Phase 0, reconciled with Fable reviews 1–2; awaiting owner approval).** Policies and the permission matrix are in `RLS-POLICIES.md`; tables in `docs/database/SCHEMA.md`.
+**Status: Phase 0 draft v0.2, implemented and tested in Phase 2a** (see `RLS-POLICIES.md`, `SECURITY-LIMITATIONS.md`, DECISIONS D-50 to D-61). Policies and the permission matrix are in `RLS-POLICIES.md`; tables in `docs/database/SCHEMA.md`.
+
+**What 2a tests, by attack row below:** 1–5, 9–11, 14–16, 18–20, 25 and 27 are covered by pgTAP and HTTP tests (storage rows 6–8 by the storage integration suite; row 12–13 by the invitation tests; row 24 by the Realtime test). Rows 17 (exports), 19 (ledger), 21–23 (webhooks, jobs), 26 (support reads) and 28 (lapsed export) concern code that does not exist yet and are **not** covered.
 
 ## 1. Model
 
@@ -65,4 +67,4 @@
 - A compromised owner account or compromised server module holding the secret key is outside RLS protection; mitigated by MFA enforcement for owners/accountants, minimal privileged modules, and audit.
 - Signed URL sharing within its TTL cannot be prevented.
 - **Storage objects are not in Supabase database backups or PITR** (docs, source-checked 2026-11-13: "Database backups do not include objects you store via the Storage API"). Receipts and contracts need their own backup: a scheduled copy of the `documents` bucket to a second private bucket/provider in Canada, keyed by `sha256` in the `documents` table, with a restore test in Phase 10 (cost = owner decision, OPEN-QUESTIONS OQ-12).
-- `getClaims()` with symmetric JWT signing hits the Auth server on each call, with asymmetric keys it verifies locally (Supabase docs, 2026-11-13). Production project should use asymmetric signing keys; confirm in Phase 2 (UNVERIFIED which is default for new projects).
+- `getClaims()` with symmetric JWT signing hits the Auth server on each call, with asymmetric keys it verifies locally (Supabase docs, 2026-11-13). The **local** stack signs with ES256 (tested); which signing keys a **hosted** project uses by default is still UNVERIFIED and must be confirmed at project creation (D-56).

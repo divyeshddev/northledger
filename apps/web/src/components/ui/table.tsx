@@ -2,9 +2,20 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 
 /** Semantic table primitives: real <th scope>, right-aligned tabular figures, sticky header option. */
-export function Table({ className, ...props }: React.ComponentProps<'table'>) {
+export function Table({
+  className,
+  label,
+  ...props
+}: React.ComponentProps<'table'> & { label?: string }) {
   return (
-    <div className="relative w-full overflow-x-auto">
+    // The wrapper scrolls sideways on narrow screens, so it must be reachable by keyboard (WCAG 2.1.1; axe
+    // scrollable-region-focusable) and named for screen readers.
+    <div
+      className="relative w-full overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2"
+      tabIndex={0}
+      role="region"
+      aria-label={label ?? 'Table'}
+    >
       <table
         className={cn('w-full caption-bottom border-collapse text-sm', className)}
         {...props}

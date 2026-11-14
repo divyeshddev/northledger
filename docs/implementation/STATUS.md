@@ -1,8 +1,8 @@
 # NorthLedger — Status
 
-**Phase 1 accepted by the owner on 2026-11-14.** Branch `phase-1-foundation` is not yet merged to `main`. Phase 2a has not started.
+**Phase 1 accepted by the owner on 2026-11-14** and merged to `main` (PR #1, `9c7b45e`). **Phase 2a accepted by the owner on 2026-11-14** (gate 2 passed). The owner then answered every decision one by one (D-63): keep one role per member; team management all-corporation only; MFA gate = already-enrolled authenticator (built as a 24-hour factor-age rule, D-62, ninth migration); keep the conservative Viewer default; keep the storage read policy; the owner will create a staging Supabase project in `ca-central-1`; Google OAuth later with the real domain. The branch is not yet merged to `main`.
 
-**Last updated:** 2026-11-13 · **Phase:** 1 (Foundation) · **Branch:** `phase-1-foundation` · **State:** complete and verified; **GitHub Actions green** (run 43552555664: verify, e2e, database) on the pushed branch `phase-1-foundation`; not merged to `main`, no PR opened. Phase 2a has not started; it begins in a new session with `prompts/02-auth-tenant-security.md` after you accept Phase 1.
+**Last updated:** 2026-11-14 · **Phase:** 2a (Authentication and tenant security) · **Branch:** `phase-2a-auth-tenant-security` · **State:** built and verified locally; **OWNER STOP GATE 2** (cross-tenant results). Phase 2b has not started. **GitHub Actions run 43630258547 (after the MFA change; the earlier green run was 43609774977) on the pushed branch: `verify`, `database` (pgTAP, types drift, all integration tests) and `e2e` all success.** Branch pushed for CI only; no PR opened.
 
 ## Owner decisions in force (carried from Phase 0; still true)
 
@@ -10,51 +10,52 @@
 - **OQ-1** Canada region, free plan "wherever possible" (backups/PITR are Pro+ only; production plan decided before launch). **OQ-4/OQ-5** Sentry and Resend in the US (disclosed). **OQ-8** no CPA yet (gated features stay recordkeeping-only). **OQ-12** home hard-drive backup now, NAS later. **OQ-23** no new Accountant powers; every export and key screen carries "you are responsible for your filings; consult a certified CPA; NorthLedger facilitates and does not replace one" (implemented in the marketing footer and About page).
 - **OQ-6 / D-7** period locks: unlock and relock; unlocking never un-files a GST/HST return (OQ-24). **OQ-13/OQ-25** Phase 2 is split into **2a (security/tenancy, owner gate)** and **2b (ledger primitives, owner gate)**; `prompts/02` = 2a, `prompts/02b-ledger-primitives.md`, `prompts/04` updated. **OQ-21** postponed: foreign-currency screens, asset-sale postings. **OQ-15** Phase 1 tool installs approved (done: pnpm, Playwright Chromium, Supabase CLI as a devDependency; Expo CLI used through the throwaway spike only). **OQ-26** home-drive backup is on the lawyer-review list.
 
-## What exists now
+## What exists now (Phase 2a)
 
-- Monorepo: `apps/web`, `apps/mobile` (README placeholder), `packages/{domain,validation,api-client,design-tokens,config}`, `supabase/` (local config + pgTAP skeleton), `.github/workflows/ci.yml` (`tests/` is not committed: git does not track empty folders; D-48).
-- **Web app** (Next 16, Tailwind 4, Radix): marketing home, Features, Pricing, About, Contact, Privacy and Terms (marked draft pending legal review), Login and Register (interface only), app shell with a Dashboard empty state, `error.tsx`/`global-error.tsx`/`not-found`, robots and sitemap, unlisted dev component gallery.
-- **Design system:** tokens in `packages/design-tokens` (light and dark designed separately, WCAG contrast tested), Newsreader + Inter, core components (button, input, field, select, dialog, popover, date picker, toaster, table, tabs, card, status badge, alert, skeleton, empty state, `Money`, `MoneyInput`).
-- **`packages/domain`:** money (Decimal-backed `Money`, four named rounding policies, largest-remainder `allocate`, deterministic `formatMoney`, `parseMoneyInput`) and dates (strict ISO dates with integer calendar maths, fiscal years from a year-end or from explicit ranges, month/quarter periods, corporation-timezone dates with an injected clock). Import ban (React, Next, Supabase, `apps/*`) enforced by ESLint.
-- Nothing on screen pretends to work: sidebar lists only Dashboard; no search, notifications, period selector or profile; corporation switcher is an inert "No corporation yet" label; login and register validate, then state that accounts are not available and nothing was sent; Pricing and Contact publish no prices, emails or forms.
+- **Database** (`supabase/migrations/`, 8 files): profiles, workspaces, members, corporations, `corporation_members` (effective access), invitations, entitlements, notifications, documents, append-only partitioned audit log, platform staff and support grants (tables plus owner approve/revoke), rate limits, `ref.role_capabilities` seeded from the TypeScript matrix, table classes, the Data API guard pattern, a private `documents` bucket with a tenant-aware read policy. RLS on every table; definer functions owned by the non-bypass role `nl_definer`; default privileges revoked. Deployed truth: `docs/security/RLS-POLICIES.md`.
+- **API** (`apps/web/src/app/api/v1`, 19 routes): guards `withPublic/withUser/withWorkspace/withTenant`, tenant resolution (404 for ids that are not yours), role checks, shared Zod schemas, error format, Postgres-backed rate limits, CSRF check for cookie sessions, document upload/finalize/download, audit-log read.
+- **Web**: real register, confirm-by-email, login (password, magic link, TOTP step), forgot/reset password, logout, onboarding, app shell with corporation switcher, team page (members, invitations, roles), security page (TOTP enrolment), invitation acceptance, responsibility notice. CSP with per-request nonce and security headers.
+- **Permission matrix** in one place: `packages/domain/src/permissions/matrix.ts`.
 
-## Verified (commands run in this session; all exit 0)
+## Verified (all exit 0 on 2026-11-14, local Supabase stack, PostgreSQL 17.11)
 
 | Check | Result |
 |---|---|
-| `pnpm verify` (format, typecheck, lint, test, build) | pass, local (Node 26.7) and in CI (Node 22) |
-| Unit tests | domain 72, design-tokens 55, web components 7, validation 3, api-client 2 |
-| `pnpm test:e2e` against a production build | 101 pass locally: axe (WCAG 2.0/2.1/2.2 A and AA tags) on all 11 routes in light and dark at desktop width, at 375 px, and on open drawers, dialog, select, date popover and toast; keyboard and focus tests; 84 screenshots. In CI the 33 non-screenshot tests pass |
-| pgTAP via `supabase test db` | 1 skeleton test passes locally (ports moved to 544xx because 54322 was taken by another project's container) and in CI |
-| Expo spike (D-46) | Metro bundles `domain` and `validation` under pnpm 12; not run on device |
-| Dev gallery guard | 404 without `ENABLE_DEV_GALLERY=1` (checked manually with `curl`) |
-| CI | GitHub Actions run 43552555664 on `phase-1-foundation`: `verify`, `e2e`, `database` success |
+| `pnpm verify` (format, typecheck, lint, unit, build) | pass (domain 82, validation 9, web 20, design-tokens 55, api-client 2) |
+| `pnpm exec supabase db reset` then `pnpm test:db` (pgTAP) | 9 files, **337 assertions pass** on a fresh database (incl. 14 for the MFA gate) |
+| `pnpm check:db-types` | generated types match the schema |
+| `pnpm test:integration` | **52 HTTP tests** (Auth, PostgREST, Storage, Realtime, real TOTP, cross-tenant, removed member with a pre-removal token, matrix drift) + **21 API handler tests** pass |
+| `pnpm build` + `pnpm check:bundle` | no secret key material in 31 client files; the scan fails on a planted secret (checked) |
+| `pnpm test:e2e` | **145 pass** (3 consecutive local runs, and in CI minus screenshots): 7 real sign-in flows (password login, logout and redirect, sign-in audited, password reset by email from Mailpit, magic link, reused link, TOTP enrolment in the UI and TOTP step at login), axe (WCAG 2.2 A/AA) on public, signed-in and onboarding pages in both themes, mobile width, overlays, keyboard, CSP header and no CSP console violations |
+| Spikes 1 to 8 | run; results in DECISIONS D-50 to D-57 |
+| Browser pane | registered, confirmed by email, onboarded, viewed dashboard, team and security (QR renders under the CSP) at desktop, and mobile light |
 
-**Screenshots (84, in `apps/web/test-results/screens/`, git-ignored; re-create with `pnpm test:e2e`).** I opened and read 19 distinct captures, covering every route at least once and the open states (app and marketing drawers, dialog, select, date popover, toast, form errors, "not available" alert). The other 65 are the same layouts at other widths and themes and were **not** individually viewed; automated axe and the 3-width layout of shared components is the only check on those.
+Screenshots: 108 in `apps/web/test-results/screens/` (git-ignored). I opened 8 distinct ones in this phase (onboarding mobile, team desktop, app drawer, plus the live pages above); the rest were not individually viewed.
 
 ## Not done / not verified
 
-- A second advisor look at the final review-fix edits was not requested.
-- Manual screen-reader pass (VoiceOver/NVDA) not done. axe does not cover everything.
-- axe exempts one rule (`aria-hidden-focus`) in the open-Select state only; see the comment in `e2e/a11y.spec.ts`.
-- Spikes (b) `@react-pdf/renderer` invoice PDF and (c) OpenAPI/client generator were **not done** (not in the phase prompt; PDF deployment check also needs a Vercel project, stop gate 4). Recorded in D-45.
-- No Sentry, Vercel or Supabase cloud project, domain or Stripe product exists (stop gate 4). No CSP header yet.
-- Brand name, domain, trademark and font licence text not independently checked (OQ-16). The logo mark is a first draft.
-- GST/HST rounding policy is a placeholder (D-47); tax rules are untouched.
-- The CRA/tax/Phase 0 "not verified" items from before are unchanged: nothing has been validated by a CPA or lawyer.
-- Outstanding owner questions in OPEN-QUESTIONS.md remain as listed there (OQ-3 Viewer visibility and others); Phase 1 did not answer them.
+- CI ran the E2E job's first attempt red on a real keyboard-accessibility defect (scrollable members table), fixed in the next commit; the CI run above is the green one.
+- **Nothing was run against a hosted Supabase project** (stop gate 4): hosted function ownership, exposed schemas, asymmetric JWT keys and Auth settings are unverified. Google OAuth is config-ready and untested. See `docs/security/SECURITY-LIMITATIONS.md`.
+- No Phase 2b work: no ledger, fiscal periods or posting functions. The guard pattern is proven on throw-away tables only. Ledger `EXPLAIN` is deferred to 2b.
+- Email delivery of invitations (Phase 7); document download audit; staff support request path; malware scanning.
+- Concurrency tests for racing membership changes; a manual screen-reader pass.
+- The pgTAP suite first ran during development before the second Fable consultation (stated in FABLE-REVIEWS Review 7); everything was re-run after the fixes.
+
+## Owner decisions
+
+All Phase 2a decisions are answered (D-63). Still open for the owner: **the 24-hour MFA delay** (D-62: confirm the duration; a thief can still wait a day, and only the Supabase email tells the holder); creating the **staging Supabase project** in `ca-central-1` (then I verify the hosted-only items: function ownership, exposed schemas, JWT signing keys, Auth settings, the MFA-enrolled email); the Google OAuth client at domain time.
 
 ## Known defects / caveats
 
-- ESLint 10 with three plugins that only declare ESLint ≤ 9 support (D-39). TypeScript held at 6.0.3 (D-38).
-- Sidebar collapse state is stored in `localStorage`; with storage blocked it still works for the page view but is not remembered.
-- Home page hero is text-only: there are no product screenshots because there is no product. The spec's "realistic product screenshots" requirement cannot be met honestly yet.
-- Corepack workaround on this machine (D-40): shims live in `~/.local/bin`.
+- ESLint 10 plugin caveat (D-39); TypeScript 6.0.3 (D-38); Corepack shims in `~/.local/bin` (D-40).
+- Every page is now dynamically rendered (nonce CSP, D-58), so marketing pages lose static prerendering.
+- Local clocks: the Docker VM runs about 0.4 s ahead of the host (found by a test; the audit route no longer uses the app clock as an upper bound).
+- pgTAP is most meaningful on a freshly reset database; integration runs leave data behind (the suites tolerate it).
 
 ## Side effects on this machine (disclosed)
 
-A current Corepack was installed into `~/.local` (D-40); Docker images for the local Supabase stack were pulled; a Playwright Chromium build was downloaded; this project's local Supabase ports are 544xx. While checking that the dev-gallery guard returns 404, I ran `pkill -f next-server`, which would also have stopped any other project's Next.js server running on this machine at that moment. Another project's Supabase containers (`project-athlete`) were checked and left running.
+All Phase 1 items still apply. Phase 2a additionally: started the Colima VM (`colima start`); pulled more Supabase images (auth, storage, realtime, mailpit, postgres-meta); started the NorthLedger local stack on ports 544xx (still running); created local Supabase users and data in that stack; wrote git-ignored `apps/web/.env.local` with the local demo keys; ran `pkill -f "next start"` and `pkill -f "next dev -p 3001"` (my own servers only); the other project's (`project-athlete`) containers were left running. No cloud project, domain or paid resource was created.
 
 ## Next step
 
-Owner: open the app (`pnpm dev`; look at `/`, `/dashboard`, `/login`, `/dev/components` in both themes), read the hand-off, and either accept Phase 1 or list changes. Then start Phase 2a in a new session. Phase 2a is stop gate 2 (cross-tenant test results) and needs the owner's approval before any Supabase cloud project is created.
+Owner: read the hand-off report and `docs/security/SECURITY-LIMITATIONS.md`, then accept Phase 2a or list changes. Phase 2b (`prompts/02b-ledger-primitives.md`) starts in a new session after that, and only then any financial feature.

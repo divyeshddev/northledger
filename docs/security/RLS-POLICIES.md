@@ -1,198 +1,97 @@
 # NorthLedger — RLS Policies and Permission Matrix
 
-**Status: DRAFT v0.2 (Phase 0, reconciled with Fable reviews 1–2; awaiting owner approval).**
+**Status: matches the migrations of Phase 2a** (`supabase/migrations/20261114100000` to `…100700`), checked against the live local database by `supabase/tests/database/010-catalog.test.sql`. Phase 0's draft of this file is in git history; where it differed, see `docs/architecture/DECISIONS.md` D-50 to D-59. Ledger and workflow tables are **not** here yet (Phase 2b onward): §7 says how they plug in.
 
-Facts used (Supabase docs, fetched 2026-11-13): enable RLS on every table in an exposed schema; name the role with `to`; wrap auth functions in `(select …)` so Postgres evaluates them once per statement (initPlan); index every policy column as the *leading* column of a btree; put `SECURITY DEFINER` helpers in a non-exposed schema with `search_path = ''`; recursive policies raise 42P17 and are broken with a definer function; storage policies live on `storage.objects` (uploads need INSERT; upserts need INSERT+SELECT+UPDATE). "Avoid joins in policies" is **not** stated on the fetched page (UNVERIFIED as official wording) — we avoid them anyway by design.
+## 1. Strategy as deployed
 
-## 1. Strategy
+1. **One access table.** `public.corporation_members(user_id, corporation_id, role)` is the effective-access table. It is written only by the definer functions of §3 (and the `corporations` insert trigger for all-scope members), never by an API role. Workspace-level rights come from `public.workspace_members` (active rows, all-corporation scope only).
+2. **Capabilities, not role names.** `ref.role_capabilities(role, capability, is_write, workspace_level)` is seeded from `packages/domain/src/permissions/matrix.ts` by migration 2 (`node scripts/gen-capability-seed.mjs`). `tests/integration/src/permission-matrix.test.ts` fails the build if the table and the TypeScript matrix differ.
+3. **Helpers return `uuid[]`, evaluated once per statement.** Policies use `col = any (((select private.corporations_with('cap')))::uuid[])`. The Phase 0 spelling without the cast does not parse (D-51). `EXPLAIN` shows one InitPlan per helper and an index condition on the leading column.
+4. **Write capabilities are switched off by the database for read-only states.** A capability with `is_write` returns nothing when the workspace is `suspended` or `closed` or its entitlement is `lapsed` (`private.workspace_entitled`). Access-reducing capabilities (`member.remove*`, `security.revoke`, `billing.manage`, `workspace.close`) are not write-gated: removing a member always works.
+5. **`private.current_user_id()`** reads the verified claims (`request.jwt.claim.sub` / `request.jwt.claims`), like `auth.uid()`, and is used everywhere because the function-owner role has no USAGE on schema `auth`. A pgTAP test asserts they agree; PostgREST, Storage and Realtime all populate it (D-53 to D-55).
+6. **Definer functions run without row-level help.** `postgres` has BYPASSRLS, so **every definer function is owned by `nl_definer`** (NOLOGIN, no BYPASSRLS, no CREATE on any schema), which has least-privilege table grants and one `USING (true)` policy per table it touches. That policy gives no isolation by itself: each function authorizes explicitly in its body, pins `search_path = ''` and schema-qualifies names. The two exceptions, `private.verified_email_of` and `private.mfa_factor_state` (owned by `postgres`, single-purpose readers of `auth.*`), are on the catalog allowlist. `nl_workflow` is reserved for workflow functions and guard triggers (D-52).
+7. **Default privileges are revoked** (migration 1) and every grant is explicit per object (D-57).
 
-1. **One access table, one helper.** `public.corporation_members(user_id, corporation_id, role)` is the effective-access table (see SCHEMA §3). It is the only thing RLS consults for tenant tables.
-2. **Capabilities, not role names, in policies.** `ref.role_capabilities(role, capability)` is generated from `packages/domain/permissions` (the TS matrix is the single source). A CI test fails if the DB table and the TS matrix differ.
-3. **Array-returning helper evaluated once (Fable H4).** Review 1 expected `IN (SELECT setof …)` to be a hashed filter that cannot drive an index or partition pruning (to be confirmed by `EXPLAIN` in the Phase 2 spike — not verifiable without a database in Phase 0). The helper therefore returns `uuid[]` and policies use `corporation_id = any ((select private.corporations_with('cap')))`: the scalar subselect is an initPlan evaluated once per statement, and `= ANY(array)` is index-usable. In addition, **every API query carries an explicit `corporation_id = <resolved>` predicate** (so the planner uses the `(corporation_id, …)` index regardless of policy shape); a CI test fails any repository query on a tenant table lacking it. Write capabilities are also gated on workspace state (Fable C1): suspended/closed workspaces and lapsed subscriptions yield an empty array for `*.write` capabilities, so the database itself is read-only for them.
+## 2. Table classes and policies (deployed)
 
-```sql
-create schema if not exists private;
+`ref.table_classes` tags every table; a catalog test fails on an untagged one.
 
-create or replace function private.corporations_with(p_capability text)
-returns uuid[]
-language sql stable security definer
-set search_path = ''
-as $$
-  select coalesce(array_agg(cm.corporation_id), '{}')
-  from public.corporation_members cm
-  join ref.role_capabilities rc
-    on rc.role = cm.role
-   and rc.capability = p_capability
-  join public.workspaces w
-    on w.id = cm.workspace_id
-  where cm.user_id = (select auth.uid())
-    and (not rc.is_write or (w.status = 'active' and private.workspace_entitled(w.id)))
-$$;
--- same shape for workspace-level capabilities (members, billing, null-corporation rows):
--- private.workspaces_with(p_capability) returns uuid[]  over public.workspace_members (Fable H5)
--- Shared write-gate predicate, also called by every workflow.* function (one definition, Fable completion check):
--- private.workspace_entitled(p_workspace uuid) returns boolean  (stable, definer, search_path=''):
---   true when the workspace has an active subscription/trial entitlement row OR the instance is in
---   'free mode' (entitlements exist from Phase 2 while everything is free, spec Part 21). Lapsed → false
---   (read-only + export; export workflows do not call it). Suspended workspaces fail via workspaces.status.
-revoke all on function private.corporations_with(text) from public, anon, authenticated, service_role;
-grant execute on function private.corporations_with(text) to authenticated;  -- policy evaluation only
-```
+| Table | Class | `authenticated` privilege | Policy (SELECT unless stated) |
+|---|---|---|---|
+| `public.profiles` | personal | SELECT; UPDATE (`full_name`, `timezone`, `locale`) | `id = any(visible_user_ids())` (self, plus members visible to a `member.read` holder); UPDATE own row only |
+| `public.workspaces` | access | SELECT | `id = any(my_workspaces())` |
+| `public.workspace_members` | access | SELECT | own row, or `workspace_id = any(workspaces_with('member.read'))` |
+| `public.corporations` | access | SELECT | `id = any(corporations_with('corporation.read'))` |
+| `public.corporation_members` | access | SELECT | own row, or `workspaces_with('member.read')` |
+| `public.invitations` | access | SELECT of every column **except `token_hash`** | `workspaces_with('member.read')` (all-scope Owner/Admin) |
+| `public.invitation_corporations` | access | SELECT | `workspaces_with('member.read')` |
+| `public.workspace_entitlements` | access | SELECT | `workspace_id = any(my_workspaces())` |
+| `public.notifications` | personal | SELECT; UPDATE (`read_at`) | own rows **and** (`corporation_id` is null or the user still has `corporation.read` there) |
+| `public.documents` | tenant_business | SELECT | `document.read_sensitive`, or (`not is_sensitive` and `document.read`) |
+| `audit.audit_logs` (+ view `public.audit_log_view`, `security_invoker`) | audit | SELECT on the parent only; partitions have RLS on and no grant | rows with a corporation: `corporations_with('audit.read')`; rows without one: `workspaces_with('audit.read_workspace')`; own sign-in events (no workspace, `entity_type='session'`) |
+| `ref.*`, `platform.*`, `ops.*` | global_reference / platform / ops | none | no policy for API roles (they read nothing) |
+| `storage.objects` | — | SELECT | `bucket_id='documents'` and a `documents` row with that path is `available` **and visible to the caller** |
 
-4. **Policy template** (select / insert / update; there is **no DELETE policy** on financial tables, so deletes are denied; non-financial deletable tables get an explicit capability). **Fable C1:** the Data API is open to every member with the publishable key, so policies and triggers must make it impossible to skip the workflow: drafts only, no number, no status change outside `workflow.*`.
+Nobody has INSERT, UPDATE or DELETE on any of these through the Data API, except the two own-row column updates above. `anon` and `service_role` hold no table privilege anywhere in our schemas.
 
-```sql
-alter table public.invoices enable row level security;
-alter table public.invoices force row level security;   -- hygiene only: postgres owns objects on Supabase and has BYPASSRLS
+Triggers that keep the model true: `workspace_id` is overwritten from the corporation on insert; `workspace_id`, `corporation_id` and `id` cannot change; `storage_path` is generated and immutable; one active owner per workspace (partial unique index plus a deferred constraint trigger); a removed member can own no `corporation_members` row; a `corporation_members` row requires an active member and its `(workspace_member_id, workspace_id, user_id, role)` must match the member row (composite FK, `ON UPDATE CASCADE`); audit rows cannot be updated, deleted or truncated (parent and every partition).
 
-create policy invoices_select on public.invoices
-  for select to authenticated
-  using (corporation_id = any ((select private.corporations_with('invoice.read'))));
+## 3. Functions (deployed)
 
-create policy invoices_insert on public.invoices
-  for insert to authenticated
-  with check (corporation_id = any ((select private.corporations_with('invoice.write')))
-              and status = 'draft' and invoice_number is null and issued_at is null);
+Callable by `authenticated` (all `SECURITY DEFINER`, owner `nl_definer`, no actor parameter; the actor is the verified subject). Errors: 28000 not signed in, 42501 not allowed, P0002 not found (also for ids the caller cannot see), 22023 invalid, 23505 conflict, 54000 limit, NL001 MFA required, NL002 invalid invitation.
 
-create policy invoices_update on public.invoices
-  for update to authenticated
-  using      (corporation_id = any ((select private.corporations_with('invoice.write'))) and status = 'draft')
-  with check (corporation_id = any ((select private.corporations_with('invoice.write')))
-              and status = 'draft' and invoice_number is null and issued_at is null);
-
--- Transition guard: a status/number/issued_at change is legal only inside a workflow.* function,
--- which run as a dedicated function-owner role: the guard tests current_user, not a settable flag
--- (Fable R2 H2). Feasibility on Supabase = Phase 2 spike; fallback: a flag set only by a function whose
--- EXECUTE is revoked from authenticated, proven by test.
-create trigger invoices_guard before insert or update on public.invoices
-  for each row execute function private.guard_financial_transition();
-```
-
-   **Draftable tables** (this template applies): `invoices`, `credit_notes`, `expenses`, `payroll_runs`, `dividends`, `gst_hst_periods`. **Workflow-only tables** get **no INSERT/UPDATE/DELETE policy and no grant for `authenticated`** (rows appear only through `workflow.*`): `payments`, `payment_allocations`, `credit_note_applications`, `account_transfers`, `other_income`, `expense_payments`, `payroll_remittances`, `gst_hst_filings`, `gst_hst_instalments`, `bank_reconciliations`, `opening_balance_sets`, `fiscal_year_closings`, `loan_payments`, `mileage_allowance_postings`, `capital_assets` (system-created from expenses). Every financial table is tagged in `ref.table_classes`; a catalog test fails on an untagged one. pgTAP per table: `authenticated` cannot produce a non-draft row, cannot set a number, cannot write a workflow-only table at all, and cannot end with a financial row lacking a journal entry.
-
-   - `workspace_id` is **not trusted from the client**: a `BEFORE INSERT` trigger overwrites it from `corporations`, and the composite FK `(workspace_id, corporation_id) → corporations(workspace_id, id)` rejects any mismatch. Mass assignment of `workspace_id`/`corporation_id` on UPDATE is blocked by a trigger that rejects changes to these columns.
-   - Child-parent consistency is the composite FK, **not** the policy (a policy cannot cheaply check parent corporation). Example: inserting an `invoice_lines` row with a `invoice_id` from another corporation fails FK `(corporation_id, invoice_id)`.
-5. **Issued/locked immutability** is enforced by triggers (not policies), because a policy that references other tables per row is both slow and bypassable by definer functions.
-6. **Ledger and posting**: `ledger` schema is not exposed. Reports are `security_invoker` views in `public` (or `report` schema exposed deliberately) over ledger tables with a SELECT policy on the underlying tables (`ledger.read`). `REVOKE ALL` on ledger tables from `anon, authenticated, service_role` for INSERT/UPDATE/DELETE; `ledger.post_entry` runs as its owner.
-7. **Owner bypass is real, so design for it (Fable H3).** Postgres docs: table owners bypass RLS unless `FORCE ROW LEVEL SECURITY`, and roles with `BYPASSRLS` bypass even FORCE. Supabase's RLS guide states `service_role` has `bypassrls` and (paraphrase; verify wording) that definer functions skip RLS when their owner can — on Supabase that is `postgres`. We therefore (a) `ENABLE` (+`FORCE` as hygiene) RLS on all tenant tables, (b) treat every definer function as running **with no RLS**, so each one authorizes explicitly in its own body (actor capability on the corporation, source row belongs to the corporation) and filters by `corporation_id`, (c) keep definer functions few, listed in an allowlist, and reviewed, (d) test: a pgTAP test runs each definer function as a user of another tenant and asserts no cross-tenant read/write. A dedicated non-bypass owner role is a Phase 2 spike.
-8. **Role grants**: `anon` has no grants on tenant tables; only auth sign-in endpoints work for anon. `authenticated` gets table privileges, restricted by RLS and by column-level `GRANT UPDATE (col, …)` on sensitive tables (e.g. `corporations`: owner/admin-only columns only through a definer function `update_corporation_settings`).
-9. **Realtime** is disabled for ledger, payroll, dividend, shareholder tables (Supabase Realtime Postgres changes respect RLS, but we do not need it for these; reduces surface). UNVERIFIED docs for current Realtime RLS behaviour → Phase 2 test.
-10. **Performance checks** (Phase 2 exit): `EXPLAIN` of the five hottest list queries shows a single initPlan/hashed subplan for `private.corporations_with`, and index-only or index scans on `(corporation_id, …)`; pgTAP "policy uses index" smoke tests where feasible; a seeded benchmark at 1,000 corporations × 50k journal lines.
-
-## 2. Access-table maintenance (the part that must never be wrong)
-
-Functions (all `SECURITY DEFINER`, `search_path=''`, callable only via RPC wrappers that authorize the *actor*):
-
-| Function | Actor must be | Effect |
+| Function | Who | Effect |
 |---|---|---|
-| `public.create_workspace(name)` | any authenticated user | creates workspace, owner `workspace_members` row |
-| `public.create_corporation(workspace_id, …)` | owner/admin of workspace | inserts corporation; trigger inserts `corporation_members` for every `scope='all'` member; seeds chart of accounts, number sequences, fiscal periods |
-| `public.invite_member(workspace_id, email, role, corporation_ids)` | owner/admin (admin cannot invite owner/admin) | inserts `invitations` with `token_hash`; returns raw token **once** to the server for email |
-| `public.accept_invitation(token)` | authenticated user whose **verified** auth email = invitation email | constant-time hash compare, marks accepted, creates `workspace_members` + `corporation_members` in one transaction; single-use |
-| `public.change_member_role / set_member_scope / remove_member` | owner (admin may manage bookkeeper/viewer only) | updates then **deletes/rewrites `corporation_members` in the same transaction**; audit row |
-| `public.transfer_ownership(workspace_id, to_user)` | current owner + recent re-auth (aal2) | swaps roles atomically |
+| `create_workspace(name)` | any signed-in user (max 10 owned) | workspace, owner membership, free entitlement, audit |
+| `update_workspace(id, name, settings)` | rename: Owner; display settings: Owner, Admin | audit |
+| `close_workspace(id)` | Owner, needs `aal2` and an authenticator verified over 24 h ago (D-62) | status `closed` (read-only); never deletes records |
+| `create_corporation(...)` | Owner, Admin (all-scope) | inserts; the trigger grants every all-scope member |
+| `update_corporation_settings(id, patch)` | legal keys: `corporation.legal_settings`; `operating_name`/`settings`: `corporation.operational_settings`; unknown keys refused | audit with before/after |
+| `invite_member(ws, email, role, scope, corporation_ids)` | Owner: any non-owner role; Admin: Bookkeeper, Viewer; both all-scope | one pending per address (replacing one needs the right to remove that role); 256-bit token returned once, SHA-256 stored, 7-day expiry |
+| `accept_invitation(token)` | the invited user, **verified** email must match; inviter must still be an active all-scope member whose role may issue it; workspace active and entitled | single use; reactivates a removed member cleanly; audit; notifies the owner |
+| `revoke_invitation(id)` | `member.remove` / `member.remove_limited` (not write-gated) | |
+| `change_member_role`, `set_member_scope` | role ceiling as for invitations; never self, never the owner | revokes the member's own pending invitations; role change cascades to `corporation_members` |
+| `remove_member`, `leave_workspace` | removal: ceiling, not write-gated; leaving: any non-owner | access rows deleted first, in the same transaction; invitations by or for the member revoked |
+| `transfer_ownership(ws, to_user)` | Owner, `aal2` and an authenticator verified over 24 h ago (D-62) | previous owner becomes Admin; one owner at all times |
+| `create_document(corp, name, type, size, …)` | `document.write` | DB-generated path; idempotent on `client_request_id` |
+| `approve_support_access`, `revoke_support_access` | Owner (`security.manage`; revoke is `security.revoke`) | grants over 8 h refused by CHECK |
 
-Invariants (pgTAP): every workspace has exactly one owner; no `corporation_members` row exists without a matching active `workspace_members` row (constraint trigger); removing a member leaves zero rows for that user in that workspace; `removed` users' JWTs still carry no authority because RLS never reads JWT roles.
+Callable by `service_role` only (schema `workflow`, actor as a parameter, re-verified in SQL): `rate_limit_hit(key, limit, window)`, `log_auth_event(actor, event, metadata)` (credentials stripped), `finalize_document(actor, corporation, document, accepted, sha256, size)`.
 
-Actor model (Fable H1): functions executable by `authenticated` use `auth.uid()` and never take an actor parameter; functions that take `p_actor_user_id` live in `workflow`, are executable by `service_role` only, set the transaction-local actor, and re-verify capability in SQL. Supabase docs say `auth.uid()` returns null when the request carries no user token; that a definer function does not change this is an inference to be tested (Phase 2). Catalog test enforces the split. Default function privileges are revoked in every schema (Supabase default: "New functions are callable by every role").
+Policy helpers executable by `authenticated`: `private.corporations_with`, `workspaces_with`, `my_workspaces`, `visible_user_ids`, `current_user_id`, `is_valid_timezone`. The catalog test pins this list exactly, and pins that no function with an actor parameter is executable by `authenticated`.
 
-JWT note: we do **not** put roles/tenants in JWT claims for authorization (stale until refresh; spec forbids user-metadata auth). A custom access token hook is therefore not needed for MVP. (Docs verified: hook signature `public.custom_access_token_hook(event jsonb) returns jsonb`; unused.)
+## 4. Permission matrix
 
-## 3. Permission matrix
+The matrix lives in **one place**: `packages/domain/src/permissions/matrix.ts` (capability → roles, `write`, `workspaceLevel`). API guards, the UI and the database table are generated from or compared against it. Summary (● allowed, ○ read only, — denied; the Phase 0 matrix is unchanged except where D-59 says):
 
-Legend: ● allowed · ○ read only · ◐ limited (see note) · — denied. Roles: **O**wner, **A**dmin, **B**ookkeeper, **Ac**countant, **V**iewer. Source: spec Parts 6.2, 6.4, 33–35 plus decisions below. This table is the seed for `packages/domain/permissions`.
-
-| Capability | O | A | B | Ac | V |
+| Capability group | Owner | Admin | Bookkeeper | Accountant | Viewer |
 |---|---|---|---|---|---|
-| Workspace: rename, settings | ● | ◐¹ | — | — | — |
-| Workspace: delete / close | ● | — | — | — | — |
-| Ownership transfer | ● | — | — | — | — |
-| Billing & subscription | ● | — | — | — | — |
-| Security settings (MFA policy, support grants) | ● | — | — | — | — |
-| Invite/remove/change members | ● | ◐² | — | — | — |
-| Corporation legal settings (name, BN, fiscal year, GST method, registration) | ● | ● | — | — | — |
-| Corporation operational settings (categories, numbering formats) | ● | ● | — | — | — |
-| Clients, contacts | ● | ● | ● | ○ | ○ |
-| Contracts | ● | ● | ○ | ○ | ○ |
-| Time entries | ● | ● | ● | ○ | ○ |
-| Suppliers | ● | ● | ● | ○ | ○ |
-| Invoice create/edit draft, issue, record payment | ● | ● | ● | ○ | ○ |
-| Void invoice, issue credit note, write-off | ● | ● | — | ● | — |
-| Expenses create/edit, receipts | ● | ● | ● | ○ | ○ |
-| Mark expense reviewed / clear "accountant review required" | — | — | — | ● | — |
-| Mileage, vehicles | ● | ● | ● | ○ | ○ |
-| Bank accounts (records) create/edit | ● | ● | — | ● | — |
-| Loans and corporate-tax instalments (record payments) | ● | ● | — | ● | — |
-| Manual reconciliation | ● | ● | ● | ● | — |
-| Shareholder loan quick actions | ● | ● | ● | ● | — |
-| Shareholders (records) | ● | ● | — | ● | — |
-| Employees, payroll runs (create/approve) | ● | ● | — | ◐³ | — |
-| Payroll data visibility | ● | ● | ○ | ○ | — |
-| Dividends declare/settle | ● | ● | — | — | — |
-| Dividends visibility | ● | ● | ○ | ○ | — |
-| GST/HST: prepare worksheet | ● | ● | ● | ● | ○ |
-| GST/HST: mark filed (locks period) | ● | ● | — | ● | — |
-| Post adjusting journal entry | ● | — | — | ● | — |
-| Lock period (manual) | ● | — | — | ● | — |
-| Unlock period (reason required, audited) | ● | — | — | ● | — |
-| Year-end close | ● | — | — | ● | — |
-| Opening balances (set/edit) | ● | ● | — | ● | — |
-| Reports: view (P&L, BS, TB, GL, aging, GST) | ● | ● | ● | ● | ◐⁴ |
-| Year-end package, CSV/PDF exports | ● | ● | ● | ● | — |
-| Documents upload/rename/archive | ● | ● | ● | ● | — |
-| Documents view | ● | ● | ● | ● | ◐⁴ |
-| Tasks | ● | ● | ● | ● | ○ |
-| Audit log view | ● | ● | — | ● | — |
-| CSV import (create batch / reverse) | ● | ● | ● | — | — |
-| Delete any financial record | — | — | — | — | — |
-| Archive client/contract/supplier | ● | ● | — | — | — |
+| Rename / close workspace, ownership transfer, billing, security | ● | — | — | — | — |
+| Workspace display settings, create corporation, read members | ● | ● | — | — | — |
+| Invite, change, remove members | any non-owner role | Bookkeeper, Viewer | — | — | — |
+| Corporation legal and operational settings | ● | ● | — | — | — |
+| Audit log of a corporation | ● | ● | — | ● | — |
+| Documents: read (non-sensitive) / read sensitive / write | ●/●/● | ●/●/● | ●/●/● | ●/●/● | ●/—/— |
+| Business records (clients … tasks), reports, exports | per `matrix.ts`, seeded now, used from Phase 3 | | | | |
 
-Notes: ¹ Admin: workspace display settings only. ² Admin may manage Bookkeeper and Viewer, never Owner/Admin/Accountant seats (accountant seats are owner-invited, free, uncounted). ³ Accountant may mark payroll items reviewed and post adjusting entries; may not create or approve runs. ⁴ Viewer sees business records and reports for **non-sensitive** categories only: no payroll, dividends, shareholder loan, bank balances, audit; the exact list is **OPEN-QUESTIONS OQ-3** (owner decision) — the default shown is the conservative one.
+Scoping: an all-scope member holds workspace-level capabilities and has a `corporation_members` row for every corporation; a **selected-scope** member (Admin, Accountant, Bookkeeper, Viewer) has rows only for the chosen corporations, holds **no** workspace-level capability, and every probe for another corporation returns nothing (D-59 (2)).
 
-Corporation scoping: for `corporation_scope='selected'` members, capabilities apply only to corporations with a `corporation_members` row. A Bookkeeper on Corporation 1 therefore has no row for Corporation 2 → every RLS probe returns nothing.
+## 5. Storage
 
-## 4. Storage policies (private bucket `documents`)
+Private bucket `documents` (10 MB, PDF/JPEG/PNG). The only policy is the SELECT policy in §2; there is no client INSERT/UPDATE/DELETE and Supabase blocks direct deletes. Flow: `create_document` (database generates `<workspace>/<corporation>/<document>/<random>.<ext>`) → the server mints a signed upload URL for exactly that path → the browser uploads → the server downloads the object, checks size and **magic bytes** and computes SHA-256 → `workflow.finalize_document` → the document is `available` and readable. A failed check deletes the object and marks the document `rejected`. Retention: objects are never deleted while a record references them.
 
-Path convention: `<workspace_id>/<corporation_id>/<document_id>/<random>.<ext>`. A `documents` row (with `storage_path UNIQUE`) must exist for any readable object.
+## 6. The Data API guard pattern (for draftable and workflow-only tables)
 
-```sql
-create or replace function private.safe_uuid(p text) returns uuid
-language plpgsql immutable set search_path='' as $$
-begin return p::uuid; exception when others then return null; end $$;
+`private.guard_financial_transition('number_col', …)` (draftable) and `private.guard_workflow_only()` exist and are tested on throw-away tables (`050-data-api-guard.test.sql`); no financial table exists yet. A draftable table: policies `WITH CHECK` the drafts, plus the guard trigger, which refuses any non-draft insert or update, any value in the listed number columns, and any change to a non-draft row, unless `current_user = 'nl_workflow'`. A workflow-only table: no INSERT/UPDATE/DELETE grant for `authenticated`, plus `guard_workflow_only`. Each Phase 3+ migration adds the one-line trigger and tags the table; the catalog test fails if a `draftable` table lacks the trigger or a `workflow_only` table has a write grant.
 
-create policy documents_read on storage.objects for select to authenticated
-using (
-  bucket_id = 'documents'
-  and exists (
-    select 1 from public.documents d
-    where d.storage_path = storage.objects.name
-      and d.corporation_id = any ((select private.corporations_with('document.read')))
-  )
-);
--- No INSERT/UPDATE/DELETE policy for authenticated:
--- uploads go through server-issued signed upload URLs after a tenant + capability check;
--- overwrite/delete are impossible from clients.
-```
+## 7. Tests (what proves it)
 
-- Bucket is private, `file_size_limit` and `allowed_mime_types` set at bucket level (PDF, JPG, PNG; verify option names in Phase 2) and re-validated server-side (magic bytes, size, extension). Content-Disposition forced to attachment for non-image types.
-- Downloads: server issues `createSignedUrl(path, 60..300 s)` only after the capability check; signed URLs are never stored.
-- Whether signed upload URLs bypass the storage RLS INSERT requirement, and their expiry, are **UNVERIFIED** (page not retrievable) → Phase 2 spike with a pgTAP/integration test that a path in another corporation cannot be written.
-- Receipt retention: objects are never deleted while the document row is referenced by a retained financial record; deletion = status `archived`; physical purge only by the retention job.
-
-## 5. Table classes and their policy shape
-
-| Class | Tables | SELECT | INSERT/UPDATE | DELETE |
-|---|---|---|---|---|
-| Access | `workspaces`, `workspace_members`, `corporation_members`, `invitations` | member of workspace / own row | **none directly**; RPC only | none |
-| Tenant business | clients … tasks, documents | `<module>.read` | `<module>.write`, immutability triggers | none (archive) |
-| Tenant financial source — draftable | invoices, credit notes, expenses, payroll runs, dividends, GST/HST periods | `read` | `write` on draft only; workflow RPC for issue/post | none |
-| Tenant financial source — workflow-only | payments, allocations, transfers, other income, remittances, filings, reconciliations, … (see §1.4) | `read` | **none** (workflow RPC only) | none |
-| Ledger | accounts, journal_*, fiscal_periods | `ledger.read` | **none** (definer functions) | none |
-| Audit | `audit.audit_logs` (via `audit_log_view`) | `audit.read` **per corporation**; null-corporation rows: all-scope Owner/Admin via `workspaces_with` (Fable H5) | none (definer `audit.log`) | none, triggers block |
-| Global reference | `ref.*`, `plans` | all authenticated | none (migrations/platform) | none |
-| Personal | `profiles`, `device_tokens`, `notifications` | own rows | own rows | own rows |
-| Platform | `platform.*`, `ops.*` | none for tenants | none | none |
-
-## 6. pgTAP test inventory (written in Phase 2; names fixed now)
-
-`tenant_isolation_<table>` for every tenant table (two workspaces, two corporations in one workspace, five roles): cross-workspace select/insert/update/delete; cross-corporation within a workspace for `selected`-scope members; composite-FK rejection for every child table; removed-member zero-access; invitation misuse (expired, reused, wrong email, wrong workspace); role escalation (admin → owner; bookkeeper updates `corporation_members`); direct DML on ledger tables denied for `authenticated` and `service_role`; `security_invoker` views return no foreign rows; every `SECURITY DEFINER` function has `search_path` set and is not executable by `anon` (catalog test); every table in `public`/`ledger`/`audit` has RLS enabled and forced (catalog test that fails the build on a new table without RLS); policy-column index existence test; permission matrix drift test (DB vs TS).
+| File | Covers |
+|---|---|
+| `supabase/tests/database/010-catalog.test.sql` | RLS on and forced everywhere, every table tagged, no anon/service_role table privilege, authenticated SELECT-only plus four own-row columns, `token_hash` unreadable, exact function allowlists, no actor-parameter function for users, definer `search_path` and owner, default-privilege probe per schema, views `security_invoker`, policy-column indexes, Realtime publishes nothing, storage policy and bucket |
+| `020-tenant-isolation` | two workspaces: no read of any table or view; no DML; every function path refuses another tenant's ids; composite FKs; mass assignment; ownership invariants; user in two workspaces; anon and secret key; platform staff reads nothing |
+| `030-roles`, `035-readonly-invitations-scoped-accountant` | each role's allowed and refused actions; corporation-scoped Admin, Accountant, Bookkeeper; read-only states never block removal; inviter authority; re-invite and revoke ceilings; no membership oracle |
+| `040-membership` | workspace and corporation creation, invitation lifecycle (valid, reused, expired, tampered, wrong or unverified email), role and scope changes, removal and re-join, MFA gates, lapsed and closed gates, audit without tokens |
+| `050-data-api-guard`, `060-audit-storage-workflow` | the guard pattern, audit append-only and partitions, storage reads, support grants, workflow functions |
+| `tests/integration/src/*` | the same over real HTTP sessions: exposed schemas, JWT, claims, secret key, storage flow, Realtime RLS, cross-tenant REST, removed member with a pre-removal token, real TOTP enrolment, matrix drift |
+| `apps/web/src/server/api/*` | route manifest, CSRF, error mapping, redirects, CSP, and the API integration suite (tenant resolution, roles, validation, cookie sessions, invitations, rate limit, documents) |

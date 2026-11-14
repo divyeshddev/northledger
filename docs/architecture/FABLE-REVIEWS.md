@@ -477,3 +477,57 @@ Called after the work was committed, before declaring Phase 1 complete. Verdict:
 | Records | D-37 corrected; D-48/D-49 added; STATUS rewritten with the owner-decisions block restored and disclosures added. |
 
 Rejected findings: none. The final edits were **not** shown to the advisor a second time.
+
+---
+
+## Review 7 — Phase 2a design and migration review (2026-11-14)
+
+Two consultations before the security tests were treated as results. (1) After orientation and the first spikes, before any schema was written. (2) After the migrations, every deployed policy (printed from `pg_policies`), the `EXPLAIN` output and the pgTAP/catalog suites existed. **Honest sequencing note:** the phase prompt says Fable reviews the final migrations and every policy *before* the security tests run. The first isolation suites were run during development (to find bugs) before consultation 2; the review therefore came after a first green run, and the full suites were re-run after the fixes below. Summary of the advice (condensed, not verbatim):
+
+**Consultation 1.** Spike 3's trigger step had not run (re-run: done, D-52); record negative results too (hosted behaviour unverified); a `USING (true)` policy for the definer role adds no isolation (stated in D-52); policy helpers owned by a non-bypass role must not recurse (they read only tables whose policy for that role does not call a helper); check whether `postgres` can grant the role SELECT on `auth.users` (it cannot get schema USAGE: narrow postgres-owned reader chosen); default privileges give new tables TRUNCATE to anon/authenticated (revoked; catalog test checks effective privileges); only the global `REVOKE ... FROM PUBLIC` removes PUBLIC's EXECUTE (tested); partitions queried directly use their own RLS (RLS on, no grants, tested); a `security_invoker` view needs USAGE and SELECT on the base (granted on the parent only; contradicts SCHEMA §1.1 "owner only", recorded); `graphql_public` exposed by default (removed); spike 4 must go through the gateway; spike 2 must run as `authenticated` at volume and say ledger `EXPLAIN` is deferred; CI must run storage/realtime/auth; pgTAP `set role` is not "real authenticated requests" (HTTP suites added); the removed-member test must replay a token minted before removal (done); Google needs an owner-created client (config-ready, untested); ship the conservative Viewer default and flag OQ-3; record departures from SCHEMA §3 as decisions.
+
+**Consultation 2 (blocking findings and resolutions).**
+
+| # | Finding | Resolution |
+|---|---|---|
+| 1 | **High.** Read-only states block access *reduction*: `member.manage`, `member.manage_limited`, `security.manage` were `is_write`, so a lapsed/suspended/closed workspace could not remove a member, revoke an invitation or revoke a support grant, while `accept_invitation` still admitted people to a lapsed one. | New non-write capabilities `member.remove`, `member.remove_limited`, `security.revoke`; `billing.manage` and `workspace.close` made non-write; `accept_invitation` now requires the workspace to be entitled; tests for lapsed and closed states (`035-…`). |
+| 2 | **High.** A removed or demoted inviter's invitations stayed valid (an Admin could invite a second address, be removed, and rejoin as Bookkeeper). | `deactivate_member`, role change and scope change revoke the member's own pending invitations; `accept_invitation` re-checks the inviter (active, all-scope, role may issue that role); tests. |
+| 3 | **High.** Re-inviting an address revoked any pending invitation without a role-ceiling check (an Admin could cancel the Owner's Admin invitation). | The ceiling is checked on the invitation being replaced; `revoke_invitation` uses the removal ceiling; tests. |
+| 4 | **Evidence.** The heavy-user `EXPLAIN` had 2 corporations, not 598 (memberships inserted after corporations got no access rows). | Re-seeded and re-run: 602 corporations, D-51. The unbounded audit-view partition scan is recorded and the API bounds it. |
+| 5 | `private.current_user_id()` replaces `auth.uid()` and pgTAP sets claims by hand. | HTTP tests prove PostgREST populates it; Storage and Realtime tests prove the same; a pgTAP test asserts equality with `auth.uid()` (D-53). |
+| 6 | "Verified email" depends on configuration (`enable_confirmations` was false). | Turned on; HTTP test: an unconfirmed sign-up gets no session and cannot sign in; hosted setting listed as a limitation. |
+| 7 | A member can mint signed URLs with any expiry through Storage. | Tested and recorded (D-54, SECURITY-LIMITATIONS 4); policy kept as defence in depth; owner may choose the tighter option. |
+| 8 | Departures from the Phase 0 documents must be recorded as decisions and RLS-POLICIES.md rewritten. | D-59; RLS-POLICIES.md rewritten to the deployed state. |
+| — | Test gaps: no corporation-scoped Accountant in the world; no `revoke_invitation` tests; ceiling duplicated in SQL and TypeScript. | `zed` (scoped Accountant) and tests added; revoke tests added; SQL ceiling checked against the TypeScript matrix for every role pair (`permission-matrix.test.ts`). |
+| — | Housekeeping: foundation migration cites D-50 to D-57; `config.toml` exposed `graphql_public` and not `workflow`; CI `database` job excluded storage and realtime. | D-50 to D-57 written; config corrected; CI starts the full stack. |
+| — | Lower priority: leftover `corporation_members` rows on re-join; 42501-versus-P0002 membership oracle in `change_member_role`. | Rows deleted on re-join; callers who manage nobody get the same answer for any target (tests). |
+
+## Review 8 — Phase 2a completion check (2026-11-14)
+
+Called with everything committed and the suites green. Verdict: **not complete**; no new cross-tenant hole found in the deployed policies and functions, and the three Review 7 findings confirmed fixed. Summary (condensed):
+
+| # | Finding | Resolution |
+|---|---|---|
+| 1 | **Blocking.** CI has never run; STATUS says the branch stays unpushed. | Branch pushed for CI only (no PR); result reported in the hand-off; STATUS line corrected. |
+| 2 | **Blocking.** Auth flows listed as real were never exercised (E2E injects cookies; the browser walk covered register, confirm and onboarding only): password login, TOTP at login and enrolment in the UI, logout, magic link, reset. | `e2e/auth-flows.spec.ts`: 7 real flows through the UI with mail read from Mailpit (login and logout with redirect, sign-in audited, reset with old password refused, magic link, reused link, TOTP enrol and challenge incl. a wrong code). |
+| 3 | **Blocking.** The MFA gate is weaker than D-59 (7) implies: a password-only session can enrol a factor and pass `aal2`. | Added to SECURITY-LIMITATIONS 17 and D-59; put to the owner. Not fixed (needs a policy decision). |
+| 4 | **Blocking.** Storage test "single-use token" minted a second URL instead of reusing the first. | Replaced with real reuse of the same token before and after finalize (both refused; file unchanged). |
+| 5 | Add: Data API bypasses API rate limits; logout does not revoke an access token (confirm); closed workspace has no reopen. | SECURITY-LIMITATIONS 18 to 20; the token claim was **tested** (old access token still passes after sign-out, refresh token revoked). |
+| 6 | Housekeeping: re-run `pnpm verify` at the final commit; restore dropped Phase 1 items in STATUS; record Review 8; replace the stale pause note. | Done (see STATUS "Carried from Phase 1"). |
+
+Rejected findings: none. Fable did not see the final edits after these fixes (it is not asked a third time).
+
+## Review 9 — MFA gate design (2026-11-14, after the owner's answers)
+
+Called before building the owner's chosen MFA fix. Fable was shown the design, **not the final code**. Summary: a factor-age rule is the right direction but the proposed wording ("a factor older than 24 hours exists") fails if a second factor is added beside the old one, so the rule must be "aal2 and no verified factor younger than 24 hours"; probe `auth.mfa_factors` before choosing the timestamp (a column that moves on every challenge would lock everyone out); a second narrow postgres-owned reader is needed and the catalog allowlist must be updated deliberately; ship as a ninth migration (migrations are immutable after the gate); test that an `aal1` session cannot add or remove a factor beside an existing one; check for an enrolment notification email and prove it; reword limitation 17 as "delayed, not closed"; pgTAP and the HTTP MFA test must change; tell the owner that the option they chose does not by itself stop a thief and state the cost; record the seven owner answers.
+
+| Advice | Resolution |
+|---|---|
+| "No young factor" wording | Built exactly so (`mfa_factor_state`); pgTAP covers old + new factor, 23 h vs 25 h, no factor, aal1 with an old factor |
+| Probe timestamps | `updated_at` moves on every challenge (probed, rejected); `created_at` is the enrolment start; `min(mfa_challenges.verified_at)` used |
+| aal1 enrol/unenrol | Probed: unenrol refused at aal1; a duplicate-name enrol was refused for an unrelated reason, so the stricter rule stays regardless |
+| Notification email | Enabled in `config.toml`; HTTP test reads it from Mailpit |
+| Tests flipped | HTTP test: enrol-then-transfer refused, refused after sign-out and fresh TOTP sign-in, allowed after backdating |
+| Tell the owner | Done in the hand-off: the thief can still wait a day; only the email makes the delay useful; a new Owner waits 24 h |
+| Record answers | D-63, OQ-3, STATUS |
+

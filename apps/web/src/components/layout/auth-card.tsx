@@ -11,7 +11,7 @@ export function AuthCard({
   title: string;
   description: string;
   children: React.ReactNode;
-  footer: React.ReactNode;
+  footer?: React.ReactNode;
 }) {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-8 px-4 py-12">
@@ -26,7 +26,7 @@ export function AuthCard({
         <p className="pt-2 pb-6 text-sm text-muted-foreground">{description}</p>
         {children}
       </main>
-      <p className="text-sm text-muted-foreground">{footer}</p>
+      {footer ? <p className="text-sm text-muted-foreground">{footer}</p> : null}
     </div>
   );
 }

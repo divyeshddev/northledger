@@ -16,7 +16,11 @@
     "format:check": "prettier --check .",
     "test:e2e": "pnpm --filter @northledger/web test:e2e",
     "test:db": "supabase test db",
-    "verify": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm test && pnpm build"
+    "verify": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm test && pnpm build",
+    "test:integration": "pnpm --filter @northledger/integration-tests test:integration && pnpm --filter @northledger/web test:integration",
+    "check:bundle": "node scripts/check-client-bundle.mjs apps/web/.next/static",
+    "check:db-types": "node scripts/check-db-types.mjs",
+    "db:types": "node scripts/check-db-types.mjs --write"
   },
   "devDependencies": {
     "prettier": "3.10.1",
