@@ -54,13 +54,13 @@ end $$;
 -- Two workspaces, five roles, one corporation-scoped Admin and Bookkeeper, one user in both workspaces:
 --   Workspace A: corporations A1, A2    Workspace B: corporation B1
 --   alice owner(all) · carol admin(all) · gus admin(A1 only) · dave bookkeeper(A1 only) · erin viewer(all)
---   frank accountant(all) · ivan accountant(all) in A and bookkeeper(all) in B
+--   frank accountant(all) · zed accountant(A1 only) · ivan accountant(all) in A and bookkeeper(all) in B
 --   bob owner(all) of B · heidi bookkeeper(all) in B     · mallory: member of nothing
 -- Built as postgres (trusted setup). The membership FUNCTIONS are exercised in 040-membership.
 create or replace function tests.build_world() returns void language plpgsql as $$
 declare r record;
 begin
-  perform tests.create_user(n) from unnest(array['alice','bob','carol','dave','erin','frank','gus','heidi','ivan','mallory']) n;
+  perform tests.create_user(n) from unnest(array['alice','bob','carol','dave','erin','frank','gus','heidi','ivan','mallory','zed']) n;
   insert into public.workspaces (id, name, slug) values (tests.ws('A'), 'Workspace A', 'workspace-a'), (tests.ws('B'), 'Workspace B', 'workspace-b');
   insert into public.workspace_entitlements (workspace_id) values (tests.ws('A')), (tests.ws('B'));
   insert into public.workspace_members (workspace_id, user_id, role, corporation_scope) values
@@ -71,6 +71,7 @@ begin
     (tests.ws('A'), tests.u('erin'), 'viewer', 'all'),
     (tests.ws('A'), tests.u('frank'), 'accountant', 'all'),
     (tests.ws('A'), tests.u('ivan'), 'accountant', 'all'),
+    (tests.ws('A'), tests.u('zed'), 'accountant', 'selected'),
     (tests.ws('B'), tests.u('bob'), 'owner', 'all'),
     (tests.ws('B'), tests.u('heidi'), 'bookkeeper', 'all'),
     (tests.ws('B'), tests.u('ivan'), 'bookkeeper', 'all');

@@ -95,7 +95,7 @@ begin
   if not found or not (v_grant.workspace_id = any (private.my_workspaces())) then
     raise exception 'Not found.' using errcode = 'P0002';
   end if;
-  perform private.require_workspace_cap(v_grant.workspace_id, 'security.manage');
+  perform private.require_workspace_cap(v_grant.workspace_id, 'security.revoke');   -- never blocked by a read-only state
   update platform.support_access_grants set revoked_at = coalesce(revoked_at, now()) where id = p_grant_id;
   perform audit.write(v_uid, 'user', v_grant.workspace_id, null, 'support_access.revoked', 'support_grant', p_grant_id::text);
 end $$;

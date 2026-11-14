@@ -61,12 +61,36 @@ begin
   raise exception 'Not found.' using errcode = 'P0002';
 end $$;
 
--- May the caller assign, invite or remove someone holding `p_target_role` in this workspace?
+-- May the caller invite or change someone holding `p_target_role` in this workspace? (write-gated: false while
+-- the workspace is suspended, closed or lapsed)
 create function private.can_manage_role(p_workspace uuid, p_target_role public.member_role) returns boolean
 language sql stable security definer set search_path = '' as $$
   select case
     when p_workspace = any (private.workspaces_with('member.manage')) then p_target_role <> 'owner'
     when p_workspace = any (private.workspaces_with('member.manage_limited')) then p_target_role in ('bookkeeper', 'viewer')
+    else false
+  end
+$$;
+
+-- May the caller REMOVE someone holding `p_target_role`, or revoke an invitation for that role? Never gated by
+-- read-only states: reducing access must always be possible (a lapsed or closed workspace can still lose a member).
+create function private.can_remove_role(p_workspace uuid, p_target_role public.member_role) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select case
+    when p_workspace = any (private.workspaces_with('member.remove')) then p_target_role <> 'owner'
+    when p_workspace = any (private.workspaces_with('member.remove_limited')) then p_target_role in ('bookkeeper', 'viewer')
+    else false
+  end
+$$;
+
+-- Pure role-to-role form of the invitation ceiling, used to re-check an inviter when an invitation is accepted.
+create function private.role_may_invite(p_inviter public.member_role, p_target public.member_role) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select case
+    when exists (select 1 from ref.role_capabilities rc where rc.role = p_inviter and rc.capability = 'member.manage')
+      then p_target <> 'owner'
+    when exists (select 1 from ref.role_capabilities rc where rc.role = p_inviter and rc.capability = 'member.manage_limited')
+      then p_target in ('bookkeeper', 'viewer')
     else false
   end
 $$;
@@ -159,7 +183,10 @@ begin
   perform private.require_aal2();
   -- Closing makes every write capability empty (policies read workspaces.status). Records are never deleted:
   -- statutory retention (SCHEMA §9) is not ended by closing an account.
-  update public.workspaces set status = 'closed' where id = p_workspace_id and status <> 'closed';
+  update public.workspaces set status = 'closed' where id = p_workspace_id and status = 'active';
+  if not found then
+    raise exception 'This workspace cannot be closed right now.' using errcode = '42501';
+  end if;
   perform audit.write(v_uid, 'user', p_workspace_id, null, 'workspace.closed', 'workspace', p_workspace_id::text);
 end $$;
 
@@ -276,6 +303,12 @@ begin
     raise exception 'That person is already a member.' using errcode = '23505';
   end if;
 
+  -- Replacing a pending invitation for the same address is allowed only if the caller could have issued it.
+  if exists (select 1 from public.invitations i
+             where i.workspace_id = p_workspace_id and i.email = v_email::extensions.citext and i.status = 'pending'
+               and not private.can_remove_role(p_workspace_id, i.role)) then
+    raise exception 'An invitation for that address already exists and you cannot replace it.' using errcode = '42501';
+  end if;
   update public.invitations i set status = 'revoked', revoked_at = now()
    where i.workspace_id = p_workspace_id and i.email = v_email::extensions.citext and i.status = 'pending';
 
@@ -306,8 +339,8 @@ begin
   if not found or not (v_inv.workspace_id = any (private.my_workspaces())) then
     raise exception 'Not found.' using errcode = 'P0002';
   end if;
-  if not private.can_manage_role(v_inv.workspace_id, v_inv.role) then
-    raise exception 'You do not have permission to do that, or the workspace is read-only.' using errcode = '42501';
+  if not private.can_remove_role(v_inv.workspace_id, v_inv.role) then
+    raise exception 'You do not have permission to do that.' using errcode = '42501';
   end if;
   if v_inv.status = 'pending' then
     update public.invitations set status = 'revoked', revoked_at = now() where id = p_invitation_id;
@@ -333,7 +366,12 @@ begin
   select * into v_inv from public.invitations
    where token_hash = sha256(convert_to(p_token, 'utf8')) for update;
   if not found or v_inv.status <> 'pending' or v_inv.expires_at <= now() or v_inv.email <> v_email
-     or not exists (select 1 from public.workspaces w where w.id = v_inv.workspace_id and w.status = 'active') then
+     or not exists (select 1 from public.workspaces w where w.id = v_inv.workspace_id and w.status = 'active')
+     or not private.workspace_entitled(v_inv.workspace_id)
+     -- the inviter must STILL be an active all-scope member whose current role may issue this invitation
+     or not exists (select 1 from public.workspace_members iw
+                    where iw.workspace_id = v_inv.workspace_id and iw.user_id = v_inv.invited_by and iw.status = 'active'
+                      and iw.corporation_scope = 'all' and private.role_may_invite(iw.role, v_inv.role)) then
     raise exception 'This invitation is not valid.' using errcode = 'NL002';
   end if;
 
@@ -342,6 +380,7 @@ begin
   if found and v_wm.status = 'active' then
     raise exception 'You are already a member of this workspace.' using errcode = '23505';
   elsif found then
+    delete from public.corporation_members where workspace_member_id = v_wm.id;   -- leftovers can never survive a re-join
     update public.workspace_members
        set role = v_inv.role, corporation_scope = v_inv.corporation_scope, status = 'active',
            removed_at = null, joined_at = now()
@@ -371,20 +410,27 @@ begin
 end $$;
 
 -- ── Members ──────────────────────────────────────────────────────────────────────────────
-create function private.load_manageable_member(p_workspace uuid, p_user uuid) returns public.workspace_members
+create function private.load_manageable_member(p_workspace uuid, p_user uuid, p_removal boolean default false)
+returns public.workspace_members
 language plpgsql stable security definer set search_path = '' as $$
 declare v_wm public.workspace_members;
 begin
   if not (p_workspace = any (private.my_workspaces())) then
     raise exception 'Not found.' using errcode = 'P0002';
   end if;
+  -- Callers who manage nobody learn nothing about who is in the workspace: same answer whoever the target is.
+  if not (p_workspace = any (private.workspaces_with(case when p_removal then 'member.remove' else 'member.manage' end))
+          or p_workspace = any (private.workspaces_with(case when p_removal then 'member.remove_limited' else 'member.manage_limited' end))) then
+    raise exception 'You do not have permission to do that, or the workspace is read-only.' using errcode = '42501';
+  end if;
   select * into v_wm from public.workspace_members
    where workspace_id = p_workspace and user_id = p_user and status = 'active';
   if not found then
     raise exception 'Not found.' using errcode = 'P0002';
   end if;
-  if v_wm.role = 'owner' or not private.can_manage_role(p_workspace, v_wm.role) then
-    raise exception 'You do not have permission to do that, or the workspace is read-only.' using errcode = '42501';
+  if v_wm.role = 'owner'
+     or not (case when p_removal then private.can_remove_role(p_workspace, v_wm.role) else private.can_manage_role(p_workspace, v_wm.role) end) then
+    raise exception 'You do not have permission to do that.' using errcode = '42501';
   end if;
   return v_wm;
 end $$;
@@ -405,6 +451,9 @@ begin
   if v_wm.role <> p_role then
     -- ON UPDATE CASCADE on the composite FK rewrites the member's corporation_members rows in this statement.
     update public.workspace_members set role = p_role where id = v_wm.id;
+    -- invitations the member issued under their old role are no longer theirs to have issued
+    update public.invitations set status = 'revoked', revoked_at = now()
+     where workspace_id = p_workspace_id and invited_by = p_user_id and status = 'pending';
     perform audit.write(v_uid, 'user', p_workspace_id, null, 'member.role_changed', 'workspace_member', v_wm.id::text,
       jsonb_build_object('role', v_wm.role), jsonb_build_object('role', p_role),
       jsonb_build_object('user_id', p_user_id));
@@ -434,6 +483,8 @@ begin
   end if;
 
   update public.workspace_members set corporation_scope = p_corporation_scope where id = v_wm.id;
+  update public.invitations set status = 'revoked', revoked_at = now()
+   where workspace_id = p_workspace_id and invited_by = p_user_id and status = 'pending';
   if p_corporation_scope = 'all' then
     perform private.sync_member_corporations(v_wm.id);
   else
@@ -457,7 +508,8 @@ begin
   update public.workspace_members set status = 'removed', removed_at = now() where id = p_wm.id;
   update public.invitations i set status = 'revoked', revoked_at = now()
    where i.workspace_id = p_wm.workspace_id and i.status = 'pending'
-     and i.email = (select pr.email::extensions.citext from public.profiles pr where pr.id = p_wm.user_id);
+     and (i.invited_by = p_wm.user_id
+          or i.email = (select pr.email::extensions.citext from public.profiles pr where pr.id = p_wm.user_id));
 end $$;
 
 create function public.remove_member(p_workspace_id uuid, p_user_id uuid) returns void
@@ -469,7 +521,7 @@ begin
   if p_user_id = v_uid then
     raise exception 'Use "leave workspace" to remove yourself.' using errcode = '42501';
   end if;
-  v_wm := private.load_manageable_member(p_workspace_id, p_user_id);
+  v_wm := private.load_manageable_member(p_workspace_id, p_user_id, true);
   perform private.deactivate_member(v_wm);
   perform audit.write(v_uid, 'user', p_workspace_id, null, 'member.removed', 'workspace_member', v_wm.id::text,
     jsonb_build_object('role', v_wm.role), null, jsonb_build_object('user_id', p_user_id));
@@ -570,8 +622,9 @@ grant execute on function
 grant execute on function
   private.require_user(), private.require_aal2(), private.require_workspace_cap(uuid, text),
   private.require_corporation_cap(uuid, text), private.can_manage_role(uuid, public.member_role),
+  private.can_remove_role(uuid, public.member_role), private.role_may_invite(public.member_role, public.member_role),
   private.sync_member_corporations(uuid), private.notify(uuid, uuid, uuid, text, text, text),
-  private.load_manageable_member(uuid, uuid), private.deactivate_member(public.workspace_members)
+  private.load_manageable_member(uuid, uuid, boolean), private.deactivate_member(public.workspace_members)
   to nl_definer;
 grant execute on function private.notify(uuid, uuid, uuid, text, text, text) to nl_workflow;
 

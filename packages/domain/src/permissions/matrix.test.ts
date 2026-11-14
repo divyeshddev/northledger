@@ -3,6 +3,7 @@ import {
   CAPABILITIES,
   MEMBER_ROLES,
   canManageRole,
+  removableRoles,
   capabilitiesOf,
   manageableRoles,
   matrixRows,
@@ -54,6 +55,15 @@ describe('permission matrix', () => {
     expect(canManageRole('owner', 'owner')).toBe(false);
   });
 
+  it('access-reducing capabilities stay available when the workspace is read-only', () => {
+    for (const c of ['member.remove', 'member.remove_limited', 'security.revoke', 'billing.manage', 'workspace.close'] as Capability[]) {
+      expect(CAPABILITIES[c].write, c).toBe(false);
+    }
+    expect(removableRoles('owner')).toEqual(['admin', 'bookkeeper', 'accountant', 'viewer']);
+    expect(removableRoles('admin')).toEqual(['bookkeeper', 'viewer']);
+    expect(removableRoles('accountant')).toEqual([]);
+  });
+
   it('every capability is held by at least one role and every row is unique', () => {
     for (const [k, v] of Object.entries(CAPABILITIES)) expect(v.roles.length, k).toBeGreaterThan(0);
     const keys = matrixRows().map((r) => `${r.role}:${r.capability}`);
@@ -65,7 +75,7 @@ describe('permission matrix', () => {
       .filter(([, v]) => !(v.roles as readonly string[]).includes('owner'))
       .map(([k]) => k)
       .sort();
-    expect(missing).toEqual(['expense.review', 'member.manage_limited', 'payroll.review']);
+    expect(missing).toEqual(['expense.review', 'member.manage_limited', 'member.remove_limited', 'payroll.review']);
     expect(MEMBER_ROLES).toHaveLength(5);
   });
 });

@@ -47,13 +47,16 @@ export const CAPABILITIES = {
   // ── Workspace level ────────────────────────────────────────────────────────────────────
   'workspace.rename': cap([O], true, 'Rename the workspace', true),
   'workspace.display_settings': cap([O, A], true, 'Workspace display settings (Admin: display only)', true),
-  'workspace.close': cap([O], true, 'Close the workspace (never deletes statutory records)', true),
+  'workspace.close': cap([O], false, 'Close the workspace (never deletes statutory records); allowed while read-only', true),
   'ownership.transfer': cap([O], true, 'Transfer ownership (also needs MFA)', true),
-  'billing.manage': cap([O], true, 'Billing and subscription', true),
+  'billing.manage': cap([O], false, 'Billing and subscription; allowed while read-only so a lapsed owner can resubscribe', true),
   'security.manage': cap([O], true, 'Security settings, support-access grants', true),
   'member.read': cap([O, A], false, 'See members and invitations', true),
   'member.manage': cap([O], true, 'Invite, change and remove any non-owner member', true),
-  'member.manage_limited': cap([A], true, 'Invite, change and remove Bookkeepers and Viewers only', true),
+  'member.manage_limited': cap([A], true, 'Invite and change Bookkeepers and Viewers only', true),
+  'member.remove': cap([O], false, 'Remove any non-owner member or revoke an invitation; allowed while read-only', true),
+  'member.remove_limited': cap([A], false, 'Remove Bookkeepers and Viewers or revoke their invitations; allowed while read-only', true),
+  'security.revoke': cap([O], false, 'Revoke a support-access grant; allowed while read-only', true),
   'corporation.create': cap([O, A], true, 'Create a corporation in the workspace', true),
   'audit.read_workspace': cap([O, A], false, 'Audit rows that belong to no corporation (invitations, roles)', true),
 
@@ -152,4 +155,11 @@ export function manageableRoles(actor: MemberRole): MemberRole[] {
 
 export function canManageRole(actor: MemberRole, target: MemberRole): boolean {
   return manageableRoles(actor).includes(target);
+}
+
+/** Roles an actor may remove (or whose invitations they may revoke). Allowed even in a read-only workspace. */
+export function removableRoles(actor: MemberRole): MemberRole[] {
+  if (roleHas(actor, 'member.remove')) return ['admin', 'bookkeeper', 'accountant', 'viewer'];
+  if (roleHas(actor, 'member.remove_limited')) return ['bookkeeper', 'viewer'];
+  return [];
 }

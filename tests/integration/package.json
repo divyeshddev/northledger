@@ -1,0 +1,25 @@
+{
+  "name": "@northledger/integration-tests",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Tests that talk to the real local Supabase stack over HTTP (Auth, PostgREST, Storage, Realtime) with real sign-ins.",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@northledger/domain": "workspace:*"
+  },
+  "devDependencies": {
+    "@northledger/config": "workspace:*",
+    "@supabase/supabase-js": "2.119.0",
+    "@types/node": "22.19.1",
+    "@types/pg": "8.23.1",
+    "eslint": "10.14.0",
+    "pg": "8.23.1",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  }
+}
