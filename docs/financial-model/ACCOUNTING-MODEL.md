@@ -97,7 +97,7 @@ Notation: Dr/Cr in CAD. "Net" excludes tax. The idempotency key is `corp:source_
 | R16 | Transfer between accounts / card payment | destination | source | Never income/expense. |
 | R17 | Other income | `bank` | `other_income`; `gst_collected` if taxable | |
 | R18 | Year-end close | each revenue acct; `retained_earnings` | each expense acct; `dividends_declared`→ closed to `retained_earnings` | Kind `closing`; system-generated, reviewable before confirm. |
-| R19 | Adjusting entry | free lines (≥2, balanced) | | Owner/Accountant only; kind `adjustment`; may not touch GST control accounts when the covering GST/HST period is filed. |
+| R19 | Adjusting entry | free lines (≥2, balanced) | | Owner/Accountant only; kind `adjustment`; dated in an open month (unlock first if the month is locked, §4). Not allowed on `allow_manual_posting = false` accounts. |
 | R20 | Reversal (generic) | mirror of target | | Kind `reversal`; used by payroll reversal, expense void, payment void. |
 
 ### 3.1 Variants that change the posting
@@ -107,19 +107,20 @@ Notation: Dr/Cr in CAD. "Net" excludes tax. The idempotency key is `corp:source_
 - **Dividend settlement method** drives R12b vs R12c.
 - **Foreign currency**: R3/R6b realized FX; no unrealized revaluation (listed for the accountant).
 
-## 4. Fiscal years, periods, locking (resolves Part 35 conflict; Fable H6)
+## 4. Fiscal years, periods, locking (owner decision OQ-6: unlock and relock)
 
-Tables: `ledger.fiscal_years (id, corporation_id, start_date, end_date, status [open, closing, closed], closing_entry_id)` with an EXCLUDE overlap constraint (supports a short first year and a changed year-end); `ledger.fiscal_periods (fiscal_year_id, period_type [month, adjustment], period_start, period_end, status [open, locked], lock_source [gst_hst_filed, manual, year_close], …)`.
+Tables: `ledger.fiscal_years (id, corporation_id, start_date, end_date, status [open, closing, closed], closing_entry_id)` with an EXCLUDE overlap constraint (supports a short first year and a changed year-end); `ledger.fiscal_periods (fiscal_year_id, period_start, period_end, status [open, locked], lock_source [gst_hst_filed, manual, year_close], locked_by, locked_at, lock_reason, …)`. Periods are months. **There is no separate adjustment period** (an earlier draft proposed one; the owner chose the simpler unlock-and-relock model on 2026-11-13).
 
-**The conflict.** Part 35 says a filed GST/HST period locks *everything dated in it, for every role, through any path*; it also says the Accountant posts adjusting entries "dated in the year, before it is locked", after the package is sent.
+**Rules (spec Part 35):**
+1. A month locks when its GST/HST return is recorded as filed, or manually by an Owner or Accountant. Locked = no posting dated in the month, no edit/void of documents dated in it, by any role, through any path (guards in §5).
+2. **To correct a locked month, an Owner or Accountant unlocks it (reason required, audited, visible to the Owner), makes the correction (document change, void/credit note, or adjusting entry dated in that month), and relocks it.** Corrections may alternatively be dated in the next open month, as the spec says; the choice is the accountant's.
+3. **Unlocking a month whose GST/HST return was filed** sets that GST/HST period back to `prepared`, keeps the filed snapshot (superseded, never deleted), and requires re-filing, which creates a new `gst_hst_filings` row. The UI shows a plain warning first: the return was already filed with CRA, a change may require an amended return, and the user should take advice from a certified CPA. NorthLedger does not file or amend returns.
+4. Year-end: the Accountant's adjusting entries are dated in the year and posted before the year is closed; any locked month they touch is unlocked first (rule 2). Year close locks every month in the year.
+5. Dividend and payroll workflows keep their ordinary capabilities from the permission matrix at all times (OQ-23: the Accountant gains no new powers).
 
-**Resolution (decision D-7; owner confirmation requested in OPEN-QUESTIONS OQ-6).** Two lock scopes:
+**Honest trade-off:** compared with the earlier adjustment-period design, "locked" is a state an Owner/Accountant can deliberately reverse, with an audit trail, rather than a state that only a special period can bypass. It is simpler and matches the specification's own unlock wording. Safeguards: unlock is limited to Owner/Accountant, needs a reason, is audited with before/after period figures, notifies the Owner, and cannot be done while a year is `closed` except by first reopening the year (Owner/Accountant, reason, reverses the closing entry).
 
-1. **Month periods** lock on GST/HST filing or manually. Locked = no posting dated in the month, no edit/void of documents dated in it, by any role. Corrections go in the next open month (as the spec says).
-2. **One `adjustment` period per fiscal year**, entry date = fiscal-year end date, open until year close. Only Owner/Accountant may post free-form entries into it. It also accepts the dividend (declare/settle) and payroll (accrue/approve a bonus) workflows dated at year end (Fable R2 H4), so year-end dividends credited to the loan and bonus accruals still pass through the dividend and payroll tables and T5 tracking instead of free-form journals. **These workflows keep their ordinary capabilities from the permission matrix** (dividends: Owner/Admin; payroll approval: Owner/Admin); the Accountant gains no new capability from the adjustment period. Whether the Accountant should be allowed to run them at year end is an owner decision (OQ-23). It exists for accountant year-end adjustments *after* month locks. `fiscal_years.status` must be `open` or `closing` for any post. Hard guard: entries in the adjustment period may **not** touch GST control accounts (`gst_collected`, `itc_receivable`, `gst_net_payable`, `quick_method_income`) if the GST/HST period covering the fiscal-year end is `filed`. Year close locks the adjustment period and the year.
-3. Unlock (month or adjustment): Owner/Accountant, reason required, audited. Unlocking a GST-filed month sets that GST period to `prepared`, supersedes its snapshot (kept), and requires re-filing.
-
-Consequence, stated honestly: month-level P&L for a locked month can change after adjustment-period entries; reports label it "includes year-end adjustments" and the GST worksheet is unaffected because it is a stored snapshot (`worksheet_snapshot`, `rule_version_id`).
+**Closing entry mechanics (open design point sent for advisor review):** `workflow.close_fiscal_year` posts the system-generated closing entry (R18) dated at the year-end date. Proposal: the year moves `open → closing` (all documents dated in the year are frozen except by unlock) and the closing entry is the **only** entry kind `post_entry` accepts into a locked period, only while `fiscal_years.status = 'closing'`, once per `fiscal_year_closings` row, and only from `workflow.close_fiscal_year`; then all months lock and the year becomes `closed`.
 
 ## 5. Database enforcement of the single write path
 
@@ -133,7 +134,7 @@ Schemas: `ledger` (tables, `post_entry`; **not exposed**), `workflow` (exposed; 
 
 **`ledger.post_entry(p_corporation, p_entry_date, p_kind, p_source_type, p_source_id, p_event, p_idempotency_key, p_payload_hash, p_lines jsonb, p_fiscal_period_hint)`:**
 1. `INSERT … ON CONFLICT (corporation_id, idempotency_key) DO NOTHING RETURNING` (unique also on `(corporation_id, source_type, source_id, source_event)`). If conflict: compare `payload_hash`; same → return existing entry id (idempotent replay); different → raise.
-2. Resolve period by date (adjustment period only for kind `adjustment`); `SELECT … FROM ledger.fiscal_periods WHERE id = … FOR SHARE`; raise if `locked`. Lock/unlock take `FOR UPDATE` on the same row, so a post and a lock serialise: either the post commits first or it sees `locked` (READ COMMITTED re-reads the row after the wait).
+2. Resolve the period by date; `SELECT … FROM ledger.fiscal_periods WHERE id = … FOR SHARE`; raise if `locked`. Lock/unlock take `FOR UPDATE` on the same row, so a post and a lock serialise: either the post commits first or it sees `locked` (READ COMMITTED re-reads the row after the wait).
 3. Validate every `account_id` belongs to the corporation and is active; line shape CHECKs (`(debit=0) <> (credit=0)`), currency/foreign fields.
 4. **Control totals** per `p_source_type` (verification function registered per type): invoice-issue → AR debit = Σ stored lines + tax; payment → bank debit = amount; expense → credit total = `total_amount` (×rate); dividend → payable = `gross_amount`; payroll → gross, deductions and net recomputed from stored items; GST filing → `gst_collected` debit = ledger balance of the period. Registry test: every `source_type` has a verifier.
    **Date and status assertions (Fable R2 H5):** the entry date must equal the source document's governing date (issue date, payment date, expense date, …) or, for reversals/voids, be a date in an **open** period; `post_entry` also checks `fiscal_years.status` and, for accounts with `allow_manual_posting = false`, that the caller is a registered workflow source type.
@@ -147,7 +148,7 @@ Schemas: `ledger` (tables, `post_entry`; **not exposed**), `workflow` (exposed; 
 
 There is one set of numbers: ledger lines. Accrual statements are direct sums over them.
 
-- **Cash-basis P&L is cut from the MVP (Fable R2 M7/Q17; D-22 revised).** There is no `reporting_basis` column. Whether a corporation may report on a cash basis at all is a CPA question (OPEN-QUESTIONS OQ-9). If added later it is a *labelled derived view*, not a second ledger, as follows:
+- **Cash-basis P&L: kept in scope by the owner (D-34) but gated on CPA validation; until validated the product shows the cash-movement report only.** There is still no `reporting_basis` column (Fable R2 M7); it is a labelled view. Whether a corporation may report on a cash basis at all is a CPA question (OPEN-QUESTIONS OQ-9). If added later it is a *labelled derived view*, not a second ledger, as follows:
 - **Design if added (not built in MVP):** a *derived view*, not a second ledger: for lines that originate from an invoice/credit note/expense, the P&L effect is recognised at **settlement dates in proportion to settlement** — `recognised(line, d) = line_amount × (settled_amount_to_date(source) / source_total)` using `payment_allocations`, `credit_note_applications` and expense payment events as the settlement table; entries with no settlement concept (adjustments, other income) recognise at entry date. Unsettled portions are therefore the accrual-minus-cash timing difference, which is listed as receivable/payable.
 - Property tested: when every document is fully settled, cash-basis and accrual P&L are equal for the same range; the sum over time of recognised revenue equals ledger revenue (no double count).
 - MVP ships accrual statements and a **cash-movement report** (bank-account ledger lines). The proportional cash-basis P&L ships in Phase 6 only if CPA review (OPEN-QUESTIONS OQ-9) agrees with the proportional-settlement convention; otherwise the report is labelled "cash received and paid" only.

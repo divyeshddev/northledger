@@ -44,7 +44,7 @@ Server Actions and Server Components may call `server/*` for convenience. They h
 | Spend | Owner/Bookkeeper | Capture receipt (camera/PWA/app) → expense draft (supplier, category, paid-by, business-use %) → post (ledger) → "I paid personally" credits the shareholder loan |
 | Pay yourself | Owner/Admin | Record salary run (user-entered figures) and, separately, declare/settle dividend (bank or credited to loan); shareholder-loan statement shows effects |
 | Month end | Owner/Accountant | Reconcile bank (manual) → GST/HST worksheet from ledger → mark filed (posts R13, locks period) |
-| Year end | Accountant | Invited free seat → switch workspace → review "accountant review required" flags → post adjusting entries (adjustment period) → generate year-end package → lock/close year |
+| Year end | Accountant | Invited free seat → switch workspace → review "accountant review required" flags → unlock a locked month with a reason if needed → post adjusting entries → relock → generate year-end package → lock/close year |
 | Limited access | Bookkeeper/Viewer | Invited to selected corporations only; sees nothing else; Viewer read-only per matrix |
 | On the road | Any with capture right | Mobile: receipt, GPS trip (purpose required), time entry, glance at numbers; offline queue creates drafts |
 | Leave | Owner | Export everything → closure request distinguishes closing the account from destroying statutory records (6-year rule) |
