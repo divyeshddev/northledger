@@ -1,6 +1,6 @@
 # NorthLedger — Status
 
-**Phase 1 accepted by the owner on 2026-11-14** and merged to `main` (PR #1, `9c7b45e`).
+**Phase 1 accepted by the owner on 2026-11-14** and merged to `main` (PR #1, `9c7b45e`). **Phase 2a accepted by the owner on 2026-11-14** (gate 2 passed). The owner replied "Accepted" to the hand-off without answering the individual decisions in "Owner decisions needed" below (D-59 (1), (2), (7), the MFA-enrolment hole, OQ-3, signed-URL policy, staging project, Google client); they stay open and are carried forward, not assumed approved. The branch is not yet merged to `main`.
 
 **Last updated:** 2026-11-14 · **Phase:** 2a (Authentication and tenant security) · **Branch:** `phase-2a-auth-tenant-security` · **State:** built and verified locally; **OWNER STOP GATE 2** (cross-tenant results). Phase 2b has not started. **GitHub Actions run 43609774977 on the pushed branch: `verify`, `database` (pgTAP, types drift, all integration tests) and `e2e` all success.** Branch pushed for CI only; no PR opened.
 
