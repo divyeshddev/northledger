@@ -57,7 +57,7 @@
 
 | # | Question | Recommendation |
 |---|---|---|
-| OQ-24 | Do you accept that **unlocking never un-files a GST/HST return** — later corrections are reported in the next open period and flagged for your accountant, and the first release has no amended-return feature? (Replaces my earlier wording that "a refiling may be needed".) | Yes. Filing is a fact about what was sent to CRA. |
+| OQ-24 | ✅ **Accepted by the owner 2026-11-13.** Do you accept that **unlocking never un-files a GST/HST return** — later corrections are reported in the next open period and flagged for your accountant, and the first release has no amended-return feature? (Replaces my earlier wording that "a refiling may be needed".) | Yes. Filing is a fact about what was sent to CRA. |
 | OQ-25 | `prompts/02-auth-tenant-security.md` and `prompts/04-ledger-financial-workflows.md` are your files and still describe the old Phase 2 and Phase 4. May I add `prompts/02b-ledger-primitives.md` and edit prompts 02/04 so a fresh session builds exactly the split plan (2a security, 2b ledger foundation, Phase 4 workflows on top)? | Yes: otherwise a new session will follow the old prompts. |
 | OQ-26 | Home-drive file backup (OQ-12) is now in the vendor/data-location register. Add it to the list for the lawyer review (customer files on a personal drive, encryption, access, retention)? | Yes. |
 
