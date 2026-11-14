@@ -114,6 +114,160 @@ begin
     (md5('inv:B')::uuid, tests.ws('B'), 'other@example.test', 'viewer', 'all', sha256('b'::bytea), now() + interval '3 days', tests.u('bob'));
 end $$;
 
+
+create or replace function tests.zz_set_workspace() returns trigger language plpgsql security definer as $$
+begin
+  select c.workspace_id into new.workspace_id from public.corporations c where c.id = new.corporation_id;
+  return new;
+end $$;
+
+-- ── Phase 2b: the worked example workflow, used ONLY by tests ───────────────────────────────────────────────────────
+-- Installs a throw-away source table (public.zz_docs, with the Data API guard and the period guard), a number sequence, a
+-- registered source type 'zz_doc' with a control-total verifier, and three workflow functions that follow the production
+-- pattern (gate, lock source row, number, post_entry, update source). pgTAP files call it inside their (rolled back)
+-- transaction; the Node concurrency test installs it for real and calls tests.uninstall_ledger_example() afterwards.
+create or replace function tests.install_ledger_example() returns void language plpgsql as $install$
+begin
+  perform tests.uninstall_ledger_example();
+  grant create on schema workflow, ledger to nl_workflow;
+
+  create table public.zz_docs (
+    id uuid not null default gen_random_uuid(),
+    workspace_id uuid not null,
+    corporation_id uuid not null,
+    doc_date date,
+    amount numeric(19,2) not null default 0,
+    status text not null default 'draft' check (status in ('draft', 'posted')),
+    number bigint,
+    primary key (corporation_id, id),
+    foreign key (workspace_id, corporation_id) references public.corporations (workspace_id, id)
+  );
+  create table public.zz_numbers (corporation_id uuid primary key, next_value bigint not null default 1);
+  alter table public.zz_docs enable row level security;
+  alter table public.zz_numbers enable row level security;
+  create policy zz_docs_workflow on public.zz_docs for all to nl_workflow using (true) with check (true);
+  create policy zz_numbers_workflow on public.zz_numbers for all to nl_workflow using (true) with check (true);
+  create policy zz_docs_member on public.zz_docs for all to authenticated
+    using (corporation_id = any (((select private.corporations_with('invoice.write')))::uuid[]))
+    with check (corporation_id = any (((select private.corporations_with('invoice.write')))::uuid[]));
+  grant select, insert, update on public.zz_docs to authenticated;
+  grant select, insert, update on public.zz_docs, public.zz_numbers to nl_workflow;
+  create trigger zz_docs_ws before insert on public.zz_docs for each row execute function tests.zz_set_workspace();
+  create trigger zz_docs_guard before insert or update on public.zz_docs
+    for each row execute function private.guard_financial_transition('number');
+  create trigger zz_docs_period_guard before insert or update on public.zz_docs
+    for each row execute function private.guard_period_locked('doc_date', 'doc_date', 'amount');
+
+  execute $q$
+    create function ledger.zz_verify_doc(p_corporation uuid, p_source_id uuid, p_event text, p_entry_date date, p_kind text, p_lines jsonb)
+    returns void language plpgsql set search_path = '' as $b$
+    declare v_doc public.zz_docs;
+    begin
+      select * into v_doc from public.zz_docs d where d.corporation_id = p_corporation and d.id = p_source_id;
+      if not found then raise exception 'source document not found in this corporation' using errcode = '22023'; end if;
+      if p_event = 'issue' then
+        if p_entry_date is distinct from v_doc.doc_date then
+          raise exception 'entry date must equal the document date' using errcode = '22023';
+        end if;
+        if (select sum(x.debit) from pg_catalog.jsonb_to_recordset(p_lines) as x (debit numeric)) <> v_doc.amount then
+          raise exception 'control total: debits must equal the document amount' using errcode = 'NL013';
+        end if;
+      end if;
+    end $b$ $q$;
+  insert into ledger.posting_sources (source_type, description, verifier, allowed_kinds, may_post_restricted)
+    values ('zz_doc', 'test-only source', 'ledger.zz_verify_doc(uuid,uuid,text,date,text,jsonb)'::regprocedure,
+            array['standard', 'reversal'], true);
+
+  execute $q$
+    create function workflow.zz_post_doc(p_actor_user_id uuid, p_corporation_id uuid, p_doc_id uuid) returns uuid
+    language plpgsql security definer set search_path = '' as $b$
+    declare v_ws uuid; v_doc public.zz_docs; v_number bigint; v_entry uuid;
+    begin
+      select g.workspace_id into v_ws from private.workflow_gate(p_actor_user_id, p_corporation_id, 'invoice.write') g;
+      select * into v_doc from public.zz_docs d where d.corporation_id = p_corporation_id and d.id = p_doc_id for update;
+      if not found then raise exception 'Not found.' using errcode = 'P0002'; end if;
+      if v_doc.status = 'draft' then
+        insert into public.zz_numbers as n (corporation_id, next_value) values (p_corporation_id, 2)
+          on conflict (corporation_id) do update set next_value = n.next_value + 1 returning n.next_value - 1 into v_number;
+      end if;
+      v_entry := ledger.post_entry(p_corporation_id, v_doc.doc_date, 'standard', 'zz_doc', p_doc_id, 'issue',
+        p_corporation_id::text || ':zz_doc:' || p_doc_id::text || ':issue',
+        pg_catalog.jsonb_build_array(
+          pg_catalog.jsonb_build_object('system_key', 'ar', 'debit', v_doc.amount),
+          pg_catalog.jsonb_build_object('system_key', 'revenue_services', 'credit', v_doc.amount)));
+      if v_doc.status = 'draft' then
+        update public.zz_docs set status = 'posted', number = v_number where corporation_id = p_corporation_id and id = p_doc_id;
+      end if;
+      return v_entry;
+    end $b$ $q$;
+  execute $q$
+    create function workflow.zz_void_doc(p_actor_user_id uuid, p_corporation_id uuid, p_doc_id uuid, p_date date) returns uuid
+    language plpgsql security definer set search_path = '' as $b$
+    declare v_target uuid; v_lines jsonb;
+    begin
+      perform 1 from private.workflow_gate(p_actor_user_id, p_corporation_id, 'invoice.void');
+      select e.id into v_target from ledger.journal_entries e where e.corporation_id = p_corporation_id
+        and e.source_type = 'zz_doc' and e.source_id = p_doc_id and e.source_event = 'issue';
+      select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('account_id', l.account_id, 'debit', l.credit, 'credit', l.debit)
+               order by l.line_no) into v_lines
+        from ledger.journal_lines l where l.corporation_id = p_corporation_id and l.journal_entry_id = v_target;
+      return ledger.post_entry(p_corporation_id, p_date, 'reversal', 'zz_doc', p_doc_id, 'void',
+        p_corporation_id::text || ':zz_doc:' || p_doc_id::text || ':void', v_lines, null, null, null, v_target);
+    end $b$ $q$;
+  execute $q$
+    create function workflow.zz_post_manual(p_actor_user_id uuid, p_corporation_id uuid, p_request_id uuid, p_date date, p_lines jsonb)
+    returns uuid language plpgsql security definer set search_path = '' as $b$
+    begin
+      perform 1 from private.workflow_gate(p_actor_user_id, p_corporation_id, 'journal.adjust');
+      return ledger.post_entry(p_corporation_id, p_date, 'adjustment', 'manual', p_request_id, 'post',
+        p_corporation_id::text || ':manual:' || p_request_id::text || ':post', p_lines, 'test adjustment');
+    end $b$ $q$;
+
+  -- a second registered source with no control total, allowed on restricted accounts: dividends, loans, closing-like entries
+  execute $q$
+    create function ledger.zz_verify_free(p_corporation uuid, p_source_id uuid, p_event text, p_entry_date date, p_kind text, p_lines jsonb)
+    returns void language plpgsql set search_path = '' as $b$ begin null; end $b$ $q$;
+  insert into ledger.posting_sources (source_type, description, verifier, allowed_kinds, may_post_restricted)
+    values ('zz_free', 'test-only free source', 'ledger.zz_verify_free(uuid,uuid,text,date,text,jsonb)'::regprocedure,
+            array['standard', 'adjustment', 'opening'], true);
+  insert into ledger.posting_sources (source_type, description, verifier, allowed_kinds, may_post_restricted)
+    values ('zz_plain', 'test-only source that may not post to restricted accounts',
+            'ledger.zz_verify_free(uuid,uuid,text,date,text,jsonb)'::regprocedure, array['standard'], false);
+  execute $q$
+    create function workflow.zz_post_free(p_actor_user_id uuid, p_corporation_id uuid, p_source_type text, p_request_id uuid,
+                                          p_date date, p_lines jsonb) returns uuid
+    language plpgsql security definer set search_path = '' as $b$
+    begin
+      perform 1 from private.workflow_gate(p_actor_user_id, p_corporation_id, 'journal.adjust');
+      return ledger.post_entry(p_corporation_id, p_date, 'standard', p_source_type, p_request_id, 'post',
+        p_corporation_id::text || ':' || p_source_type || ':' || p_request_id::text || ':post', p_lines);
+    end $b$ $q$;
+
+  grant execute on function workflow.zz_post_free(uuid, uuid, text, uuid, date, jsonb) to service_role;
+  grant execute on function workflow.zz_post_doc(uuid, uuid, uuid), workflow.zz_void_doc(uuid, uuid, uuid, date),
+    workflow.zz_post_manual(uuid, uuid, uuid, date, jsonb) to service_role;
+  alter function ledger.zz_verify_doc(uuid, uuid, text, date, text, jsonb) owner to nl_workflow;
+  alter function ledger.zz_verify_free(uuid, uuid, text, date, text, jsonb) owner to nl_workflow;
+  alter function workflow.zz_post_free(uuid, uuid, text, uuid, date, jsonb) owner to nl_workflow;
+  alter function workflow.zz_post_doc(uuid, uuid, uuid) owner to nl_workflow;
+  alter function workflow.zz_void_doc(uuid, uuid, uuid, date) owner to nl_workflow;
+  alter function workflow.zz_post_manual(uuid, uuid, uuid, date, jsonb) owner to nl_workflow;
+  revoke create on schema workflow, ledger from nl_workflow;
+end $install$;
+
+create or replace function tests.uninstall_ledger_example() returns void language plpgsql as $uninstall$
+begin
+  delete from ledger.posting_sources where source_type in ('zz_doc', 'zz_free', 'zz_plain');
+  drop function if exists workflow.zz_post_free(uuid, uuid, text, uuid, date, jsonb);
+  drop function if exists ledger.zz_verify_free(uuid, uuid, text, date, text, jsonb);
+  drop function if exists workflow.zz_post_doc(uuid, uuid, uuid);
+  drop function if exists workflow.zz_void_doc(uuid, uuid, uuid, date);
+  drop function if exists workflow.zz_post_manual(uuid, uuid, uuid, date, jsonb);
+  drop function if exists ledger.zz_verify_doc(uuid, uuid, text, date, text, jsonb);
+  drop table if exists public.zz_docs cascade;
+  drop table if exists public.zz_numbers cascade;
+end $uninstall$;
+
 grant usage on schema tests to anon, authenticated, service_role;
 grant execute on all functions in schema tests to anon, authenticated, service_role;
 
