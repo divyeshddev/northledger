@@ -1,0 +1,352 @@
+# NorthLedger — Fable 5.2 Reviews
+
+**Mechanism (Step 1 evidence).** Reviews are obtained by calling the `advisor` tool. It takes no parameters and forwards the whole session transcript to the advisor model. The model is set by `advisorModel: "claude-fable-5-2"` in `.claude/settings.json`. The advisor answered the Step 1 test call (reply quoted in Review 0 below). **The identity of the responding model comes from that configuration; it was not independently proven by anything in the response.** Per the advisor's own note: it only sees what is in the transcript, so every document under review was written into the transcript before each call.
+
+Reviews below are reproduced **exactly as returned** (verbatim). Resolutions are added in separate tables after each review. Nothing here is padded or invented.
+
+---
+
+## Review 0 — Step 1 test call and planning advice (verbatim)
+
+> **Advisor responding. This reply is your Step 1 test evidence.** Report the mechanism exactly: the `advisor` tool, routed by `advisorModel: claude-fable-5-2` in `.claude/settings.json`, takes no parameters and forwards the transcript. State that the model identity comes from that config, not from independent proof.
+>
+> That mechanism has one consequence you must design around: **I only see what is in the transcript.**
+>
+> 1. **Make the proposal visible to the review.** Write the Step 3 proposal with `Write` so its full text is in the conversation. Write it straight into the Step 6 file layout, marked DRAFT, so reconciliation is an edit pass and not a rewrite.
+> 2. **Guard against context summarization.** The spec plus a full proposal is large. If the context is compacted before Step 4, I would review a summary. Call me right after writing, and consider two review calls (schema, tenancy and RLS; then ledger, tax and the rest). Before each call, say in visible text which of the 20 questions and which files it covers.
+> 3. **Record the review faithfully.** `FABLE-REVIEWS.md` must contain what I actually returned, with nothing padded or invented. Second looks on rejected findings (Step 5) and the completion check each need their own call.
+>
+> **Step 1 gaps to close before reporting**
+> - Read `search.md` and `grep.md`; you have only read `docs.md`.
+> - Report that this is not a git repository. CLAUDE.md expects a branch per phase, so raise it with the owner and do not init or commit unasked.
+> - Use the Supabase and Vercel MCP tools for docs search only. Creating a project is stop gate 4, and the Supabase server's suggestion to `npx skills add` conflicts with the no-install rule.
+>
+> **Step 2**
+> - Take no version, region name, key format, rate, GIFI code or CRA URL from memory. Today is past your knowledge cutoff.
+> - The `docs` agent is allowed because the prompt names it, but spot-check that the URLs it returns resolve and say what it claims.
+> - Mark anything you could not fetch as unverified, and keep that feature recordkeeping-only.
+>
+> **Step 3: start from the tightest constraints**
+> - **Tenancy keys.** Every parent needs a unique `(corporation_id, id)` for the composite foreign keys. The RLS helper must work at corporation level (`corporation_members`), take effect immediately when a member is removed, and have index support.
+> - **Posting path.** Allow one path only, with no direct writes to journal tables. Specify how balance, idempotency and the period-lock check are enforced in the database, including under concurrent requests.
+> - **Locking conflict in Part 35.** A period locks when its GST/HST return is filed, yet accountants post adjustments dated in the year before close. Resolve this explicitly (separate lock scopes, or an adjustment period). It changes the schema, so decide with reasons or put it in `OPEN-QUESTIONS.md`.
+> - **Posting rules that vary by setting.** Cover Quick Method versus regular (unrecoverable tax, and the remittance difference as income), paid-by type, dividend settlement method, and foreign-exchange settlement.
+> - **Reporting basis.** Show how cash-basis reports derive from a single accrual ledger without a second set of sums.
+> - **API.** Send money as decimal strings. Include idempotency keys and "changed since" from the first version.
+>
+> **End of phase**
+> - No section 9 commands exist yet; say so in `STATUS.md`.
+> - Write all the deliverables, call me once more, give the one-page hand-off, then stop.
+
+**What I did with Review 0:** all items adopted (see ARCHITECTURE.md, STATUS.md, OPEN-QUESTIONS.md). Sources spot-checked: all 22 CRA URLs returned HTTP 200 (curl, 2026-11-13); contents were summarised by the lookup agent's fetch tool, so figures are labelled "model-extracted, re-verify against live page/PDF" in `CRA-REFERENCES.md`.
+
+---
+
+## Review 1 of 2 — architecture, schema, RLS, tenant isolation (verbatim)
+
+Scope given to the reviewer in the transcript: files `docs/architecture/ARCHITECTURE.md`, `docs/database/SCHEMA.md`, `docs/security/RLS-POLICIES.md`, `docs/security/TENANT-ISOLATION.md`; Phase 0 questions Q1, Q2, Q3, Q4, Q5, Q14, Q15, Q16, Q18, Q19; areas of doubt: flattened `corporation_members`, partitioning the ledger from the first migration, TypeScript posting rules with the service key, `(admin)` route group vs separate deployable, composite FKs on partitioned tables.
+
+> **Fable review 1 of 2: architecture, schema, RLS, tenant isolation.** One Critical, eight High. Items marked *verify* come from my recall: check the Postgres and Supabase docs now, and make anything still open a named Phase 2 spike.
+>
+> ## Critical
+>
+> **C1. The Data API bypasses every workflow.** The publishable key ships in web and mobile, so any member can call `/rest/v1` with their own JWT. Your template lets `invoice.write` insert or update a row straight to `sent`: no number, no journal entry. The same holds for a `recorded` payment, a `posted` expense and a `filed` GST period (no lock).
+> - Add `status = 'draft'` and a null number to `WITH CHECK` on insert and update for every financial source table.
+> - Add a transition trigger that rejects status changes made outside a workflow function.
+> - Put lapsed-subscription and suspended-workspace read-only inside the helper, not only the API.
+> - Add a pgTAP test per document table: `authenticated` cannot produce a non-draft row without a journal entry.
+>
+> ## High
+>
+> **H1. Two actor models.** Membership functions use `auth.uid()`; posting runs under the secret key, where `auth.uid()` is null, so `created_by` and audit triggers record no actor.
+> - Functions that take an actor parameter are executable by `service_role` only; functions executable by `authenticated` never take one.
+> - Workflow functions set a transaction-local actor, and financial-table triggers fail without it. Add a catalog test.
+>
+> **H2. Schema exposure contradicts itself.** `ledger` is not exposed, yet the poster calls `ledger.post_entry` over the Data API. `app`, `ops`, `support` and `report` are used but never declared.
+> - Add one table listing each schema: exposed or not, USAGE, EXECUTE.
+> - Revoke default EXECUTE from PUBLIC in every schema.
+>
+> **H3. FORCE RLS versus definer functions.** With FORCE, the owner is subject to policies, and your helpers, membership sync, poster and audit writer all run as owner. *Verify* which role owns functions on Supabase and whether it has BYPASSRLS; design the owner role explicitly and test it.
+>
+> **H4. The policy predicate will not drive an index.** *Verify with EXPLAIN:* I expect `IN (SELECT setof)` in a policy to be a hashed filter, not an index condition, with no partition pruning.
+> - Have the helper return `uuid[]` and write the policy as `= any((select …))`.
+> - Require an explicit `corporation_id = <resolved>` on every API query, enforced by a test.
+>
+> **H5. Workspace-scoped rows leak across corporations.** Audit read is "own workspace", so an Admin or Accountant scoped to Corporation 1 reads before/after values for Corporation 2. Check notifications, import batches, invitations and `workspace_people` too.
+> - Rows with a `corporation_id` use the corporation helper; null-corporation rows go to all-scope owner or admin only.
+> - Add `private.workspaces_with(capability)` over `workspace_members`. A new workspace has no corporations, so workspace capabilities cannot come from `corporation_members`.
+>
+> **H6. No `fiscal_years` table.** Month and day cannot represent a short first year or a changed year-end, and year-end close has nowhere to hold status or the closing entry. Add it (start, end, status, closing entry, no overlap) and reference it from periods.
+>
+> **H7. `shareholders` mixes identity with dated holdings.** A percentage change creates a new row, a new loan account and a split statement. Split into `shareholders` (person, one ledger account) and `shareholdings` (class, percentage, dates).
+>
+> **H8. Offline idempotency is not durable.** Keys purge at 48 hours and are unique on `(user_id, key)` without the corporation.
+> - Use client-generated ids or a unique `client_request_id` on expenses, documents, mileage and time entries.
+> - Include corporation and route in the idempotency key.
+>
+> ## Medium
+>
+> - **M1. Defer partitioning.** Posted rows never change, so a later copy-and-swap is cheap.
+>   - Keep keys partition-ready now: PK `(corporation_id, id)` and `UNIQUE (corporation_id, reverses_entry_id)`. The draft's id-only versions would fail on a partitioned table.
+>   - Composite FKs hold when the key includes the partition key.
+>   - *Verify* deferrable constraint triggers on partitioned tables before adopting.
+> - **M2. Facts stored twice.** Role is both "effective" `role` and `role_override`; owner is both `owner_user_id` and a member row. Keep one of each.
+> - **M3. `storage_path` is client-writable.** Generate it in the database, make it immutable, and CHECK its prefix against the row's ids.
+> - **M4. `updated_since` gaps.** It misses late commits, derived status changes (paid, overdue) and link-row deletes. Use a per-corporation change sequence, and bump the invoice on allocation.
+> - **M5. No CSRF defence.** Cookie-authenticated mutations need an Origin check in the wrapper.
+> - **M6. Missing tables.** Async exports, feature flags, email consent, privacy requests, rate-limit store.
+> - **M7. Audit partitions.** A missing month partition blocks every financial write. Add a default partition and a creation job.
+> - **M8. Admin area.** The `(admin)` route group is acceptable for MVP because it has no schema impact.
+>   - Staff cannot be workspace members; platform functions check aal2 and the staff row internally.
+>   - Owner approval of every grant deadlocks when the owner is locked out: make it an open question.
+> - **M9. Scheduler fan-out.** One `pg_net` call cannot cover thousands of corporations. Enqueue per-corporation items and process bounded batches.
+> - **M10. Moving a corporation between workspaces.** It is a mass update under this design. Ask the owner whether it is in scope.
+> - **M11. Storage backup.** *Verify* whether Supabase backups cover Storage objects. I believe they do not.
+>
+> ## Low
+>
+> - **L1.** Rename the `sent` status to `issued`.
+> - **L2.** Replace `tax_rate_basis_json` with a rule-version FK.
+> - **L3.** *Verify* pgsodium's status. The business number prints on invoices, so access control may be enough.
+>
+> ## Your questions
+>
+> - **Flattened `corporation_members`:** keep it, with M2 and H5.
+> - **TypeScript posting rules with the secret key:** keep them; it stops a bookkeeper composing arbitrary entries. H1 and H2 are the conditions, plus one RPC per workflow.
+> - **Q1:** sound once C1 and H1–H3 are fixed; provisional until I see the ledger document.
+> - **Q2:** hierarchy is right, subject to H5.
+> - **Q3:** C1, H5, M3. **Q4:** H3, H4, M1. **Q5:** H6, H7, M2. **Q14:** H8, M4, M5.
+> - **Q15:** stack is current. **Q16:** H4, M7, M9. **Q18:** C1, H1, H6–H8, M10. **Q19:** M6, M11.
+>
+> ## Next
+>
+> Revise the four drafts for C1 and H1–H8 before writing `ACCOUNTING-MODEL.md`; H1, H2, H6 and H7 shape it. Record this review verbatim in `FABLE-REVIEWS.md`.
+
+### Resolutions to Review 1
+
+Accepted unless stated. "Where" = document changed.
+
+| ID | Severity | Resolution | Where |
+|---|---|---|---|
+| C1 | Critical | **Accepted.** Draft-only `WITH CHECK` (status draft, null number), transition-guard trigger, workspace suspension/lapse inside the RLS helper, per-table pgTAP. Review 2 H2 showed this was incomplete for tables with no draft state; completed by the draftable/workflow-only classification. | RLS-POLICIES §1.3–1.4; ACCOUNTING-MODEL §5; DECISIONS D-11, D-29 |
+| H1 | High | **Accepted.** Actor-parameter functions live in `workflow`, executable by `service_role` only; `authenticated` functions never take an actor; transaction-local actor; catalog test. | ACCOUNTING-MODEL §5; RLS-POLICIES §2 |
+| H2 | High | **Accepted.** Schema exposure table; default EXECUTE revoked in every schema; `workflow` schema is the only exposed home of service-called RPCs. Exposed-schema config key unverified → Phase 2 spike + CI check. | SCHEMA §1.1 |
+| H3 | High | **Accepted, with a correction to my draft.** Verified from docs: owners and BYPASSRLS roles bypass RLS even with FORCE; on Supabase the owner is `postgres`, which per Supabase has `bypassrls` (paraphrase; wording to be re-read). FORCE is hygiene only; definer functions authorize explicitly; dedicated non-bypass owner role is a Phase 2 spike. | RLS-POLICIES §1.7; SCHEMA §1; D-13 |
+| H4 | High | **Accepted.** Helper returns `uuid[]`, policies `= any((select …))`, explicit `corporation_id` predicate in every API query, enforced by a test. EXPLAIN evidence **not produced** (no database in Phase 0): named Phase 2 exit criterion. | RLS-POLICIES §1.3, §1.10 |
+| H5 | High | **Accepted.** Corporation-scoped rows use the corporation helper; null-corporation rows only for all-scope Owner/Admin via `workspaces_with`; applied to audit, notifications, import batches, invitations, exports, `workspace_people`. | SCHEMA §3, §7 |
+| H6 | High | **Accepted.** `fiscal_years` table; periods reference it; supports short first year and year-end change. | SCHEMA §6; ACCOUNTING-MODEL §4; D-8 |
+| H7 | High | **Accepted.** `shareholders` + `shareholdings`; one loan account per person. | SCHEMA §5; D-9 |
+| H8 | High | **Accepted.** `client_request_id` unique per creatable table; idempotency store keyed by user+corporation+route, 30 days. | SCHEMA §1, §7; D-21 |
+| M1 | Medium | **Accepted.** No partitioning in migration 1; partition-ready keys. Verified in PG 18 docs: unique/PK must include the partition key. Constraint triggers and FKs on partitioned tables remain unverified (docs silent) → Phase 2/4 spike before any partitioning. | SCHEMA §1, §8; D-12 |
+| M2 | Medium | **Accepted.** One role column; no `owner_user_id`. | SCHEMA §3 |
+| M3 | Medium | **Accepted.** DB-generated immutable `storage_path` with CHECK. | SCHEMA §5 documents |
+| M4 | Medium | **Accepted.** Per-corporation `change_seq`, parent bumps, change log for tombstones. | SCHEMA §1 |
+| M5 | Medium | **Accepted.** Origin check for cookie-authenticated mutations. | TENANT-ISOLATION §2 |
+| M6 | Medium | **Accepted.** Tables added (exports, flags, consents, privacy requests, rate limits). | SCHEMA §7 |
+| M7 | Medium | **Accepted.** Default partition + creation job for audit logs. | SCHEMA §7 |
+| M8 | Medium | **Accepted.** `(admin)` route group kept; staff separate; break-glass owner question raised. | TENANT-ISOLATION §3; OPEN-QUESTIONS Q11; D-18 |
+| M9 | Medium | **Accepted.** Per-corporation job queue, bounded batches (`SKIP LOCKED`). | ARCHITECTURE §G; D-14 |
+| M10 | Medium | **Accepted.** Corporation moves unsupported in MVP; owner question. | TENANT-ISOLATION §2; Q10; D-25 |
+| M11 | Medium | **Accepted and verified.** Supabase docs state database backups do not include Storage objects; separate backup plan; owner cost question. | TENANT-ISOLATION §5; Q12; D-23 |
+| L1 | Low | **Accepted.** `issued` status; `sent_at` separate. | SCHEMA §5 |
+| L2 | Low | **Accepted.** `tax_rule_version_id` FK. | SCHEMA §5 |
+| L3 | Low | **Accepted and verified.** Supabase docs: pgsodium "pending deprecation"; no official column-encryption guidance; access control + log scrubbing. | SCHEMA §3; D-20 |
+
+Rejected findings: none. Therefore no second-look call was required for Review 1.
+
+---
+
+## Review 2 of 2 — ledger, tax boundaries, mobile, roadmap (verbatim)
+
+Scope given to the reviewer in the transcript: `ACCOUNTING-MODEL.md`, `CALCULATION-BOUNDARIES.md`, `CRA-REFERENCES.md`, `DESIGN-SYSTEM.md`, `MOBILE-STRATEGY.md`, `ROADMAP.md`, `DECISIONS.md`, `OPEN-QUESTIONS.md` and the post-Review-1 changes; Phase 0 questions Q6–Q14, Q17–Q20 (the prompt's numbering); areas of doubt: D-7 adjustment period, R13 Quick Method posting, R6 personal share, D-22 proportional cash basis, sign-dynamic GIFI mapping, Phase 2 ledger ordering.
+
+> **Fable review 2 of 2: ledger, tax boundaries, mobile, roadmap.** One Critical, seven High. Items marked *verify* are from my recall: confirm them with the CPA or the CRA page before coding.
+>
+> ## Critical
+>
+> **C1. Business-use percentage has two conflicting postings, and one expenses personal spending.** R6 only reduces the ITC, so the personal share of the net cost stays in expense. R7 then credits the shareholder loan with the full total. R8b does the opposite.
+> - One rule: only the business share reaches expense and ITC.
+> - Corporate-paid: the personal share follows a stored treatment, either "charge the named shareholder's loan" or "corporation bears the cost, possible taxable benefit, accountant review".
+> - Shareholder-paid: credit the loan with the business share only.
+> - Corporation-owned vehicles default to the second treatment. *Verify:* personal use there is normally a taxable benefit, not a loan charge.
+>
+> ## High
+>
+> **H1. `UNIQUE (source_type, source_id, source_event)` blocks legitimate repeats.** Examples: a second allocation of one payment, partial expense payments, re-filing after an unlock, reposted opening balances, re-closing a reopened year. Give each repeatable event its own source row and key on that row's id; drop the `[:n]` suffix.
+>
+> **H2. Review 1's C1 is only half closed.** Draft-only policies do not fit tables with no draft state: payments, allocations, credit-note applications, transfers, other income, remittances, instalments, reconciliations, allowance postings.
+> - Classify every financial table as draftable or workflow-only; workflow-only tables get no INSERT or UPDATE for `authenticated`.
+> - Have guard triggers test `current_user` against a dedicated owner role for workflow functions, not a settable flag. *Verify* in the Phase 2 spike.
+>
+> **H3. Free-form adjustments can post to control accounts.** That breaks A/R = aging and GST = report. Add `accounts.allow_manual_posting`, false for `ar`, `ap`, `unapplied_receipts`, the GST accounts, payroll liabilities and both dividend accounts. Require `shareholder_id` on every shareholder-loan line.
+>
+> **H4. The adjustment period accepts only free-form entries.** Year-end dividends credited to the loan and bonus accruals are routine. As free-form entries they bypass the dividend and payroll tables and T5 tracking. Let those workflows post into the adjustment period for Owner and Accountant.
+>
+> **H5. Locked-period paths remain.**
+> - Verifiers check totals, not dates. Assert that the entry date equals the document's governing date; reversals must be dated in an open period.
+> - `post_entry` must also check the fiscal-year status.
+> - Locking is enforced only at posting. Add a period guard trigger on every dated source table, including time, mileage and drafts.
+> - R2 lets a locked-period invoice be voided. Refuse it and require a credit note dated in an open period.
+>
+> **H6. GST/HST registration status is missing from the rules.**
+> - R1 and R6 must look up registration by document date: unregistered means no tax collected, no ITC, and tax goes into cost.
+> - For Quick Method, `tax_code` on revenue lines must carry jurisdiction and rate, and the 1% credit needs a fiscal-year-to-date figure. This is data model, so decide it now.
+>
+> **H7. The chart has no home for common withdrawals.** Add corporate income tax (instalments, payable, expense), loans payable with a user-entered principal and interest split, and accumulated amortization with its expense account. Without them users will book these as expenses.
+>
+> ## Medium
+>
+> - **M1. Closing entry.** P&L views must exclude `kind = 'closing'`, the mid-year balance sheet shows current-year earnings, and reopening a year reverses the closing entry.
+> - **M2. T4 and T5 years.** They follow the calendar year of payment or credit. Derive `tax_year`; do not accept it as input. *Verify.*
+> - **M3. Mileage allowance.** The 5,000 km tier is per employee per calendar year (*verify*). Flag a recipient who is not an employee.
+> - **M4. Money scale.** Document amounts are 4 dp and the ledger is 2 dp. Make documents 2 dp, compute tax per group and allocate it to lines.
+> - **M5. FX residue.** Partial payments leave cents in A/R. Clear them to FX on final settlement, and state the rate used for unapplied receipts and credit notes.
+> - **M6. Credit notes.** Crediting `ar` whether or not the note is applied makes A/R differ from open invoices. Post unapplied credit to a customer-credit account. A rule for refunding an overpayment is also missing.
+> - **M7. `reporting_basis`.** Drop the column; cash is a labelled view. *Verify* that corporations cannot report on a cash basis.
+> - **M8. R15 disposal.** The gain is wrong once amortization exists. Record the disposal and leave the entry to the accountant.
+> - **M9. Sign-dynamic mapping.** Apply it per account at the report date, never netted across shareholders. The same presentation rule covers bank overdrafts and net GST.
+> - **M10. Phase 2 size.** Q13 changes two owner-written phase prompts, so it is the owner's call. If approved, split into 2a (isolation, then the gate) and 2b (ledger). If unanswered, keep the spec order.
+> - **M11. Offline.** The queue creates drafts only, and "period locked" is an explicit conflict outcome.
+> - **M12. Reproducibility.** Store `rule_code` and `rule_version` on each journal entry.
+>
+> ## Low
+>
+> - **L1.** `shareholders.is_employee` duplicates `employee_id`.
+> - **L2.** Emerald means both "primary action" and "inflow". Check the serif has tabular figures.
+> - **L3.** Stale text from Review 1: `role_override` in RLS-POLICIES §1.1, the `IN (select …)` shape in attack row 1, the `job_runs` line in SCHEMA §7, and the partitioning note in ACCOUNTING §5. The ERD lacks `fiscal_years` and `shareholdings`.
+> - **L4.** Run the deferred balance check once per entry, not once per line.
+>
+> ## Your questions
+>
+> - **D-7:** sound with H3–H5; keep Q6 with the owner.
+> - **R13:** the arithmetic balances. Income classification and timing need the CPA. See H1 and H6.
+> - **R6 personal share:** C1.
+> - **D-22:** cut it from the MVP. See M7.
+> - **GIFI by sign:** M9.
+> - **Q6:** I found no unbalanced path; duplicates are H1; back-dating is H2 and H5.
+> - **Q7:** the separation is right, subject to M6.
+> - **Q8:** C1, H3, H4. **Q9:** the rules are right; H4, M2. **Q10:** H6; the Quick Method gate is right.
+> - **Q11:** conservative enough. **Q12:** C1, M3, M8.
+> - **Q13:** your §6 list, plus the C1 treatments, R4, R5, M1 and M2.
+> - **Q14:** yes, with M11.
+> - **Q17:** cut cash-basis P&L, unpaid bills (R6b), the FX screens (keep the columns) and disposal postings. These are owner decisions.
+> - **Q18:** C1, H1, H3, H6, H7. **Q19:** H6, H7, M6, M12.
+> - **Q20:**
+>   1. Accounting treatments ship without CPA validation.
+>   2. The privileged posting path bypasses RLS, and every database claim is untested until Phase 2.
+>   3. The books diverge from filed GST returns through locks and adjustments.
+>   4. The MVP scope is too large for the build capacity.
+>   5. The product is built before anyone confirms they will pay.
+>
+> ## Next
+>
+> - Reconcile C1 and H1–H7, and record this review verbatim.
+> - The Review 1 resolutions table is still a placeholder, although `STATUS.md` says it is filled. Fill it.
+> - Any finding you reject needs its own second-look call.
+> - Then make the completion call, write the hand-off, and stop.
+
+### Resolutions to Review 2
+
+| ID | Severity | Resolution | Where |
+|---|---|---|---|
+| C1 | Critical | **Accepted.** Single business-use rule (§3.2); per-expense `personal_share_treatment`; corporation-owned/leased vehicles default to `corporation_bears_review` (→ `benefit_review` account, accountant flag); shareholder/employee-paid credits carry business share only. R6/R7/R8b rewritten. Whether personal use of a corporation vehicle is a taxable benefit is **a CPA question (Q22a), not asserted**. | ACCOUNTING-MODEL §3.2, R7, R8b; SCHEMA expenses; D-27 |
+| H1 | High | **Accepted.** Every repeatable event is its own source row (`expense_payments`, `gst_hst_filings`, `opening_balance_sets`, `fiscal_year_closings`, allocation rows); `[:n]` removed. | ACCOUNTING-MODEL §3 preamble; SCHEMA §7; D-28 |
+| H2 | High | **Accepted.** Draftable vs workflow-only classification (`ref.table_classes`, catalog test); guard via `current_user` of a dedicated owner role; feasibility on Supabase = Phase 2 spike with a stated fallback. | ACCOUNTING-MODEL §5; SCHEMA §7; D-29 |
+| H3 | High | **Accepted.** `allow_manual_posting`; `shareholder_id` CHECK on loan lines. | ACCOUNTING-MODEL §2; D-30 |
+| H4 | High | **Accepted.** Adjustment period admits dividend and payroll workflows for Owner/Accountant. | ACCOUNTING-MODEL §4; D-30 |
+| H5 | High | **Accepted.** Date-equals-governing-date assertion; fiscal-year status check; period guard triggers on all dated source tables; void of locked-period invoice refused (credit note instead). | ACCOUNTING-MODEL §3 R2, §5; D-31 |
+| H6 | High | **Accepted.** Registration by document date; tax_code with jurisdiction+rate; Quick Method YTD credit as a derived view. | ACCOUNTING-MODEL R1; SCHEMA §7; D-32 |
+| H7 | High | **Accepted.** Accounts added: loans payable (principal never expense), corporate tax instalments/payable/expense, accumulated amortization + expense, customer credits, benefit_review. No workflow UI in MVP. | ACCOUNTING-MODEL §2; D-33 |
+| M1–M5, M9, M11, M12 | Medium | **Accepted** as stated. | ACCOUNTING-MODEL §6.1; SCHEMA (2 dp, rule_code/rule_version) |
+| M6 | Medium | **Accepted.** `customer_credits`; R4 rewritten; refund rule added. | ACCOUNTING-MODEL R4 |
+| M7 | Medium | **Accepted.** `reporting_basis` dropped; cash-basis P&L cut from MVP. "Can a corporation report on cash basis?" → CPA (Q22c). | ACCOUNTING-MODEL §6; D-22 |
+| M8 | Medium | **Accepted.** R15 is record-only. | ACCOUNTING-MODEL R15 |
+| M10 | Medium | **Accepted.** Default = spec order; owner chooses 2a/2b split (Q13). I had presented the move as a recommendation within the roadmap; now explicitly the owner's call. | ROADMAP; Q13; D-26 |
+| L1–L4 | Low | **Accepted.** Stale text fixed (RLS-POLICIES §1, attack row 1, job_runs line, ERD); `is_employee` dropped; `--action` colour separated from emerald; serif tabular-figure check added to Phase 1; deferred balance check on `journal_entries`. | various |
+| Q17 cuts | — | **Not decided by me.** Presented to the owner as Q21 (cash-basis P&L cut is applied as D-22 because it is a gated item; AP/FX screens/disposal/loan UIs are owner decisions). | OPEN-QUESTIONS Q21 |
+
+Rejected findings: none. Therefore no second-look call was required for Review 2.
+
+**Top five risks (Fable Review 2, Q20) carried to the hand-off:** (1) accounting treatments ship without CPA validation; (2) the privileged posting path bypasses RLS and every database claim is untested until Phase 2; (3) books diverge from filed GST returns via locks and adjustments; (4) MVP scope exceeds build capacity; (5) building before anyone confirms they will pay.
+
+---
+
+## Review 3 — completion check (verbatim)
+
+Scope: the full set of deliverables on disk and in the transcript after Review 1 and Review 2 reconciliation, checked against the Phase 0 prompt (Steps 1–7), CLAUDE.md §4–§6 and §12, and the honesty of the status claims.
+
+> **Completion check: not ready to hand off.** It needs one edit pass, not a redesign. I read the post-review edits in this transcript; these are what remain.
+>
+> ## Blocking: statements that are not yet true
+>
+> 1. **URL verification is overstated.** `CRA-REFERENCES.md` says every URL was curl-confirmed, and `STATUS.md` says "all 22 CRA URLs".
+>    - Nine listed URLs were never curled: `rc4088.html`, `when-to-pay`, `calculate-methods`, `business-expenses`, `what-psb`, `completing-t5-slip`, `t5-summary`, `gst-hst-records-keep` and the PDOC page.
+>    - The spec's ten original Part 23 links share one "not re-fetched" row.
+>    - Curl them and give each its own row, or relabel them.
+> 2. **"Verified" in ARCHITECTURE §G means "a docs agent reported it".** CLAUDE.md §4 does not allow that.
+>    - Spot-check the version facts yourself (`npm view next version`, likewise `@supabase/ssr` and `expo`; read-only), or relabel.
+>    - "Verified-extracted" in `CALCULATION-BOUNDARIES.md` is not in your status key.
+> 3. **`DECISIONS.md` marks about fifteen rows "Accepted"**, which the file defines as accepted by the owner. Use "Reviewed".
+> 4. **The Review 2 C1 resolution says R6 was rewritten; the R6 row is unchanged.** It also lacks the H6 unregistered case (no ITC, tax into cost). Fix R6 and remove the "superseded wording" note in R8b.
+> 5. **Five files still say "pre-review"** in their status line.
+>
+> ## Blocking: prompt items missing
+>
+> 6. Step 3A "user journeys" and Step 3C "migration strategy" are absent.
+> 7. `loans` and `private.workspace_entitled` are referenced but never defined.
+>
+> ## Blocking: documents contradict each other
+>
+> 8. **`RLS-POLICIES.md` §1.4 and §5** still make payments and other income draft-only and describe the guard as a settable flag. ACCOUNTING §5 and D-29 say workflow-only and `current_user`.
+> 9. **Stale text:**
+>    - `numeric(19,4)` in ARCHITECTURE §G
+>    - `(user_id,key)` in attack row 27
+>    - the balance trigger "on `journal_lines`" in SCHEMA §6
+>    - `dividends.tax_year` still a stored column
+>    - MOBILE §2 lacks "drafts only"
+>
+> ## Fix now: gaps my own findings created
+>
+> 10. **Review 2 H4 widened the Accountant role.** The matrix denies the Accountant dividend declaration and payroll approval, but ACCOUNTING §4 now opens both in the adjustment period. Keep the matrix, let whoever holds the capability run those workflows, and make the widening an owner question.
+> 11. **Review 2 H5 plus Review 1 M4 block normal work.** Paying or crediting an invoice dated in a locked month bumps that invoice row, and the period guard rejects the update. Billing unbilled time from a locked month fails the same way. Scope the guard to user-editable columns and add both cases to the test inventory.
+> 12. **Review 2 H3 leaves the accountant no route for routine entries.**
+>     - Add a manually postable `accrued_liabilities` account for year-end accruals.
+>     - Add a typed GST adjustment workflow for corrections in the next open period (spec 14.3).
+>     - Take the shareholder-loan accounts off the closed list. I asked only for `shareholder_id` on those lines, and closing them blocks the commonest year-end reclass.
+> 13. **Workflow functions skip the lapsed and suspended test.** They re-check capability but not workspace state. Use one shared predicate for the helper and the workflows.
+>
+> ## Does not block
+>
+> - "Q13" means a Phase 0 review question in `FABLE-REVIEWS.md` and an owner question in `OPEN-QUESTIONS.md`. Prefix the owner questions (for example "OQ-13") and add a note; leave the verbatim review text alone.
+>
+> ## Then
+>
+> - Append this review verbatim as Review 3 with its resolutions, and update `STATUS.md`.
+> - Write the hand-off, one page at most:
+>   - a top line saying the advisor answered all four calls, with model identity from config
+>   - a Step 1 line saying no skills or MCP tools were used
+>   - the Critical and High findings
+>   - the five risks
+>   - accounts needed before Phase 1 and Phase 2
+> - Stop. Do not init git or start Phase 1.
+
+### Resolutions to Review 3
+
+| # | Resolution | Evidence / where |
+|---|---|---|
+| 1 | **Accepted; found real defects.** I curled the nine missing URLs plus the spec's ten Part 23 links on 2026-11-13: the nine are HTTP 200; **three of the spec's own links return 404** (`types-operating-expenses`, `motor-vehicle-expenses`, `register-account`) and are recorded as stale, replacements not located. Each spec link now has its own row. Section B (vendor) URLs are stated as not individually curled. | CRA-REFERENCES intro and section A; STATUS |
+| 2 | **Accepted.** Relabelled: "Source-checked" (docs agent reported) vs "npm-checked" (I ran `npm view`: next 16.4.6, @supabase/ssr 0.12.7, @supabase/supabase-js 2.119.0, expo 58.0.25, react-native 0.88.1, turbo 2.11.11). "verified-extracted" replaced by "model-extracted". | ARCHITECTURE §G; CALCULATION-BOUNDARIES; other docs |
+| 3 | **Accepted.** Rows now say "Reviewed (adopted)"; "Accepted" is reserved for owner acceptance and the key says so. | DECISIONS |
+| 4 | **Accepted.** R6 rewritten (business share, personal share per §3.2, unregistered case); "superseded wording" note removed. My earlier resolution text claimed this was done before it was; corrected here. | ACCOUNTING-MODEL R6, R8b |
+| 5 | **Accepted.** Status lines updated in ten files. | all docs |
+| 6 | **Accepted.** User-journey table (A.2b) and migration strategy (SCHEMA §10) added. | ARCHITECTURE; SCHEMA |
+| 7 | **Accepted.** `loans` table defined; `private.workspace_entitled` defined (semantics incl. free-mode). | SCHEMA §7; RLS-POLICIES §1.3 |
+| 8 | **Accepted.** RLS §1.4 and §5 split draftable vs workflow-only tables; guard via `current_user`. | RLS-POLICIES |
+| 9 | **Accepted.** Money scale, attack row 27, balance-trigger location, derived `dividends.tax_year`, MOBILE "drafts only" fixed. | ARCHITECTURE, TENANT-ISOLATION, SCHEMA, MOBILE-STRATEGY |
+| 10 | **Accepted.** Matrix unchanged; adjustment period does not widen the Accountant; owner question OQ-23. | ACCOUNTING-MODEL §4; OPEN-QUESTIONS OQ-23 |
+| 11 | **Accepted.** Guard scoped to user-editable columns; legitimate locked-month cases and test cases added. | ACCOUNTING-MODEL §5b |
+| 12 | **Accepted.** `accrued_liabilities` (2120) added; typed `workflow.post_gst_adjustment` (next open period, reason, review flag); shareholder-loan accounts stay manually postable with `shareholder_id` required. | ACCOUNTING-MODEL §2, §5 |
+| 13 | **Accepted.** One shared predicate (`workspace_entitled` + workspace status) used by the RLS helper and every write workflow; exports exempt. | ACCOUNTING-MODEL §5; RLS-POLICIES |
+| NB | **Accepted.** Owner questions renumbered `OQ-n` with an explanatory note; references updated outside the verbatim review text. | OPEN-QUESTIONS and all docs |
+
+Rejected findings: none. **Caveat:** the edits made in response to Review 3 were **not** sent back to the advisor for a further pass (the advisor said to apply them, record the review and stop). They have not been re-reviewed.

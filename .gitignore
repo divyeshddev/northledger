@@ -1,0 +1,27 @@
+# secrets and local env (names only belong in .env.example)
+.env
+.env.*
+!.env.example
+*.pem
+*.p8
+*.key
+.env.sentry-build-plugin
+
+# dependencies and build output
+node_modules/
+.pnpm-store/
+.next/
+.turbo/
+dist/
+build/
+coverage/
+.expo/
+*.tsbuildinfo
+
+# local tooling and OS
+.DS_Store
+.vercel/
+supabase/.branches/
+supabase/.temp/
+.claude/settings.local.json
+.claude/*.log

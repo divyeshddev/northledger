@@ -1,0 +1,7 @@
+{
+  "model": "sonnet",
+  "advisorModel": "claude-fable-5-2",
+  "env": {
+    "CLAUDE_CODE_SUBAGENT_MODEL": "haiku"
+  }
+}

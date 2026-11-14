@@ -1,0 +1,181 @@
+# NorthLedger — Accounting Model
+
+**Status: DRAFT v0.2 (Phase 0). Incorporates Fable Review 1 and Review 2 (see FABLE-REVIEWS.md resolutions).** Not CPA-validated. Every treatment here carries a verification status in `docs/tax-rules/CALCULATION-BOUNDARIES.md`. NorthLedger is a recordkeeping and reporting product; nothing here is tax advice.
+
+## 1. Principles
+
+1. **One ledger, one write path.** Double-entry; the ledger is the only source of financial figures. Reports, dashboard and period worksheets are views over it (CLAUDE.md §7).
+2. **Posted entries are immutable.** Corrections are reversals or adjustments. There are no drafts in the ledger: drafts live on source documents.
+3. **Posting rules live once, in TypeScript** (`packages/domain/accounting`), one pure builder per source event, returning a balanced entry proposal. The database never re-derives economics; it enforces invariants and **control totals** (§5).
+4. **Ledger books economics, not tax-return adjustments.** `deductible_percentage`, "potentially deductible", M-1-style items never change postings. They feed an accountant workpaper report only.
+5. **Everything is CAD in the ledger** (§8). Amounts are rounded to cents at posting by named rules; no later re-rounding.
+
+## 2. Chart of accounts (default, seeded per corporation)
+
+System accounts carry a stable `system_key`; postings reference `system_key`, never a numeric code. Users may rename and add accounts; system accounts cannot be deleted or deactivated while referenced.
+
+GIFI: codes are from the CRA RC4088 code list as reported by the lookup agent on 2026-11-13 from the HTML guide (Rev. 23), **model-extracted — confirm each against the PDF (`rc4088-23e.pdf`) before the seed migration**. Accounts without a verified code are stored as **unmapped** and listed as such in the year-end package. No codes are invented.
+
+| Code | system_key | Name | Type | GIFI (status) |
+|---|---|---|---|---|
+| 1010+ | `bank:<bank_account_id>` | Each bank account (one ledger account per record) | asset | 1000 Cash and deposits (model-extracted) |
+| 1100 | `ar` | Accounts receivable | asset | 1060 (model-extracted) |
+| 1210 | `itc_receivable` | GST/HST input tax credits receivable | asset | 1066 "Taxes receivable" (no dedicated GST code; model-extracted) |
+| 1500–1590 | `capital_assets` (+ class sub-accounts) | Capital assets at cost | asset | e.g. 1740 equipment (class mapping per asset type: unverified) |
+| 2100 | `ap` | Accounts payable | liability | 2620 (model-extracted) |
+| 2110+ | `card:<bank_account_id>` | Credit cards | liability | unmapped until verified |
+| 2150 | `unapplied_receipts` | Unapplied customer receipts | liability | unmapped |
+| 2120 | `accrued_liabilities` | Accrued liabilities (manually postable) | liability | 2620 (model-extracted) |
+| 2200 | `employee_reimb_payable` | Employee reimbursements payable | liability | unmapped |
+| 2310 | `gst_collected` | GST/HST collected on sales (control) | liability | 2680 "Taxes payable" (model-extracted) |
+| 2320 | `gst_net_payable` | GST/HST payable to CRA (net, after filing) | liability | 2680 |
+| 2410 | `payroll_deductions` | Payroll source deductions payable | liability | unmapped |
+| 2420 | `employer_contrib_payable` | Employer CPP/EI payable | liability | unmapped |
+| 2430 | `net_pay_payable` | Net pay payable | liability | unmapped |
+| 2500 | `dividends_payable` | Dividends payable | liability | unmapped |
+| 2600 | `shareholder_loan_parent` | Shareholder loans (header) | liability | n/a |
+| 2610+ | `shareholder_loan:<shareholder_id>` | One per shareholder (credit = corporation owes shareholder) | liability, **sign-dynamic** | credit balance → 2780 "Due to shareholder(s)/director(s)"; debit balance → 1300 "Due from shareholder(s)/director(s)" (model-extracted) |
+| 3100 | `share_capital` | Share capital | equity | 3500 Common shares (model-extracted) |
+| 3600 | `retained_earnings` | Retained earnings | equity | 3600 (model-extracted) |
+| 3700 | `dividends_declared` | Dividends declared (closes to RE) | equity | 3700 (model-extracted) |
+| 3900 | `opening_balance_equity` | Opening balance equity (must be reviewed to zero or reassigned) | equity | unmapped |
+| 4000 | `revenue_services` | Professional/contract revenue | revenue | 8000 Trade sales of goods and services (model-extracted) |
+| 4800 | `other_income` | Other income | revenue | unmapped |
+| 4810 | `quick_method_income` | GST/HST Quick Method retained difference | revenue | unmapped |
+| 4850 | `fx_gain` | Realized foreign exchange gain | revenue | unmapped |
+| 5000+ | `cogs_*` | Cost of goods sold (optional) | expense | unmapped |
+| 6100 | `salaries` | Salaries and wages | expense | 9060 (model-extracted) |
+| 6110/6120/6130 | `employer_cpp`/`employer_ei`/`employer_benefits` | Employer contributions | expense | unmapped |
+| 6200–6890 | category accounts | One per default expense category (Part 11): office, professional fees (8860), software, marketing, vehicle, travel, meals (8523 under advertising & promotion), bank charges (8710), rent (8910), office expenses (8810), … | expense | per row; **vehicle main code unverified** |
+| 6700 | `bad_debt` | Bad debts / write-offs | expense | unmapped |
+| 6850 | `fx_loss` | Realized foreign exchange loss | expense | unmapped |
+
+**Added after Fable R2 (H7, M6):** `customer_credits` 2160 (liability; unapplied credit notes/overpayment credit) · `loans_payable` 2700 (liability; advance: Dr bank, Cr loan; payment split into **principal** Dr loan and **interest** Dr `loan_interest` expense — principal is never an expense) · `corp_tax_instalments` 1230 (asset), `corp_tax_payable` 2330 (liability), `income_tax_expense` 7900 · `accumulated_amortization` 1590 (contra-asset) and `amortization_expense` 6950 (postings by accountant adjustment in the MVP; no automatic amortization/CCA) · `benefit_review` 6980 (expense holding personal-use benefits the corporation bears, flagged for accountant — §3.2). No workflow UI for loans/corporate tax instalments in the MVP, but the accounts exist so users and accountants are not pushed to book these as ordinary expenses.
+
+**`accounts.allow_manual_posting`** (Fable R2 H3): false for `ar`, `ap`, `unapplied_receipts`, `customer_credits`, `gst_collected`, `itc_receivable`, `gst_net_payable`, `quick_method_income`, `payroll_deductions`, `employer_contrib_payable`, `net_pay_payable`, `dividends_payable`, `dividends_declared` (free-form adjustments cannot use them; the workflow functions can). **`shareholder_loan:*` accounts stay manually postable** (the commonest year-end reclass is a loan correction) but every line on them must carry `shareholder_id` (CHECK trigger). To give accountants a legitimate route for routine entries, two additions: a manually postable **`accrued_liabilities`** account (2120; year-end accruals, unrecorded liabilities) and a typed **GST/HST adjustment workflow** (`workflow.post_gst_adjustment`; spec 14.3) that posts a labelled correction to the GST control accounts in the **next open period** with a reason and accountant-review flag.
+
+There is **no suspense account**: every workflow posts complete entries or refuses.
+
+### 3.2 Business-use split — the single rule (Fable R2 C1)
+
+For any expense with `business_use_percentage` p < 100: **only the business share reaches an expense (or capital asset) account and the ITC.** Business share of net cost and of unrecoverable tax = p; recoverable ITC = tax × `itc_eligible_percentage` × p. The personal share follows `expenses.personal_share_treatment`:
+- **Corporate-paid, `charge_shareholder` (default for personally-owned or non-vehicle items):** personal share debits `shareholder_loan:<shareholder_id>`; credit total to bank/card.
+- **Corporate-paid, `corporation_bears_review` (default for corporation-owned or leased vehicles):** personal share debits `benefit_review` and the expense is flagged *accountant review required* (possible taxable benefit; nothing is calculated). *Verify with CPA that personal use of a corporation-owned vehicle is normally a taxable benefit, not a loan charge.*
+- **Shareholder-paid (R7) or employee-paid (R7b):** credit the loan/payable with the **business share only**; the personal share is never recorded.
+A pgTAP/golden test asserts that for every p the three treatments post the same expense, ITC and credits, and that no personal share ever lands in an operating expense account.
+
+## 3. Posting rules
+
+Notation: Dr/Cr in CAD. "Net" excludes tax. The idempotency key is `corp:source_type:source_id:event`, and **every repeatable event has its own source row** (Fable R2 H1): payment-allocation rows, expense-payment rows, GST/HST filing rows, opening-balance-set versions and fiscal-year-closing rows are themselves source documents. So a legitimate repeat (second allocation of one payment, partial expense payments, re-filing after an unlock, reposted opening balances, re-closing a reopened year) gets a new key, while a true duplicate still collides. No `[:n]` suffix exists. Each rule is a pure function in `packages/domain/accounting/rules/*` with golden-file tests. Rounding mode names: `HALF_UP_CENTS`.
+
+| # | Source / event | Debits | Credits | Notes |
+|---|---|---|---|---|
+| R1 | Invoice `issue` | `ar` (total); | `revenue_*` per line (net); `gst_collected` (tax) | Same under regular and Quick Method (true-up at filing, R13). **GST/HST registration is looked up by invoice date (Fable R2 H6): an unregistered corporation charges no tax, so there is no `gst_collected` line.** Revenue lines carry `tax_code` including jurisdiction and rate (needed for Quick Method rates). Foreign: CAD at confirmed rate; `foreign_amount` and rate on lines. Document amounts are `numeric(19,2)`; tax is computed per tax-code group and allocated to lines by largest remainder (M4). |
+| R2 | Invoice `void` | reversal of R1 (all lines flipped), kind `reversal`, dated at void date | | `UNIQUE(reverses_entry_id)`: one reversal. Time entries released by the workflow. **If the invoice's issue date is in a locked period, void is refused** (Fable R2 H5): the user issues a credit note dated in an open period. Every reversal is dated in an open period, never back-dated. |
+| R3 | Payment `receive` (+ allocations) | `bank:<id>` (CAD value received); | `ar` for allocated amount at **invoice's carrying rate**; `unapplied_receipts` for unallocated remainder; `fx_gain` / Dr `fx_loss` for rate difference | Allocation to an invoice later: event `allocate`: Dr `unapplied_receipts`, Cr `ar`. |
+| R4 | Credit note `issue` | `revenue_*` per line; `gst_collected` | `ar` for the portion **applied** to open invoices (`credit_note_applications` rows); `customer_credits` for any **unapplied** portion (Fable R2 M6) | Keeps A/R = Σ open invoice balances. Later application: Dr `customer_credits`, Cr `ar`. **Refund** of an unapplied credit or an overpayment: Dr `customer_credits` / `unapplied_receipts`, Cr `bank`. |
+| R5 | Write-off | `bad_debt` (gross) | `ar` | **Always flagged review_required.** GST/HST bad-debt adjustment is not computed (accountant matter). |
+| R6 | Expense `post`, paid by **bank/credit card/unpaid** | expense or `capital_assets` (**business share** of net + unrecoverable tax, §3.2); `itc_receivable` (recoverable ITC on the business share); personal share per §3.2 (`shareholder_loan:<id>` or `benefit_review`) when business use < 100% | `bank:<id>` / `card:<id>` / `ap` (unpaid or future payment date) (total paid) | **Registration is looked up by expense date (Fable R2 H6): if the corporation is not GST/HST-registered, `itc_receivable` is 0 and all tax stays in the expense/asset cost.** ITC = tax × `itc_eligible_percentage` × business share; restricted credits (meals) are rule-driven (`ref.tax_rule_versions`); under **Quick Method** ITC on operating expenses = 0, ITC on capital property purchases kept (rule). Unrecoverable tax is **part of the expense/asset cost** (not a separate account). Foreign currency: CAD at the confirmed rate. |
+| R6b | Expense `pay` (when posted as AP) | `ap` | `bank`/`card`; FX difference to `fx_gain/fx_loss` | |
+| R7 | Expense paid **personally by shareholder** | as R6 debits (**business share only**, §3.2) | `shareholder_loan:<id>` (**business share only**) | The personal share is the shareholder's own cost: it never reaches the books. ITC claimable if documents support (flag). |
+| R7b | Expense paid **by employee** | as R6 debits | `employee_reimb_payable` | Reimbursement: Dr `employee_reimb_payable`, Cr `bank`. |
+| R8 | "This was personal" (corporate funds) | `shareholder_loan:<id>` | `bank`/`card` | No expense, no ITC. |
+| R8b | Partial business use, corporate-paid | expense (business % of net + unrecoverable tax); `itc_receivable` (business share of recoverable ITC); personal share per the stored **personal-share treatment** (§3.2): `shareholder_loan:<id>` **or** `benefit_review` account | `bank`/`card` (total) | §3.2 is the single rule. |
+| R9 | "I put money in" | `bank` | `shareholder_loan:<id>` | |
+| R9b | "I took money out" (loan) | `shareholder_loan:<id>` | `bank` | A bank withdrawal **must** be classified as salary (payroll workflow), dividend (R12), reimbursement (R7b), or loan (R9b). No unclassified owner draw exists in the workflow layer. |
+| R10 | Mileage allowance (personal vehicle) | `vehicle_allowance` expense (km × prescribed-rate rule version, tiered) | `shareholder_loan` or `employee_reimb_payable` | **No ITC** in MVP (flag for review). Warn if actual vehicle expenses claimed for the same vehicle/period (spec 12.5). |
+| R11a | Payroll run `approve` | `salaries` (gross); `employer_cpp`, `employer_ei`, `employer_benefits` | `payroll_deductions` (employee tax + EE CPP + EE EI + other deductions); `employer_contrib_payable`; `net_pay_payable` | Recordkeeping only: amounts are user-entered (or from a validated calc later). |
+| R11b | Payroll `pay` | `net_pay_payable` | `bank` or `shareholder_loan` (net credited rather than paid) | |
+| R11c | Payroll remittance | `payroll_deductions`, `employer_contrib_payable` | `bank` | Due date from remitter-type rule (unverified detail → configurable). |
+| R12a | Dividend `declare` | `dividends_declared` | `dividends_payable` | **Never** touches `salaries`/payroll/expense accounts (pgTAP asserts no expense account appears on a dividend entry). No CPP/EI/withholding. |
+| R12b | Dividend `settle` by bank | `dividends_payable` | `bank` | |
+| R12c | Dividend `settle` by loan credit | `dividends_payable` | `shareholder_loan:<id>` | "Dividend credited, not paid." |
+| R13 | **GST/HST period filed** (see §4) | `gst_collected` (period balance) | `itc_receivable` (ITC claimed); `gst_net_payable` (net owing); under Quick: `quick_method_income` | Posted in the same transaction that sets the period to `filed` and locks it. |
+| R13b | GST/HST remittance / refund / instalment | `gst_net_payable` (remit/instalment) | `bank` | Refund received: reverse. |
+| R14 | Opening balances | per account | per account; balancing line to `opening_balance_equity` | Kind `opening`, dated at the start date; opening AR is entered as `is_opening` invoices (so aging works) and posts via the opening entry, not R1. Accountant may reverse and repost while the period is open. |
+| R15 | Capital asset disposal | — (record only) | — | **Cut from automatic posting (Fable R2 M8):** once amortization exists a gain/loss from cost alone is wrong. The disposal date and proceeds are recorded and listed for the accountant, who posts an adjusting entry. |
+| R16 | Transfer between accounts / card payment | destination | source | Never income/expense. |
+| R17 | Other income | `bank` | `other_income`; `gst_collected` if taxable | |
+| R18 | Year-end close | each revenue acct; `retained_earnings` | each expense acct; `dividends_declared`→ closed to `retained_earnings` | Kind `closing`; system-generated, reviewable before confirm. |
+| R19 | Adjusting entry | free lines (≥2, balanced) | | Owner/Accountant only; kind `adjustment`; may not touch GST control accounts when the covering GST/HST period is filed. |
+| R20 | Reversal (generic) | mirror of target | | Kind `reversal`; used by payroll reversal, expense void, payment void. |
+
+### 3.1 Variants that change the posting
+
+- **Quick Method vs regular.** Method is looked up by *document date* in `corporation_gst_methods`. Invoice entries (R1) are identical. Expense ITC (R6) differs (above). At filing (R13): regular → Dr `gst_collected` X, Cr `itc_receivable` Y, Cr `gst_net_payable` X−Y. Quick → remittance R = rule-based % × GST-included revenue less the first-dollars credit; Dr `gst_collected` X, Cr `itc_receivable` Y (capital ITCs only), Cr `quick_method_income` (X−R), Cr `gst_net_payable` (R−Y). Both sum to X. Rates, the 1% credit on the first $30,000, and the $400,000 eligibility test are versioned rules; the values the lookup reported (model-extracted from RC4058, page dated 2025-07-21; services/HST-13% column 8.8%) are **not** to be coded until verified against the live page and signed off (CALCULATION-BOUNDARIES).
+- **Paid-by type** drives the credit account (R6/R7/R7b/R8). CHECK constraint: exactly one paid-by target.
+- **Dividend settlement method** drives R12b vs R12c.
+- **Foreign currency**: R3/R6b realized FX; no unrealized revaluation (listed for the accountant).
+
+## 4. Fiscal years, periods, locking (resolves Part 35 conflict; Fable H6)
+
+Tables: `ledger.fiscal_years (id, corporation_id, start_date, end_date, status [open, closing, closed], closing_entry_id)` with an EXCLUDE overlap constraint (supports a short first year and a changed year-end); `ledger.fiscal_periods (fiscal_year_id, period_type [month, adjustment], period_start, period_end, status [open, locked], lock_source [gst_hst_filed, manual, year_close], …)`.
+
+**The conflict.** Part 35 says a filed GST/HST period locks *everything dated in it, for every role, through any path*; it also says the Accountant posts adjusting entries "dated in the year, before it is locked", after the package is sent.
+
+**Resolution (decision D-7; owner confirmation requested in OPEN-QUESTIONS OQ-6).** Two lock scopes:
+
+1. **Month periods** lock on GST/HST filing or manually. Locked = no posting dated in the month, no edit/void of documents dated in it, by any role. Corrections go in the next open month (as the spec says).
+2. **One `adjustment` period per fiscal year**, entry date = fiscal-year end date, open until year close. Only Owner/Accountant may post free-form entries into it. It also accepts the dividend (declare/settle) and payroll (accrue/approve a bonus) workflows dated at year end (Fable R2 H4), so year-end dividends credited to the loan and bonus accruals still pass through the dividend and payroll tables and T5 tracking instead of free-form journals. **These workflows keep their ordinary capabilities from the permission matrix** (dividends: Owner/Admin; payroll approval: Owner/Admin); the Accountant gains no new capability from the adjustment period. Whether the Accountant should be allowed to run them at year end is an owner decision (OQ-23). It exists for accountant year-end adjustments *after* month locks. `fiscal_years.status` must be `open` or `closing` for any post. Hard guard: entries in the adjustment period may **not** touch GST control accounts (`gst_collected`, `itc_receivable`, `gst_net_payable`, `quick_method_income`) if the GST/HST period covering the fiscal-year end is `filed`. Year close locks the adjustment period and the year.
+3. Unlock (month or adjustment): Owner/Accountant, reason required, audited. Unlocking a GST-filed month sets that GST period to `prepared`, supersedes its snapshot (kept), and requires re-filing.
+
+Consequence, stated honestly: month-level P&L for a locked month can change after adjustment-period entries; reports label it "includes year-end adjustments" and the GST worksheet is unaffected because it is a stored snapshot (`worksheet_snapshot`, `rule_version_id`).
+
+## 5. Database enforcement of the single write path
+
+Schemas: `ledger` (tables, `post_entry`; **not exposed**), `workflow` (exposed; RPC wrappers; `EXECUTE` granted **only** to `service_role`), `private` (helpers). `REVOKE ALL ON ledger.* FROM PUBLIC, anon, authenticated, service_role`; `EXECUTE` on `ledger.post_entry` to the function-owner role only.
+
+**Actor model (Fable H1).** Functions executable by `authenticated` use `auth.uid()` and take no actor parameter. Functions executable by `service_role` take `p_actor_user_id` and `p_corporation_id`, begin with `select set_config('app.actor_id', p_actor::text, true)` (transaction-local), re-verify the actor holds the required capability in that corporation (via `corporation_members`) and that every referenced source row belongs to that corporation, and use `private.current_actor()` = `coalesce(auth.uid(), nullif(current_setting('app.actor_id', true), '')::uuid)`. Financial-table triggers raise if `current_actor()` is null. A catalog pgTAP test enforces: no function with an `actor` parameter is executable by `authenticated`/`anon`.
+
+**Workflow RPCs (one per workflow, atomic):** `workflow.issue_invoice`, `void_invoice`, `issue_credit_note`, `record_payment`, `allocate_payment`, `post_expense`, `pay_expense`, `approve_payroll_run`, `pay_payroll_run`, `declare_dividend`, `settle_dividend`, `file_gst_period`, `shareholder_loan_action`, `set_opening_balances`, `post_adjustment`, `lock_period`, `unlock_period`, `close_fiscal_year`, `transfer`, `import_commit`. Each takes `(p_actor, p_corporation, p_doc_id, p_expected_row_version, p_idempotency_key, p_entry jsonb)`, and **first evaluates the same shared predicate as the RLS helper** — `private.workspace_entitled(workspace_id)` and `workspaces.status = 'active'` for write workflows (Fable completion check #13: suspended workspaces and lapsed subscriptions are read-only through the workflows too; exports remain allowed); in one transaction it (1) locks the source row `FOR UPDATE` and checks `row_version`, (2) checks state-transition legality, (3) allocates a number if applicable (`number_sequences` row lock), (4) calls `ledger.post_entry`, (5) updates the source row to its new status, (6) writes the audit row.
+
+**C1 closure (Data API bypass).** Source tables (invoices, payments, expenses, payroll runs, dividends, credit notes, GST periods, …) allow `authenticated` DML only for `status = 'draft'` rows with null number (`WITH CHECK`), a `BEFORE INSERT/UPDATE` trigger rejects any status change not made under `workflow.*` (checks a transaction-local flag set only by those functions, which `authenticated` cannot call), and a pgTAP test per table proves `authenticated` cannot produce a non-draft row without a journal entry. **Classification (Fable R2 H2):** every financial table is either *draftable* (invoices, credit notes, expenses, payroll runs, dividends, GST/HST periods — drafts allowed, status changes only via workflow) or *workflow-only* (payments, payment/credit-note allocations, transfers, other income, payroll/GST remittances, instalments, reconciliations, mileage allowance postings, expense payments, filings, opening-balance sets, year closings): workflow-only tables grant **no INSERT/UPDATE/DELETE to `authenticated`**; rows appear only through `workflow.*`. The guard trigger identifies workflow context by `current_user` equal to a dedicated function-owner role (not a settable setting). Whether such a role can own `SECURITY DEFINER` functions on Supabase is a Phase 2 spike; if not, the fallback is a flag set only by a function whose `EXECUTE` is revoked from `authenticated`, verified by test.
+
+**`ledger.post_entry(p_corporation, p_entry_date, p_kind, p_source_type, p_source_id, p_event, p_idempotency_key, p_payload_hash, p_lines jsonb, p_fiscal_period_hint)`:**
+1. `INSERT … ON CONFLICT (corporation_id, idempotency_key) DO NOTHING RETURNING` (unique also on `(corporation_id, source_type, source_id, source_event)`). If conflict: compare `payload_hash`; same → return existing entry id (idempotent replay); different → raise.
+2. Resolve period by date (adjustment period only for kind `adjustment`); `SELECT … FROM ledger.fiscal_periods WHERE id = … FOR SHARE`; raise if `locked`. Lock/unlock take `FOR UPDATE` on the same row, so a post and a lock serialise: either the post commits first or it sees `locked` (READ COMMITTED re-reads the row after the wait).
+3. Validate every `account_id` belongs to the corporation and is active; line shape CHECKs (`(debit=0) <> (credit=0)`), currency/foreign fields.
+4. **Control totals** per `p_source_type` (verification function registered per type): invoice-issue → AR debit = Σ stored lines + tax; payment → bank debit = amount; expense → credit total = `total_amount` (×rate); dividend → payable = `gross_amount`; payroll → gross, deductions and net recomputed from stored items; GST filing → `gst_collected` debit = ledger balance of the period. Registry test: every `source_type` has a verifier.
+   **Date and status assertions (Fable R2 H5):** the entry date must equal the source document's governing date (issue date, payment date, expense date, …) or, for reversals/voids, be a date in an **open** period; `post_entry` also checks `fiscal_years.status` and, for accounts with `allow_manual_posting = false`, that the caller is a registered workflow source type.
+5. Insert lines; assert `Σdebit = Σcredit` and ≥ 2 lines in-function. A **deferred constraint trigger on `journal_entries`** (one evaluation per entry at COMMIT, after all its lines exist; Fable R2 L4) repeats the check as defence in depth. The ledger tables are plain (not partitioned) in MVP, so the partitioned-table restrictions for constraint triggers (UNVERIFIED in the docs) do not apply until partitioning is adopted.
+5b. **Period guard on dated source tables (Fable R2 H5):** a `BEFORE INSERT/UPDATE` trigger on every dated source table — invoices, credit notes, payments, expenses, time entries, mileage logs, other income, payroll, dividends — rejects a row whose governing date falls in a locked period or a closed fiscal year (drafts may exist but cannot be issued; time and mileage cannot be created, edited or archived into locked months). Locking is therefore enforced at the source as well as at posting. **The guard is scoped to user-editable business columns** (governing date, amount, tax, account/category, party links, void/archive state). It does **not** reject workflow-driven changes that are legitimate in a locked month: derived bumps (`change_seq`, `updated_at`) caused by a payment or credit applied *today* to an older invoice, link-row writes, and status transitions made by `workflow.*` (for example billing unbilled time from a locked month onto a new invoice dated in an open month). Test inventory adds: *pay/credit an invoice dated in a locked month succeeds; bill locked-month time on an open-month invoice succeeds; edit the date or amount of a locked-month row fails for every role.*
+6. Immutability: BEFORE UPDATE/DELETE/TRUNCATE triggers on both ledger tables raise (no exceptions); reversal is a new entry.
+
+**Concurrency tests (pgTAP + a Node concurrency test):** 50 parallel posts with the same key → one entry; post racing `lock_period` → never lands in a locked period; two `issue_invoice` in parallel → distinct gapless numbers; unbalanced payload → nothing persists.
+
+## 6. Reporting basis: cash from a single accrual ledger
+
+There is one set of numbers: ledger lines. Accrual statements are direct sums over them.
+
+- **Cash-basis P&L is cut from the MVP (Fable R2 M7/Q17; D-22 revised).** There is no `reporting_basis` column. Whether a corporation may report on a cash basis at all is a CPA question (OPEN-QUESTIONS OQ-9). If added later it is a *labelled derived view*, not a second ledger, as follows:
+- **Design if added (not built in MVP):** a *derived view*, not a second ledger: for lines that originate from an invoice/credit note/expense, the P&L effect is recognised at **settlement dates in proportion to settlement** — `recognised(line, d) = line_amount × (settled_amount_to_date(source) / source_total)` using `payment_allocations`, `credit_note_applications` and expense payment events as the settlement table; entries with no settlement concept (adjustments, other income) recognise at entry date. Unsettled portions are therefore the accrual-minus-cash timing difference, which is listed as receivable/payable.
+- Property tested: when every document is fully settled, cash-basis and accrual P&L are equal for the same range; the sum over time of recognised revenue equals ledger revenue (no double count).
+- MVP ships accrual statements and a **cash-movement report** (bank-account ledger lines). The proportional cash-basis P&L ships in Phase 6 only if CPA review (OPEN-QUESTIONS OQ-9) agrees with the proportional-settlement convention; otherwise the report is labelled "cash received and paid" only.
+
+### 6.1 Other Review 2 additions
+
+- **Closing and reopening (M1):** reports exclude `kind = 'closing'` from P&L; a mid-year balance sheet shows "current-year earnings" computed from revenue/expense accounts; reopening a closed year reverses the closing entry (new `fiscal_year_closings` row) and re-closing creates another.
+- **Tax years for slips (M2):** `tax_year` on dividends and payroll is **derived** from the payment/credit date's calendar year, not entered. (CRA wording on year of payment/credit for T4/T5: verify.)
+- **Mileage allowance (M3):** the 5,000 km tier is applied per recipient per calendar year (*verify*); a non-employee recipient is flagged for accountant review.
+- **FX residue (M5):** partial settlements can leave cents in A/R; on final settlement the residue is cleared to `fx_gain/fx_loss`. Unapplied receipts and credit notes are carried at the CAD value at receipt/issue and applied at that carrying value.
+- **Presentation (M9):** sign-dependent presentation (shareholder loan → GIFI 1300 vs 2780, bank overdraft, net GST) is applied **per account at the report date and never netted across shareholders**.
+- **Reproducibility (M12):** each `journal_entries` row stores `rule_code` and `rule_version` (the posting-rule builder version) so past entries can be explained after rules change.
+- **Money scale (M4):** document amounts are `numeric(19,2)`; rates and FX `numeric(19,8)`; tax is computed per tax-code group and allocated to lines by largest remainder.
+- **Offline (M11):** the mobile offline queue creates **drafts only**; "period locked" is an explicit conflict outcome shown to the user.
+
+## 7. Revenue is never double counted
+
+- Revenue exists only as credit lines on revenue accounts created by R1/R4/R17/R18. A payment never touches a revenue account (R3 credits `ar` or `unapplied_receipts`).
+- Reports read ledger revenue accounts; there is no `income_entries`-style second source. `other_income` rows post to `other_income`/revenue accounts through R17 and are reported only from the ledger.
+- Test: for any scripted sequence, `Σ revenue credits − Σ revenue debits` equals Σ issued invoice nets − Σ credit-note nets + other income.
+
+## 8. Currency policy (for Fable review, as the spec requires)
+
+- Functional currency CAD (`corporations.functional_currency`); ledger amounts are CAD `numeric(19,2)`.
+- Foreign documents store `currency`, `exchange_rate` (`numeric(19,8)`), rate `source` and `rate_date`; the **user confirms** the rate (suggestion optional, with source/date; the provider is an open item — Bank of Canada rate source UNVERIFIED, Phase 4). CAD document total = `round(foreign_total × rate, 2)`; lines convert with largest-remainder allocation so line CAD sums equal the document CAD total (named rule `ALLOCATE_REMAINDER`).
+- Settlement at a different rate → realized `fx_gain`/`fx_loss` (R3/R6b). Unrealized revaluation: out of scope; year-end package lists open foreign-currency AR/AP with foreign amount, CAD carrying value and rate.
+- Tax (GST/HST) on a foreign-currency invoice is computed in the invoice currency and converted with the same rate (CRA conversion-rate rules not verified → accountant-review label on foreign-currency invoices carrying tax).
+
+## 9. Invariants (automated tests, not intentions)
+
+Every posted entry balances · posted entries/lines cannot be updated/deleted · same source event cannot post twice · nothing posts into a locked period · trial balance sums to zero after any scripted sequence · A/R ledger = Σ open invoice balances (view) = aging total · GST/HST accounts = GST/HST report · P&L net income movement = retained earnings movement before dividends · balance sheet balances · dividends never touch expense accounts · shareholder-loan statement equals ledger movement per shareholder · dashboard figure = report figure for the same period (same SQL view).

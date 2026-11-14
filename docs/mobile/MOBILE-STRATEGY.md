@@ -1,0 +1,40 @@
+# NorthLedger — Mobile Strategy
+
+**Status: DRAFT v0.2 (Phase 0, reconciled with Fable reviews 1–2; awaiting owner approval).** Goal: the Expo app (Phase 9) is built on what the web phases already produce, with no backend rework.
+
+## 1. What makes it cheap (commitments in the architecture)
+
+| Need | Where it is satisfied |
+|---|---|
+| Every capability reachable without the browser | `/api/v1` is the only product API; Server Actions are wrappers; Phase 8 audits completeness and ships an **API-only journey test** (no browser) |
+| Shared logic | `packages/domain` (no React/Next/Supabase imports; lint-enforced), `packages/validation`, `packages/api-client` (generated from OpenAPI), `packages/design-tokens` (RN theme) |
+| Auth the stores accept | Supabase Auth: email, Google, **Sign in with Apple** (spec 7.3). Native flow: `supabase.auth.signInWithIdToken({ provider: 'apple' \| 'google', token })` (Supabase docs source-checked 2026-11-13). `expo-apple-authentication` is **iOS/tvOS only**; Apple sign-in on Android/web uses the OAuth redirect flow (Services ID; client secret rotates every 6 months for OAuth, not for native-only). Google native library choice UNVERIFIED (Phase 9). |
+| Secure token storage | Supabase's documented `LargeSecureStore` pattern (AES key in `expo-secure-store`, encrypted session in AsyncStorage) because SecureStore values were size-limited on some iOS releases; session wiped on sign-out. `expo-secure-store`'s `deleteItemAsync(key, options?)` — no value parameter. Biometric unlock via `requireAuthentication`. |
+| Keys | App ships **only** the publishable key; never the secret key (CI bundle scan) |
+| Sync-friendly API | keyset pagination; `updated_since` implemented as a per-corporation `change_seq` cursor with tombstones and parent bumps (SCHEMA §1); idempotency header **and** `client_request_id` on every creatable record so an offline queue can retry days later |
+| Uploads from a phone | Server issues a signed upload URL after tenant+capability check (signature of `createSignedUploadUrl` to be spiked in Phase 2); client uploads directly; then registers the `documents` row with `client_request_id` and `sha256` |
+| Money | decimal strings everywhere on the wire; the app uses the same `Money` from `packages/domain` |
+| GPS trips | `mileage_logs.source`, coordinates and `has_business_purpose` columns exist from Phase 4; GPS trips need a purpose before counting; coordinates deleted after the trip is finalised |
+| Notifications | server-generated notification rows + channel abstraction (in-app, email, later push via `device_tokens`; push provider chosen in Phase 9) |
+| Conflicts | `row_version` optimistic concurrency; API returns 409 with current version; app shows a resolve screen |
+| Account deletion entry point | privacy-request workflow exists server-side from Phase 7 (retention-aware: statutory records vs account closure) |
+
+## 2. Version-one app scope (spec 37.2)
+
+Receipt capture · GPS mileage · time entry · numbers glance + reminders. Reports, payroll, GST/HST filing, settings stay on web. Offline queue for expenses, receipts, trips, time entries: it creates **drafts only**; "period locked" is an explicit conflict outcome shown to the user.
+
+## 3. PWA first (Phase 8)
+
+Installable web app with camera capture, offline shell for the capture screens, and the same API. PWA library: maintained Next-16-compatible option selected and verified in Phase 8 (nothing chosen now). Web push support differs by platform; verify in Phase 8.
+
+## 4. Store and billing policy
+
+Default: subscriptions purchased on the web; apps are sign-in companions (spec 37.4, 21). **Apple and Google rules have not been looked up yet** — `docs/mobile/STORE-POLICIES.md` is a Phase 8 deliverable and a gate before any Phase 9 purchase-adjacent copy or link. Nothing in this document assumes what the stores permit.
+
+## 5. Monorepo and build
+
+pnpm + Turborepo; Expo SDK 58 (RN 0.88, React 19.3, Node ≥ 22.13; Expo changelog 2026-10-15). Expo's monorepo guide: SDK 52+ configures Metro automatically (remove manual `watchFolders` etc.); pnpm isolated installs supported from SDK 54 with `nodeLinker: hoisted` as fallback; duplicate React/RN versions break at runtime → `resolutions`. **Phase 1 spike:** an empty Expo app importing `packages/domain` and `packages/api-client` builds and runs before the monorepo layout is frozen. EAS Build/Submit accounts are owner actions (stop gate 4).
+
+## 6. Risks
+
+Offline double-posting (mitigated by `client_request_id`); stale `change_seq` cursors after restore; storage-policy behaviour of signed upload URLs (spike); store review of financial apps and of location use (policy lookup + plain-language permission copy); push provider data residency (decide in Phase 9; avoid financial content in push payloads).
