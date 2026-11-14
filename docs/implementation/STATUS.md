@@ -1,5 +1,7 @@
 # NorthLedger — Status
 
+**Phase 1 accepted by the owner on 2026-11-14.** Branch `phase-1-foundation` is not yet merged to `main`. Phase 2a has not started.
+
 **Last updated:** 2026-11-13 · **Phase:** 1 (Foundation) · **Branch:** `phase-1-foundation` · **State:** complete and verified; **GitHub Actions green** (run 43552555664: verify, e2e, database) on the pushed branch `phase-1-foundation`; not merged to `main`, no PR opened. Phase 2a has not started; it begins in a new session with `prompts/02-auth-tenant-security.md` after you accept Phase 1.
 
 ## Owner decisions in force (carried from Phase 0; still true)
