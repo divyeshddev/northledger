@@ -491,6 +491,19 @@ describe('cookie sessions need a same-origin request (CSRF)', () => {
   });
 });
 
+describe('what logging out does and does not do', () => {
+  it('signing out revokes the refresh token, but an already-issued access token stays valid until it expires (documented limitation)', async () => {
+    const u = await createUser('signout');
+    expect((await call(me, 'GET', '/me', { token: u.token })).status).toBe(200);
+    expect((await u.client.auth.signOut()).error).toBeNull();
+    // getClaims() verifies the signature locally, so the old access token still passes until its expiry (<= 1 hour).
+    expect((await call(me, 'GET', '/me', { token: u.token })).status).toBe(200);
+    // ...but it carries no tenant authority beyond live membership, and a new session cannot be made from it
+    const refresh = await u.client.auth.refreshSession();
+    expect(refresh.error).not.toBeNull();
+  });
+});
+
 describe('invitations over the API', () => {
   it('the token appears only in the creation response; acceptance needs the matching verified account', async () => {
     const W = { workspaceId: wsA };

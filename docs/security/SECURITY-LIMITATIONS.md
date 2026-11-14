@@ -24,6 +24,11 @@ Short, honest, and kept current. Each item says what is **not** protected, why, 
 15. **Viewer visibility (OQ-3) is unanswered.** The conservative default is shipped: a Viewer reads corporations and documents marked non-sensitive, and nothing else. Every new document defaults to sensitive.
 16. **Corporation-scoped members cannot manage the team** (D-59 (2)); an owner who wants a scoped Admin to invite people within one corporation will find that unsupported.
 
+17. **The MFA gate is weaker than it sounds.** `transfer_ownership` and `close_workspace` require an `aal2` session, but a password-only session can **enrol a new authenticator factor and then pass the gate** (tested: `upgradeToAal2`). For an Owner who has not enrolled MFA, a stolen password is therefore enough to take the workspace. Closing it needs a policy decision (require MFA enrolment before an Owner can own a workspace, or require an already-enrolled factor for these actions); put to the owner with D-59 (7).
+18. **API rate limits do not cover the Data API.** Every user-callable `public.*` function is also reachable at `/rest/v1/rpc/…` with a user's own token, where the invite, accept and upload budgets do not apply (only Supabase's platform limits and the database's own checks do). The 429 test proves the `/api/v1` routes only. Moving the limiter into the functions themselves is a Phase 7 hardening item.
+19. **Logging out or changing a password does not revoke an access token already issued.** `getClaims()` verifies the signature locally, so a stolen access token works until it expires (at most one hour; tested). Signing out does revoke the refresh token (tested), and a removed member's token carries no tenant authority.
+20. **A closed workspace cannot be reopened** by anyone in the product (the close route is live; reopening is a platform operation that does not exist yet). Records are never deleted by closing.
+
 ## Untested attack paths (as far as we know)
 
 - Concurrent role changes and removals racing each other (single-statement and row-locked, but no concurrency test yet).

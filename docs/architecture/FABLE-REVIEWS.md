@@ -502,3 +502,18 @@ Two consultations before the security tests were treated as results. (1) After o
 | — | Housekeeping: foundation migration cites D-50 to D-57; `config.toml` exposed `graphql_public` and not `workflow`; CI `database` job excluded storage and realtime. | D-50 to D-57 written; config corrected; CI starts the full stack. |
 | — | Lower priority: leftover `corporation_members` rows on re-join; 42501-versus-P0002 membership oracle in `change_member_role`. | Rows deleted on re-join; callers who manage nobody get the same answer for any target (tests). |
 
+## Review 8 — Phase 2a completion check (2026-11-14)
+
+Called with everything committed and the suites green. Verdict: **not complete**; no new cross-tenant hole found in the deployed policies and functions, and the three Review 7 findings confirmed fixed. Summary (condensed):
+
+| # | Finding | Resolution |
+|---|---|---|
+| 1 | **Blocking.** CI has never run; STATUS says the branch stays unpushed. | Branch pushed for CI only (no PR); result reported in the hand-off; STATUS line corrected. |
+| 2 | **Blocking.** Auth flows listed as real were never exercised (E2E injects cookies; the browser walk covered register, confirm and onboarding only): password login, TOTP at login and enrolment in the UI, logout, magic link, reset. | `e2e/auth-flows.spec.ts`: 7 real flows through the UI with mail read from Mailpit (login and logout with redirect, sign-in audited, reset with old password refused, magic link, reused link, TOTP enrol and challenge incl. a wrong code). |
+| 3 | **Blocking.** The MFA gate is weaker than D-59 (7) implies: a password-only session can enrol a factor and pass `aal2`. | Added to SECURITY-LIMITATIONS 17 and D-59; put to the owner. Not fixed (needs a policy decision). |
+| 4 | **Blocking.** Storage test "single-use token" minted a second URL instead of reusing the first. | Replaced with real reuse of the same token before and after finalize (both refused; file unchanged). |
+| 5 | Add: Data API bypasses API rate limits; logout does not revoke an access token (confirm); closed workspace has no reopen. | SECURITY-LIMITATIONS 18 to 20; the token claim was **tested** (old access token still passes after sign-out, refresh token revoked). |
+| 6 | Housekeeping: re-run `pnpm verify` at the final commit; restore dropped Phase 1 items in STATUS; record Review 8; replace the stale pause note. | Done (see STATUS "Carried from Phase 1"). |
+
+Rejected findings: none. Fable did not see the final edits after these fixes (it is not asked a third time).
+

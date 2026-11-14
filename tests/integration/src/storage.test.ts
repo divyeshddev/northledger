@@ -16,6 +16,7 @@ let w: World;
 let viewer: TestUser;
 let path: string;
 let docId: string;
+let uploadToken: string;
 const svc = adminClient();
 
 async function newDocument(u: TestUser, corp: string, sensitive = true) {
@@ -62,6 +63,7 @@ describe('upload', () => {
   it('the server mints a signed upload URL (secret key) and the upload lands at that exact path', async () => {
     const s = await svc.storage.from('documents').createSignedUploadUrl(path);
     expect(s.error).toBeNull();
+    uploadToken = s.data!.token;
     const up = await svc.storage
       .from('documents')
       .uploadToSignedUrl(path, s.data!.token, pdf(), { contentType: 'application/pdf' });
@@ -69,9 +71,16 @@ describe('upload', () => {
     expect(up.data?.path).toBe(path);
   });
 
-  it('the signed upload token is single-use without upsert: re-using it to overwrite fails', async () => {
-    const s = await svc.storage.from('documents').createSignedUploadUrl(path);
-    expect(s.error).not.toBeNull(); // the object already exists: Storage refuses to mint another non-upsert URL for it
+  it('reusing the SAME signed upload token to overwrite the object fails (no upsert)', async () => {
+    const again = await svc.storage
+      .from('documents')
+      .uploadToSignedUrl(
+        path,
+        uploadToken,
+        new Blob([Buffer.from('%PDF-1.4\n% replaced\n')], { type: 'application/pdf' }),
+        { contentType: 'application/pdf' },
+      );
+    expect(again.error).not.toBeNull();
   });
 
   it('a signed upload URL for another path cannot write to this one (the URL is bound to a single path)', async () => {
@@ -134,6 +143,20 @@ describe('read (the object is readable only once the document is finalized, and 
       p_file_size: 21,
     });
     expect(ok.error).toBeNull();
+  });
+
+  it('after finalize, the old upload token still cannot replace the file', async () => {
+    const again = await svc.storage.from('documents').uploadToSignedUrl(
+      path,
+      uploadToken,
+      new Blob([Buffer.from('%PDF-1.4\n% swapped after finalize\n')], {
+        type: 'application/pdf',
+      }),
+      { contentType: 'application/pdf' },
+    );
+    expect(again.error).not.toBeNull();
+    const body = await (await w.alice.client.storage.from('documents').download(path)).data!.text();
+    expect(body).toContain('% test file');
   });
 
   it('the owner downloads it; a viewer cannot (the document is sensitive); another tenant cannot', async () => {

@@ -2,7 +2,7 @@
 
 **Phase 1 accepted by the owner on 2026-11-14** and merged to `main` (PR #1, `9c7b45e`).
 
-**Last updated:** 2026-11-14 · **Phase:** 2a (Authentication and tenant security) · **Branch:** `phase-2a-auth-tenant-security` · **State:** built and verified locally; **OWNER STOP GATE 2** (cross-tenant results). Not pushed until the owner has seen the report; CI has not run on this branch. Phase 2b has not started.
+**Last updated:** 2026-11-14 · **Phase:** 2a (Authentication and tenant security) · **Branch:** `phase-2a-auth-tenant-security` · **State:** built and verified locally; **OWNER STOP GATE 2** (cross-tenant results). Phase 2b has not started. CI status: see the hand-off report (the branch is pushed for CI only; no PR).
 
 ## Owner decisions in force (carried from Phase 0; still true)
 
@@ -24,9 +24,9 @@
 | `pnpm verify` (format, typecheck, lint, unit, build) | pass (domain 82, validation 9, web 20, design-tokens 55, api-client 2) |
 | `pnpm exec supabase db reset` then `pnpm test:db` (pgTAP) | 8 files, **323 assertions pass** on a fresh database |
 | `pnpm check:db-types` | generated types match the schema |
-| `pnpm test:integration` | **47 HTTP tests** (Auth, PostgREST, Storage, Realtime, real TOTP, cross-tenant, removed member with a pre-removal token, matrix drift) + **20 API handler tests** pass |
+| `pnpm test:integration` | **48 HTTP tests** (Auth, PostgREST, Storage, Realtime, real TOTP, cross-tenant, removed member with a pre-removal token, matrix drift) + **21 API handler tests** pass |
 | `pnpm build` + `pnpm check:bundle` | no secret key material in 31 client files; the scan fails on a planted secret (checked) |
-| `pnpm test:e2e` | **138 pass**: axe (WCAG 2.2 A/AA) on public, signed-in and onboarding pages in both themes, mobile width, overlays, keyboard, CSP header and no CSP console violations |
+| `pnpm test:e2e` | **145 pass**: 7 real sign-in flows (password login, logout and redirect, sign-in audited, password reset by email from Mailpit, magic link, reused link, TOTP enrolment in the UI and TOTP step at login), axe (WCAG 2.2 A/AA) on public, signed-in and onboarding pages in both themes, mobile width, overlays, keyboard, CSP header and no CSP console violations |
 | Spikes 1 to 8 | run; results in DECISIONS D-50 to D-57 |
 | Browser pane | registered, confirmed by email, onboarded, viewed dashboard, team and security (QR renders under the CSP) at desktop, and mobile light |
 
@@ -34,7 +34,7 @@ Screenshots: 108 in `apps/web/test-results/screens/` (git-ignored). I opened 8 d
 
 ## Not done / not verified
 
-- **CI has not run on this branch** (not pushed yet). The new `database` and `e2e` CI jobs start a full local Supabase stack and are untested in GitHub Actions.
+- **CI:** see the hand-off report for the GitHub Actions result of the new `database` and `e2e` jobs (they start a full local Supabase stack).
 - **Nothing was run against a hosted Supabase project** (stop gate 4): hosted function ownership, exposed schemas, asymmetric JWT keys and Auth settings are unverified. Google OAuth is config-ready and untested. See `docs/security/SECURITY-LIMITATIONS.md`.
 - No Phase 2b work: no ledger, fiscal periods or posting functions. The guard pattern is proven on throw-away tables only. Ledger `EXPLAIN` is deferred to 2b.
 - Email delivery of invitations (Phase 7); document download audit; staff support request path; malware scanning.
@@ -43,10 +43,12 @@ Screenshots: 108 in `apps/web/test-results/screens/` (git-ignored). I opened 8 d
 
 ## Owner decisions needed
 
-1. Confirm D-59 (1) no per-corporation lower role, (2) only all-corporation Owners/Admins manage the team, (7) MFA required to transfer ownership or close a workspace.
+1. Confirm D-59 (1) no per-corporation lower role, (2) only all-corporation Owners/Admins manage the team, (7) MFA required to transfer ownership or close a workspace, and decide how to close the hole that a password-only session can enrol MFA and pass the gate (SECURITY-LIMITATIONS 17).
 2. OQ-3 Viewer visibility (conservative default shipped).
 3. Google OAuth client, and approval to create a Supabase staging project in `ca-central-1` to verify the hosted items above.
 4. Storage signed URLs: keep the read policy (members can mint long-lived URLs for files they may read) or drop it and mint only server-side (D-54).
+
+- **Carried from Phase 1 and still true:** nothing has been validated by a CPA or a lawyer (OQ-8, OQ-7, OQ-26); GST/HST rounding is a placeholder (D-47) and tax rules are untouched; brand name, domain, trademark and font licence text unchecked (OQ-16); the PDF (`@react-pdf/renderer`) and OpenAPI/client-generator spikes were not done (D-45); no Sentry, Vercel or Stripe resource exists; Expo was bundled but never run on a device (D-46); no manual screen-reader pass; the outstanding owner questions in `OPEN-QUESTIONS.md` remain.
 
 ## Known defects / caveats
 
