@@ -1,0 +1,27 @@
+{
+  "name": "northledger",
+  "private": true,
+  "version": "0.0.0",
+  "packageManager": "pnpm@12.18.0",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "turbo run dev --filter=@northledger/web",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test:e2e": "pnpm --filter @northledger/web test:e2e",
+    "test:db": "supabase test db",
+    "verify": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm test && pnpm build"
+  },
+  "devDependencies": {
+    "prettier": "3.10.1",
+    "supabase": "3.1.0",
+    "turbo": "2.11.11",
+    "typescript": "6.0.3"
+  }
+}

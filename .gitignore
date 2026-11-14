@@ -25,3 +25,7 @@ supabase/.branches/
 supabase/.temp/
 .claude/settings.local.json
 .claude/*.log
+
+# test output
+test-results/
+playwright-report/

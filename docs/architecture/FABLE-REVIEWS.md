@@ -429,3 +429,51 @@ Context: after the owner approved Phase 0 (2026-11-13) and answered OQ-1/2/4/5/6
 | L1 | **Accepted.** Home-drive backup added to the vendor/data-location register; lawyer-review question OQ-26. | ARCHITECTURE §G; OQ-26 |
 
 Rejected findings: none. The edits made in response to Review 4 have **not** been re-reviewed by the advisor.
+
+---
+
+## Review 5 — Phase 1 kickoff consultation (2026-11-13)
+
+Called after orientation and before any code. Summary of the advisor's reply (condensed, not verbatim):
+
+- Freeze stack and layout first: verify peer ranges of the new majors (TS 7, ESLint 10, Tailwind 4.3, Zod 4, Vitest 5, pnpm 12) instead of writing config from memory; read pnpm 12's build-script policy; run the Expo spike; run or explicitly defer the PDF and OpenAPI spikes and record each outcome; set `packageManager`, `engines`; disclose the `~/.local` Corepack install.
+- Money module: private `Decimal.clone`, strings only (reject numbers at type and runtime), fixed 2-dp output with no exponent and no `-0.00`, only named rounding functions, tests for negative halves, > 2^53, largest-remainder invariants and ties; `format()` lives in domain.
+- Dates: date-only strings, no local-time `Date` maths, injected clock, fiscal helpers accepting explicit year ranges (D-8), tests for Feb 29, DST in `America/Toronto`, near-midnight instants; do not rely on `Temporal`.
+- Tokens: test contrast for every pair in both themes; verify font licences; build a dev-only component gallery.
+- Nothing may pretend to work: login/register validate then say sign-in is unavailable; inert corporation switcher; omit search, notifications, period selector; no invented prices/emails/screenshots; honest empty dashboard.
+- One Playwright script for axe × themes, screenshot matrix and keyboard checks; actually open the screenshots. Push the branch for CI, else report CI unverified. No Sentry/Vercel/Supabase cloud resources (stop gate 4); build error boundaries and a no-op reporter.
+
+### Resolutions to Review 5
+
+| Advice | Resolution |
+|---|---|
+| Verify versions and peers | Done; TS pinned 6.0.3 (D-38), ESLint 10 with plugin caveat (D-39), fresh-release exclusions removed (D-41). |
+| Expo spike | Done, bundling only (D-46). |
+| PDF and OpenAPI spikes | **Not done**, recorded as deferred (D-45). Not a silent skip. |
+| Money and date rules | Implemented and tested as advised (D-47). Two expectation errors found by tests were mine, not the code's (a hand-computed date; a wrong Feb 28 year-end expectation), verified against `Date.UTC` before changing the tests. |
+| Contrast, gallery, visual review | Done (D-43, D-44); only 8 of 66 screenshots were individually viewed. |
+| Honest UI | Implemented; keyboard test asserts the "not available" message and that the sidebar lists only Dashboard. |
+| CI and cloud resources | CI file written; push status in STATUS. No cloud resources created. |
+
+
+---
+
+## Review 6 — Phase 1 completion check (2026-11-13)
+
+Called after the work was committed, before declaring Phase 1 complete. Verdict: **not complete**; two exit criteria unmet at that moment. Summary of the reply (condensed, not verbatim):
+
+- **Blocking:** (1) "CI is green" not observed, and everything had run on Node 26 only; run the CI commands locally, check pnpm's engines against Node 22, push the phase branch and watch all jobs. (2) "Every shell page reviewed by screenshot" not met (7 of 66 viewed; Features, Pricing, About, Contact, Privacy, Terms, Login never opened); add open-state captures (drawers, dialog, select, date popover, toast, error forms, "not available" alert).
+- **Fix now:** `isoDateInZone` invalid-`Date` check was dead code (swallowed as a time-zone error); `MoneyInput` left the parent's old valid value beside a visible error; `quarterPeriods` produced a stub period for a mid-month start; Features copy overpromised GST/HST; axe ran only at desktop width with overlays closed.
+- **Record truthfully:** screenshot counts differed between files; D-37 overstated the peer check; `tests/` dirs are untracked; undocumented departures (hand-written Radix vs shadcn CLI, drawer vs bottom nav, `apps/web/e2e`, `no-restricted-imports`); STATUS rewrite dropped the owner-decisions block.
+- **Disclose:** `pkill -f next-server` may have stopped other projects' Next servers; Docker images pulled; Corepack in `~/.local`; Supabase ports moved to 544xx; Playwright browser installed.
+
+### Resolutions to Review 6
+
+| Finding | Resolution |
+|---|---|
+| CI unobserved | Ran `pnpm install --frozen-lockfile` and the e2e command with `--grep-invert screenshot` locally (33 of 101 tests ran, so the flag is forwarded); pnpm 12.18.0 engines `node >=18`. Pushed `phase-1-foundation` (only): GitHub Actions run 43552555664, jobs `verify`, `e2e`, `database` all **success** (Node from `.nvmrc` = 22). |
+| Screenshots | 19 distinct captures of 84 opened and read, covering every route at least once (home, Features, Pricing, About, Contact, Privacy, Terms, Login, Register, Dashboard, gallery) and the open states. The other 65 are the same layouts at other widths/themes and were **not** individually viewed. Found and fixed: the select capture was taken before the list rendered (test timing, not a UI bug). |
+| Defects | All five fixed with tests: timezone `RangeError` ordering, `MoneyInput` clears the value on invalid text, quarters on month boundaries (D-49), Features copy, axe at 375 px and on open drawer/dialog/select/date popover/toast in both themes. The extra axe coverage found two real issues: the calendar's day buttons failed WCAG 2.5.3 label-in-name (fixed with an en-CA label) and an `aria-hidden-focus` report while a Radix Select is open (kept as a documented, test-scoped exemption after tabbing showed focus cannot leave the list). |
+| Records | D-37 corrected; D-48/D-49 added; STATUS rewritten with the owner-decisions block restored and disclosures added. |
+
+Rejected findings: none. The final edits were **not** shown to the advisor a second time.

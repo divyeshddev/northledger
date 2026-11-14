@@ -1,0 +1,23 @@
+{
+  "name": "@northledger/design-tokens",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Single source of design tokens: typed theme for web (CSS variables) and later React Native.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tokens.css": "./tokens.css"
+  },
+  "scripts": {
+    "generate": "node --experimental-strip-types scripts/generate-css.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@northledger/config": "workspace:*",
+    "@types/node": "22.19.1",
+    "eslint": "10.14.0",
+    "vitest": "5.1.0"
+  }
+}
