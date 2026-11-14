@@ -429,3 +429,29 @@ Context: after the owner approved Phase 0 (2026-11-13) and answered OQ-1/2/4/5/6
 | L1 | **Accepted.** Home-drive backup added to the vendor/data-location register; lawyer-review question OQ-26. | ARCHITECTURE §G; OQ-26 |
 
 Rejected findings: none. The edits made in response to Review 4 have **not** been re-reviewed by the advisor.
+
+---
+
+## Review 5 — Phase 1 kickoff consultation (2026-11-13)
+
+Called after orientation and before any code. Summary of the advisor's reply (condensed, not verbatim):
+
+- Freeze stack and layout first: verify peer ranges of the new majors (TS 7, ESLint 10, Tailwind 4.3, Zod 4, Vitest 5, pnpm 12) instead of writing config from memory; read pnpm 12's build-script policy; run the Expo spike; run or explicitly defer the PDF and OpenAPI spikes and record each outcome; set `packageManager`, `engines`; disclose the `~/.local` Corepack install.
+- Money module: private `Decimal.clone`, strings only (reject numbers at type and runtime), fixed 2-dp output with no exponent and no `-0.00`, only named rounding functions, tests for negative halves, > 2^53, largest-remainder invariants and ties; `format()` lives in domain.
+- Dates: date-only strings, no local-time `Date` maths, injected clock, fiscal helpers accepting explicit year ranges (D-8), tests for Feb 29, DST in `America/Toronto`, near-midnight instants; do not rely on `Temporal`.
+- Tokens: test contrast for every pair in both themes; verify font licences; build a dev-only component gallery.
+- Nothing may pretend to work: login/register validate then say sign-in is unavailable; inert corporation switcher; omit search, notifications, period selector; no invented prices/emails/screenshots; honest empty dashboard.
+- One Playwright script for axe × themes, screenshot matrix and keyboard checks; actually open the screenshots. Push the branch for CI, else report CI unverified. No Sentry/Vercel/Supabase cloud resources (stop gate 4); build error boundaries and a no-op reporter.
+
+### Resolutions to Review 5
+
+| Advice | Resolution |
+|---|---|
+| Verify versions and peers | Done; TS pinned 6.0.3 (D-38), ESLint 10 with plugin caveat (D-39), fresh-release exclusions removed (D-41). |
+| Expo spike | Done, bundling only (D-46). |
+| PDF and OpenAPI spikes | **Not done**, recorded as deferred (D-45). Not a silent skip. |
+| Money and date rules | Implemented and tested as advised (D-47). Two expectation errors found by tests were mine, not the code's (a hand-computed date; a wrong Feb 28 year-end expectation), verified against `Date.UTC` before changing the tests. |
+| Contrast, gallery, visual review | Done (D-43, D-44); only 8 of 66 screenshots were individually viewed. |
+| Honest UI | Implemented; keyboard test asserts the "not available" message and that the sidebar lists only Dashboard. |
+| CI and cloud resources | CI file written; push status in STATUS. No cloud resources created. |
+

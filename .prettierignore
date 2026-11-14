@@ -11,3 +11,5 @@ README-START-HERE.md
 test-results
 playwright-report
 .claude
+packages/design-tokens/tokens.css
+next-env.d.ts
