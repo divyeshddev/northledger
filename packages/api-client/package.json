@@ -1,0 +1,20 @@
+{
+  "name": "@northledger/api-client",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Typed client for /api/v1 shared by web and mobile. Endpoint methods are generated from the OpenAPI document once the API exists (Phase 2+). Today: transport and error handling only.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@northledger/config": "workspace:*",
+    "eslint": "10.14.0",
+    "vitest": "5.1.0"
+  }
+}

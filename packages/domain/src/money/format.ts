@@ -1,4 +1,4 @@
-import { Money } from './money';
+import type { Money } from './money';
 
 export type MoneyLocale = 'en-CA' | 'fr-CA';
 export type NegativeStyle = 'minus' | 'parentheses';

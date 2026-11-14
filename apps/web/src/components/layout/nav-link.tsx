@@ -1,0 +1,37 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { cn } from '@/lib/utils';
+import type { NavItem } from '@/lib/navigation';
+
+export function NavLink({
+  item,
+  collapsed,
+  onNavigate,
+}: {
+  item: NavItem;
+  collapsed?: boolean;
+  onNavigate?: () => void;
+}) {
+  const pathname = usePathname();
+  const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+  const Icon = item.icon;
+  return (
+    <Link
+      href={item.href}
+      aria-current={active ? 'page' : undefined}
+      aria-label={collapsed ? item.label : undefined}
+      title={collapsed ? item.label : undefined}
+      onClick={onNavigate}
+      className={cn(
+        'flex h-10 items-center gap-3 rounded-md px-3 text-sm text-sidebar-muted-foreground transition-colors duration-(--nl-motion-fast) hover:bg-sidebar-active hover:text-sidebar-active-foreground pointer-coarse:min-h-11',
+        active && 'bg-sidebar-active text-sidebar-active-foreground',
+        collapsed && 'justify-center px-0',
+      )}
+    >
+      <Icon aria-hidden className="size-4 shrink-0" />
+      <span className={cn(collapsed && 'sr-only')}>{item.label}</span>
+    </Link>
+  );
+}

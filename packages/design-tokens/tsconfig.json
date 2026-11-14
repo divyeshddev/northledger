@@ -1,0 +1,9 @@
+{
+  "extends": "@northledger/config/tsconfig.base.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "types": ["node"],
+    "verbatimModuleSyntax": true
+  },
+  "include": ["src", "scripts"]
+}
