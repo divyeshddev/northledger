@@ -1,6 +1,7 @@
 -- Ledger EXPLAIN / timing evidence (DECISIONS D-51 deferred it to Phase 2b). LOCAL DEVELOPMENT DATABASE ONLY.
 --
---   psql "postgresql://postgres:postgres@127.0.0.1:54422/postgres" -v corps=60 -v entries=20000 -f scripts/bench/ledger-explain.sql
+--   psql "postgresql://postgres:postgres@127.0.0.1:54422/postgres" -v corps=60 -v entries=20000 \
+--     -v i_understand_this_loads_millions_of_undeletable_rows_into_a_throwaway_local_database=yes -f scripts/bench/ledger-explain.sql
 --   pnpm exec supabase db reset      # afterwards: this script leaves millions of rows behind on purpose
 --
 -- It creates one workspace with `corps` corporations (the provisioning trigger builds each chart and calendar), bulk-loads
@@ -8,6 +9,21 @@
 -- the only way to load history at speed; the same capability is listed as a known limit in docs/database/LEDGER-LIMITATIONS.md),
 -- vacuums, then runs the hot ledger queries as a real `authenticated` Owner (RLS on) and times the write path as the workflow role.
 \set ON_ERROR_STOP on
+-- Safety: this script switches triggers off and commits rows that can never be deleted. It refuses to run unless you pass
+-- -v i_understand_this_loads_millions_of_undeletable_rows_into_a_throwaway_local_database=yes AND the database holds no
+-- ledger rows that are not its own.
+\if :{?i_understand_this_loads_millions_of_undeletable_rows_into_a_throwaway_local_database}
+\else
+  \echo 'refusing to run: see the header of scripts/bench/ledger-explain.sql'
+  \quit
+\endif
+select (select count(*) from ledger.journal_entries e join public.corporations c on c.id = e.corporation_id
+        where c.legal_name not like 'bench %') = 0 as safe \gset
+\if :safe
+\else
+  \echo 'refusing to run: this database has ledger rows that are not benchmark rows. Use a freshly reset local database.'
+  \quit
+\endif
 \if :{?corps}
 \else
   \set corps 60

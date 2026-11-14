@@ -1,7 +1,7 @@
 -- Phase 2b: the posting invariants (balance, idempotency, immutability, restricted accounts, reversals), the period lock
 -- lifecycle with events and snapshots, role and tenant gating of the workflows, and the period guard on source tables.
 begin;
-select plan(98);
+select plan(108);
 
 select tests.build_world();
 select tests.install_ledger_example();
@@ -161,6 +161,28 @@ select throws_ok(format($f$select pg_temp.as_wf($g$select ledger.post_entry(%L, 
   (select id from ledger.journal_entries where source_id = md5('d2')::uuid and source_event = 'issue')), '22023', null,
   'a reversal that does not mirror its target is refused');
 
+-- reversals mirror every dimension (shareholder, tax code ...), and the ONE flipping function does it
+select tests.login_as_service();
+select lives_ok(format($f$select workflow.zz_post_free(%L, %L, 'zz_free', %L, %L, '[{"system_key":"shareholder_loan:%s","credit":10,"shareholder_id":"%s","tax_code":"T1"},{"system_key":"share_capital","debit":10}]')$f$,
+  tests.u('alice'), tests.corp('A1'), md5('revsrc')::uuid, pg_temp.d(0), md5('sam')::uuid, md5('sam')::uuid), 'an entry with a shareholder and a tax code posts');
+select tests.logout();
+select throws_ok(format($f$select pg_temp.as_wf($g$select ledger.post_entry(%L, %L, 'reversal', 'zz_free', %L, 'post', %L,
+  '[{"system_key":"shareholder_loan:%s","debit":10,"shareholder_id":"%s"},{"system_key":"share_capital","credit":10}]', null, null, null, %L)$g$)$f$,
+  tests.corp('A1'), pg_temp.d(0), md5('revback1')::uuid, tests.corp('A1')::text || ':zz_free:' || md5('revback1')::uuid::text || ':post', md5('sam')::uuid, md5('sam')::uuid,
+  (select id from ledger.journal_entries where source_id = md5('revsrc')::uuid)), '22023', null,
+  'a reversal that drops the tax code is refused: every dimension must mirror, not only account and amount');
+select throws_ok(format($f$select pg_temp.as_wf($g$select ledger.post_entry(%L, %L, 'reversal', 'zz_free', %L, 'post', %L,
+  '[{"system_key":"shareholder_loan:%s","debit":10,"shareholder_id":"%s","tax_code":"T1"},{"system_key":"share_capital","credit":10}]', null, null, null, %L)$g$)$f$,
+  tests.corp('A1'), pg_temp.d(0), md5('revback2')::uuid, tests.corp('A1')::text || ':zz_free:' || md5('revback2')::uuid::text || ':post', md5('other')::uuid, md5('other')::uuid,
+  (select id from ledger.journal_entries where source_id = md5('revsrc')::uuid)), '22023', null,
+  'a reversal that names a different shareholder is refused');
+select lives_ok(format($f$select pg_temp.as_wf($g$select ledger.post_entry(%L, %L, 'reversal', 'zz_free', %L, 'post', %L,
+  ledger.reversal_lines(%L, %L), null, null, null, %L)$g$)$f$,
+  tests.corp('A1'), pg_temp.d(0), md5('revback3')::uuid, tests.corp('A1')::text || ':zz_free:' || md5('revback3')::uuid::text || ':post', tests.corp('A1'),
+  (select id from ledger.journal_entries where source_id = md5('revsrc')::uuid), (select id from ledger.journal_entries where source_id = md5('revsrc')::uuid)),
+  'ledger.reversal_lines builds the flipped lines with every dimension and post_entry accepts them');
+select is((select count(*)::int from ledger.journal_lines where corporation_id = tests.corp('A1') and tax_code = 'T1'), 2, 'the tax code appears on both the entry and its reversal (so a report grouped by tax code nets to zero)');
+
 -- ── 6. period locking: lifecycle, events, snapshots, gating ───────────────────────────────────────────────────────────
 select tests.login_as_service();
 create temp table lock1 as select workflow.lock_period(tests.u('alice'), tests.corp('A1'), pg_temp.period_of(tests.corp('A1'), pg_temp.d(1)), 'month reviewed') as id;
@@ -188,6 +210,10 @@ select is((select workflow.zz_post_manual(tests.u('alice'), tests.corp('A1'), md
 select throws_ok(format($f$select workflow.zz_post_manual(%L, %L, gen_random_uuid(), %L, '[{"system_key":"share_capital","credit":5},{"system_key":"opening_balance_equity","debit":5}]')$f$,
   tests.u('alice'), tests.corp('A1'), pg_temp.d(0)), 'NL010', null, 'but a new entry in that period is refused');
 
+select tests.logout();
+select throws_ok(format($f$select pg_temp.as_wf($g$select private.workflow_gate(%L, %L, 'report.read')$g$)$f$, tests.u('alice'), tests.corp('A1')), '22023', null,
+  'the actor gate refuses a read capability (it would skip the read-only-state check)');
+select tests.login_as_service();
 -- unlock needs a reason, notifies the owner, is audited; post; relock; snapshots
 select throws_ok(format($f$select workflow.unlock_period(%L, %L, %L, null)$f$, tests.u('alice'), tests.corp('A1'), pg_temp.period_of(tests.corp('A1'), pg_temp.d(0))), '22023', null, 'unlock without a reason is refused');
 select throws_ok(format($f$select workflow.unlock_period(%L, %L, %L, 'oops')$f$, tests.u('alice'), tests.corp('A1'), pg_temp.period_of(tests.corp('A1'), pg_temp.d(0))), '22023', null, 'a too-short reason is refused');
@@ -257,6 +283,13 @@ select throws_ok(format($f$update public.zz_docs set amount = 7 where id = %L$f$
 select tests.logout();
 select lives_ok(format($f$select pg_temp.as_wf($g$update public.zz_docs set number = number where id = %L$g$)$f$, md5('d1')::uuid),
   'a workflow-driven change to a column that is not a business column is allowed in a locked month');
+
+-- DELETE: the guard checks the old date and returns OLD (a BEFORE DELETE trigger returning NULL would skip the delete silently)
+insert into public.zz_docs (id, corporation_id, doc_date, amount) values (md5('del')::uuid, tests.corp('A1'), pg_temp.d(5), 9);
+select throws_ok(format($f$select pg_temp.as_wf($g$delete from public.zz_docs where id = %L$g$)$f$, md5('d3')::uuid), 'NL010', null, 'deleting a document dated in a locked month is refused');
+select is((select count(*)::int from public.zz_docs where id = md5('d3')::uuid), 1, 'and the refused delete removed nothing');
+select lives_ok(format($f$select pg_temp.as_wf($g$delete from public.zz_docs where id = %L$g$)$f$, md5('del')::uuid), 'deleting a document in an open month works');
+select is((select count(*)::int from public.zz_docs where id = md5('del')::uuid), 0, 'and the row is actually gone (the guard did not turn the delete into a silent no-op)');
 
 -- ── 8. the trial balance ──────────────────────────────────────────────────────────────────────────────────────────────
 select is((select sum(debit) - sum(credit) from ledger.trial_balance where corporation_id = tests.corp('A1')), 0.00, 'the trial balance of A1 sums to zero after the scripted sequence');

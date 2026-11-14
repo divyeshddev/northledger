@@ -109,7 +109,11 @@ describe('provisioning through the real RPC', () => {
 
 describe('the ledger is not reachable by users', () => {
   it('PostgREST does not expose the ledger schema', async () => {
-    const r = await w.alice.client.schema('ledger' as never).from('accounts').select('id').limit(1);
+    const r = await w.alice.client
+      .schema('ledger' as never)
+      .from('accounts')
+      .select('id')
+      .limit(1);
     expect(r.error?.code).toBe('PGRST106');
   });
   it('a signed-in user cannot call the workflow functions', async () => {
@@ -122,7 +126,11 @@ describe('the ledger is not reachable by users', () => {
     expect(['42501', 'PGRST202']).toContain(r.error?.code);
   });
   it('the secret key cannot read ledger tables through the data API', async () => {
-    const r = await admin.schema('ledger' as never).from('journal_lines').select('id').limit(1);
+    const r = await admin
+      .schema('ledger' as never)
+      .from('journal_lines')
+      .select('id')
+      .limit(1);
     expect(r.error).not.toBeNull();
   });
 });
@@ -160,13 +168,10 @@ describe('idempotency under concurrency', () => {
         await c.query('begin');
         await c.query('set local role service_role');
         try {
-          const r = await c.query('select workflow.zz_post_manual($1, $2, $3, $4, $5::jsonb) as id', [
-            w.alice.id,
-            w.corpA,
-            request,
-            monthDate(0),
-            lines(55.5),
-          ]);
+          const r = await c.query(
+            'select workflow.zz_post_manual($1, $2, $3, $4, $5::jsonb) as id',
+            [w.alice.id, w.corpA, request, monthDate(0), lines(55.5)],
+          );
           await c.query('commit');
           return r.rows[0].id as string;
         } catch (e) {
@@ -180,10 +185,10 @@ describe('idempotency under concurrency', () => {
       await Promise.all(clients.map((c) => c.end()));
     }
     const n = await db((c) =>
-      c.query(`select count(*)::int as n from ledger.journal_entries where corporation_id = $1 and source_id = $2`, [
-        w.corpA,
-        request,
-      ]),
+      c.query(
+        `select count(*)::int as n from ledger.journal_entries where corporation_id = $1 and source_id = $2`,
+        [w.corpA, request],
+      ),
     );
     expect(n.rows[0].n).toBe(1);
   });
@@ -191,7 +196,9 @@ describe('idempotency under concurrency', () => {
   it('two different payloads racing the same key: one entry exists; the loser gets a conflict; no one gets a different id', async () => {
     const request = crypto.randomUUID();
     const results = await Promise.all(
-      Array.from({ length: 24 }, (_, i) => manualPost(w.corpA, request, monthDate(0), i % 2 === 0 ? 10 : 20)),
+      Array.from({ length: 24 }, (_, i) =>
+        manualPost(w.corpA, request, monthDate(0), i % 2 === 0 ? 10 : 20),
+      ),
     );
     const ok = results.filter((r) => !r.error);
     const bad = results.filter((r) => r.error);
@@ -218,7 +225,9 @@ describe('a post racing lock_period never lands in a locked period', () => {
       const date = monthDate((round % 12) + 1);
       const period = await periodId(corp, date);
       // a different period each round would run out; reuse months by unlocking between rounds when needed
-      const state = await db((c) => c.query('select status from ledger.fiscal_periods where id = $1', [period]));
+      const state = await db((c) =>
+        c.query('select status from ledger.fiscal_periods where id = $1', [period]),
+      );
       if (state.rows[0].status === 'locked') {
         const un = await wf().rpc('unlock_period', {
           p_actor_user_id: w.alice.id,
@@ -286,6 +295,83 @@ describe('a post racing lock_period never lands in a locked period', () => {
   }, 120_000);
 });
 
+describe('a post racing unlock_period', () => {
+  it('10 rounds of 1 unlock against 8 posts: each post either saw the period locked (NL010) or committed after the unlock; nothing is lost or doubled', async () => {
+    const corp = await newCorporation('Unlock Race Corp');
+    for (let round = 0; round < 10; round++) {
+      const date = monthDate((round % 12) + 1);
+      const period = await periodId(corp, date);
+      const lock = await wf().rpc('lock_period', {
+        p_actor_user_id: w.alice.id,
+        p_corporation_id: corp,
+        p_period_id: period,
+      });
+      expect(lock.error).toBeNull();
+      const before = await db((c) =>
+        c.query(
+          `select coalesce(sum(debit),0)::numeric as d from ledger.journal_lines where corporation_id = $1 and entry_date = $2::date`,
+          [corp, date],
+        ),
+      );
+      const [unlockRes, ...postRes] = await Promise.all([
+        (async () => {
+          await sleep((round % 4) * 6);
+          return wf().rpc('unlock_period', {
+            p_actor_user_id: w.alice.id,
+            p_corporation_id: corp,
+            p_period_id: period,
+            p_reason: `unlock race ${round}`,
+          });
+        })(),
+        ...Array.from({ length: 8 }, (_, i) =>
+          (async () => {
+            await sleep(i * 5);
+            return manualPost(corp, crypto.randomUUID(), date, 1 + i);
+          })(),
+        ),
+      ]);
+      expect(unlockRes.error).toBeNull();
+      expect(postRes.filter((r) => r.error).every((r) => r.error?.code === 'NL010')).toBe(true);
+      const after = await db((c) =>
+        c.query(
+          `select coalesce(sum(debit),0)::numeric as d from ledger.journal_lines where corporation_id = $1 and entry_date = $2::date`,
+          [corp, date],
+        ),
+      );
+      expect(Number(after.rows[0].d) - Number(before.rows[0].d)).toBe(
+        postRes.reduce((acc, r, i) => acc + (r.error ? 0 : 1 + i), 0),
+      );
+      const st = await db((c) =>
+        c.query('select status from ledger.fiscal_periods where id = $1', [period]),
+      );
+      expect(st.rows[0].status).toBe('open');
+      // relock so the next round with the same month starts from a locked period
+      const re = await wf().rpc('relock_period', {
+        p_actor_user_id: w.alice.id,
+        p_corporation_id: corp,
+        p_period_id: period,
+      });
+      expect(re.error).toBeNull();
+      const snap = await db((c) =>
+        c.query(
+          `select (select coalesce(sum((e ->> 'movement_debit')::numeric), 0) from jsonb_array_elements(trial_balance) e) as movement
+           from ledger.period_lock_events where fiscal_period_id = $1 and action = 'relock' order by occurred_at desc limit 1`,
+          [period],
+        ),
+      );
+      const settled = await db((c) =>
+        c.query(
+          `select coalesce(sum(l.debit),0)::numeric as d from ledger.journal_lines l
+           where l.corporation_id = $1 and l.entry_date between (select period_start from ledger.fiscal_periods where id = $2)
+                                                           and (select period_end from ledger.fiscal_periods where id = $2)`,
+          [corp, period],
+        ),
+      );
+      expect(Number(snap.rows[0].movement)).toBe(Number(settled.rows[0].d));
+    }
+  }, 120_000);
+});
+
 describe('parallel numbering', () => {
   const draft = async (corp: string, date: string, amount: number) =>
     db(async (c) => {
@@ -300,19 +386,28 @@ describe('parallel numbering', () => {
 
   it('20 documents posted in parallel get exactly the numbers 1..20', async () => {
     const corp = await newCorporation('Numbering Corp');
-    const ids = await Promise.all(Array.from({ length: 20 }, (_, i) => draft(corp, monthDate(1), 10 + i)));
+    const ids = await Promise.all(
+      Array.from({ length: 20 }, (_, i) => draft(corp, monthDate(1), 10 + i)),
+    );
     const results = await Promise.all(ids.map((id) => post(corp, id)));
     expect(results.filter((r) => r.error).map((r) => r.error?.message)).toEqual([]);
     const numbers = await db((c) =>
-      c.query('select number::int as n from public.zz_docs where corporation_id = $1 order by number', [corp]),
+      c.query(
+        'select number::int as n from public.zz_docs where corporation_id = $1 order by number',
+        [corp],
+      ),
     );
     expect(numbers.rows.map((r) => r.n)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
   }, 60_000);
 
   it('refused posts (locked month) racing good ones leave no gap in the numbers', async () => {
     const corp = await newCorporation('Numbering Gap Corp');
-    const doomed = await Promise.all(Array.from({ length: 8 }, (_, i) => draft(corp, monthDate(3), 5 + i)));
-    const good = await Promise.all(Array.from({ length: 8 }, (_, i) => draft(corp, monthDate(4), 50 + i)));
+    const doomed = await Promise.all(
+      Array.from({ length: 8 }, (_, i) => draft(corp, monthDate(3), 5 + i)),
+    );
+    const good = await Promise.all(
+      Array.from({ length: 8 }, (_, i) => draft(corp, monthDate(4), 50 + i)),
+    );
     const lock = await wf().rpc('lock_period', {
       p_actor_user_id: w.alice.id,
       p_corporation_id: corp,
@@ -332,7 +427,10 @@ describe('parallel numbering', () => {
     );
     expect(numbers.rows.map((r) => r.n)).toEqual(Array.from({ length: 8 }, (_, i) => i + 1));
     const stillDraft = await db((c) =>
-      c.query(`select count(*)::int as n from public.zz_docs where corporation_id = $1 and status = 'draft'`, [corp]),
+      c.query(
+        `select count(*)::int as n from public.zz_docs where corporation_id = $1 and status = 'draft'`,
+        [corp],
+      ),
     );
     expect(stillDraft.rows[0].n).toBe(8);
   }, 60_000);
@@ -342,13 +440,23 @@ describe('closing a year while posts arrive', () => {
   it('after close_fiscal_year racing 12 posts, every revenue and expense account of the year is zero and the books balance', async () => {
     const corp = await newCorporation('Closing Race Corp');
     const years = await db((c) =>
-      c.query('select id, start_date, end_date from ledger.fiscal_years where corporation_id = $1 order by start_date', [corp]),
+      c.query(
+        'select id, start_date, end_date from ledger.fiscal_years where corporation_id = $1 order by start_date',
+        [corp],
+      ),
     );
     const y1 = years.rows[0];
     const yearStart = new Date(y1.start_date as Date);
-    const postDate = (i: number) => new Date(Date.UTC(yearStart.getUTCFullYear(), yearStart.getUTCMonth(), yearStart.getUTCDate() + 30 + i))
-      .toISOString()
-      .slice(0, 10);
+    const postDate = (i: number) =>
+      new Date(
+        Date.UTC(
+          yearStart.getUTCFullYear(),
+          yearStart.getUTCMonth(),
+          yearStart.getUTCDate() + 30 + i,
+        ),
+      )
+        .toISOString()
+        .slice(0, 10);
     // some existing activity so the closing entry has content
     const base = await wf().rpc('zz_post_free', {
       p_actor_user_id: w.alice.id,
@@ -391,7 +499,7 @@ describe('closing a year while posts arrive', () => {
       ),
     ];
     const [closeRes, ...postRes] = await Promise.all(calls);
-    expect(closeRes.error).toBeNull();
+    expect(closeRes?.error).toBeNull();
     for (const r of postRes) {
       if (r.error) expect(['NL010', 'NL011']).toContain(r.error.code);
     }
@@ -405,10 +513,15 @@ describe('closing a year while posts arrive', () => {
     );
     expect(Number(open.rows[0].net)).toBe(0);
     const books = await db((c) =>
-      c.query('select coalesce(sum(debit) - sum(credit), 0)::numeric as net from ledger.journal_lines where corporation_id = $1', [corp]),
+      c.query(
+        'select coalesce(sum(debit) - sum(credit), 0)::numeric as net from ledger.journal_lines where corporation_id = $1',
+        [corp],
+      ),
     );
     expect(Number(books.rows[0].net)).toBe(0);
-    const year = await db((c) => c.query('select status from ledger.fiscal_years where id = $1', [y1.id]));
+    const year = await db((c) =>
+      c.query('select status from ledger.fiscal_years where id = $1', [y1.id]),
+    );
     expect(year.rows[0].status).toBe('closed');
   }, 60_000);
 });

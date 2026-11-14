@@ -616,6 +616,16 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      close_fiscal_year: {
+        Args: {
+          p_actor_user_id: string;
+          p_client_request_id: string;
+          p_corporation_id: string;
+          p_fiscal_year_id: string;
+          p_reason?: string;
+        };
+        Returns: string;
+      };
       finalize_document: {
         Args: {
           p_accepted: boolean;
@@ -627,6 +637,24 @@ export type Database = {
         };
         Returns: undefined;
       };
+      generate_fiscal_year: {
+        Args: {
+          p_actor_user_id: string;
+          p_corporation_id: string;
+          p_end_date?: string;
+          p_start_date: string;
+        };
+        Returns: string;
+      };
+      lock_period: {
+        Args: {
+          p_actor_user_id: string;
+          p_corporation_id: string;
+          p_period_id: string;
+          p_reason?: string;
+        };
+        Returns: string;
+      };
       log_auth_event: {
         Args: { p_actor_user_id: string; p_event: string; p_metadata?: Json };
         Returns: undefined;
@@ -634,6 +662,34 @@ export type Database = {
       rate_limit_hit: {
         Args: { p_key: string; p_limit: number; p_window_seconds: number };
         Returns: boolean;
+      };
+      relock_period: {
+        Args: {
+          p_actor_user_id: string;
+          p_corporation_id: string;
+          p_period_id: string;
+          p_reason?: string;
+        };
+        Returns: string;
+      };
+      reopen_fiscal_year: {
+        Args: {
+          p_actor_user_id: string;
+          p_client_request_id: string;
+          p_corporation_id: string;
+          p_fiscal_year_id: string;
+          p_reason: string;
+        };
+        Returns: string;
+      };
+      unlock_period: {
+        Args: {
+          p_actor_user_id: string;
+          p_corporation_id: string;
+          p_period_id: string;
+          p_reason: string;
+        };
+        Returns: string;
       };
     };
     Enums: {

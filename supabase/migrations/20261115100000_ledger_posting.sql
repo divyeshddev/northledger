@@ -136,6 +136,23 @@ begin
   return v_out;
 end $$;
 
+-- The ONE place that flips an entry into its reversal lines (every dimension carried over). Workflows call this; they never
+-- hand-build mirrored lines. gst_hst_period_id is copied and may be overridden by the caller (late reversal, next open period).
+create function ledger.reversal_lines(p_corporation uuid, p_entry uuid) returns jsonb
+language plpgsql set search_path = '' as $$
+declare v jsonb;
+begin
+  select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+           'account_id', l.account_id, 'debit', l.credit, 'credit', l.debit, 'memo', l.memo, 'currency', l.currency,
+           'foreign_amount', l.foreign_amount, 'exchange_rate', l.exchange_rate, 'shareholder_id', l.shareholder_id,
+           'tax_code', l.tax_code, 'gst_hst_period_id', l.gst_hst_period_id) order by l.line_no)
+    into v from ledger.journal_lines l where l.corporation_id = p_corporation and l.journal_entry_id = p_entry;
+  if v is null then
+    raise exception 'the entry to reverse does not exist in this corporation' using errcode = '22023';
+  end if;
+  return v;
+end $$;
+
 -- ── the single posting function ──────────────────────────────────────────────────────────
 -- Callable only by nl_workflow (its owner): the workflow.* functions. See ACCOUNTING-MODEL §5.
 -- Order matters and is tested: argument checks, replay fast path, period lock (FOR SHARE), replay again if the period
@@ -253,18 +270,22 @@ begin
     if not found then
       raise exception 'the entry to reverse does not exist in this corporation' using errcode = '22023';
     end if;
+    -- every dimension must mirror (account, amounts flipped, shareholder, tax code, currency, foreign amount and rate);
+    -- gst_hst_period_id is left free: a late reversal is reported in the next open GST/HST period (ACCOUNTING-MODEL §4 rule 3)
     if exists (
-      (select l.account_id, l.debit, l.credit from ledger.journal_lines l
-        where l.corporation_id = p_corporation and l.journal_entry_id = v_target.id
+      (select l.account_id, l.debit, l.credit, l.shareholder_id, l.tax_code, l.currency::text, l.foreign_amount, l.exchange_rate
+         from ledger.journal_lines l where l.corporation_id = p_corporation and l.journal_entry_id = v_target.id
        except all
-       select x.account_id, x.credit, x.debit from pg_catalog.jsonb_to_recordset(v_norm)
-         as x (account_id uuid, debit numeric, credit numeric))
+       select x.account_id, x.credit, x.debit, x.shareholder_id, x.tax_code, x.currency, x.foreign_amount, x.exchange_rate
+         from pg_catalog.jsonb_to_recordset(v_norm) as x (account_id uuid, debit numeric, credit numeric, shareholder_id uuid,
+           tax_code text, currency text, foreign_amount numeric, exchange_rate numeric))
       union all
-      (select x.account_id, x.credit, x.debit from pg_catalog.jsonb_to_recordset(v_norm)
-         as x (account_id uuid, debit numeric, credit numeric)
+      (select x.account_id, x.credit, x.debit, x.shareholder_id, x.tax_code, x.currency, x.foreign_amount, x.exchange_rate
+         from pg_catalog.jsonb_to_recordset(v_norm) as x (account_id uuid, debit numeric, credit numeric, shareholder_id uuid,
+           tax_code text, currency text, foreign_amount numeric, exchange_rate numeric)
        except all
-       select l.account_id, l.debit, l.credit from ledger.journal_lines l
-        where l.corporation_id = p_corporation and l.journal_entry_id = v_target.id)) then
+       select l.account_id, l.debit, l.credit, l.shareholder_id, l.tax_code, l.currency::text, l.foreign_amount, l.exchange_rate
+         from ledger.journal_lines l where l.corporation_id = p_corporation and l.journal_entry_id = v_target.id)) then
       raise exception 'a reversal must mirror the lines of the entry it reverses' using errcode = '22023';
     end if;
   end if;
@@ -404,6 +425,19 @@ begin
   if tg_nargs < 1 then
     raise exception 'guard_period_locked needs the governing date column' using errcode = '22023';
   end if;
+  if tg_op = 'DELETE' then
+    -- a BEFORE DELETE trigger that returned NEW (null) would silently skip the delete: check the old date, return OLD
+    v_old := to_jsonb(old);
+    v_old_date := nullif(v_old ->> tg_argv[0], '')::date;
+    v_corp := (v_old ->> 'corporation_id')::uuid;
+    if v_old_date is not null then
+      select lp.problem into v_problem from ledger.lock_period_for_posting(v_corp, v_old_date) lp;
+      if v_problem <> 'none' then
+        perform ledger.raise_period_problem(v_problem, v_old_date);
+      end if;
+    end if;
+    return old;
+  end if;
   if tg_op = 'UPDATE' then
     v_old := to_jsonb(old);
     foreach v_col in array tg_argv loop
@@ -458,8 +492,8 @@ declare
   v_year uuid := gen_random_uuid();
   v_month date;
 begin
-  if p_end < p_start or p_end - p_start > 365 then
-    raise exception 'a fiscal year runs from one day to at most 366 days' using errcode = '22023';
+  if p_end < p_start or p_end - p_start > 370 then
+    raise exception 'a fiscal year runs from one day to at most 53 weeks' using errcode = '22023';
   end if;
   if exists (select 1 from ledger.fiscal_years fy where fy.corporation_id = p_corporation)
      and not exists (select 1 from ledger.fiscal_years fy where fy.corporation_id = p_corporation

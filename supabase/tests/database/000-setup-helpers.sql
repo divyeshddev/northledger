@@ -151,11 +151,14 @@ begin
     using (corporation_id = any (((select private.corporations_with('invoice.write')))::uuid[]))
     with check (corporation_id = any (((select private.corporations_with('invoice.write')))::uuid[]));
   grant select, insert, update on public.zz_docs to authenticated;
-  grant select, insert, update on public.zz_docs, public.zz_numbers to nl_workflow;
+  grant select, insert, update, delete on public.zz_docs to nl_workflow;
+  grant select, insert, update on public.zz_numbers to nl_workflow;
   create trigger zz_docs_ws before insert on public.zz_docs for each row execute function tests.zz_set_workspace();
   create trigger zz_docs_guard before insert or update on public.zz_docs
     for each row execute function private.guard_financial_transition('number');
   create trigger zz_docs_period_guard before insert or update on public.zz_docs
+    for each row execute function private.guard_period_locked('doc_date', 'doc_date', 'amount');
+  create trigger zz_docs_period_guard_delete before delete on public.zz_docs
     for each row execute function private.guard_period_locked('doc_date', 'doc_date', 'amount');
 
   execute $q$
@@ -208,9 +211,7 @@ begin
       perform 1 from private.workflow_gate(p_actor_user_id, p_corporation_id, 'invoice.void');
       select e.id into v_target from ledger.journal_entries e where e.corporation_id = p_corporation_id
         and e.source_type = 'zz_doc' and e.source_id = p_doc_id and e.source_event = 'issue';
-      select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('account_id', l.account_id, 'debit', l.credit, 'credit', l.debit)
-               order by l.line_no) into v_lines
-        from ledger.journal_lines l where l.corporation_id = p_corporation_id and l.journal_entry_id = v_target;
+      v_lines := ledger.reversal_lines(p_corporation_id, v_target);
       return ledger.post_entry(p_corporation_id, p_date, 'reversal', 'zz_doc', p_doc_id, 'void',
         p_corporation_id::text || ':zz_doc:' || p_doc_id::text || ':void', v_lines, null, null, null, v_target);
     end $b$ $q$;
@@ -229,7 +230,7 @@ begin
     returns void language plpgsql set search_path = '' as $b$ begin null; end $b$ $q$;
   insert into ledger.posting_sources (source_type, description, verifier, allowed_kinds, may_post_restricted)
     values ('zz_free', 'test-only free source', 'ledger.zz_verify_free(uuid,uuid,text,date,text,jsonb)'::regprocedure,
-            array['standard', 'adjustment', 'opening'], true);
+            array['standard', 'adjustment', 'opening', 'reversal'], true);
   insert into ledger.posting_sources (source_type, description, verifier, allowed_kinds, may_post_restricted)
     values ('zz_plain', 'test-only source that may not post to restricted accounts',
             'ledger.zz_verify_free(uuid,uuid,text,date,text,jsonb)'::regprocedure, array['standard'], false);

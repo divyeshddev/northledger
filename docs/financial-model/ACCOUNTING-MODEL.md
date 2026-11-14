@@ -1,6 +1,6 @@
 # NorthLedger — Accounting Model
 
-**Status: DRAFT v0.2 (Phase 0). Incorporates Fable Review 1 and Review 2 (see FABLE-REVIEWS.md resolutions).** Not CPA-validated. Every treatment here carries a verification status in `docs/tax-rules/CALCULATION-BOUNDARIES.md`. NorthLedger is a recordkeeping and reporting product; nothing here is tax advice.
+**Status: DRAFT v0.2 (Phase 0). Incorporates Fable Review 1 and Review 2 (see FABLE-REVIEWS.md resolutions). §4 and §5 now match the Phase 2b build: where §5's text differs, §5.1 "As built" is the truth (DECISIONS D-64 to D-73).** Not CPA-validated. Every treatment here carries a verification status in `docs/tax-rules/CALCULATION-BOUNDARIES.md`. NorthLedger is a recordkeeping and reporting product; nothing here is tax advice.
 
 ## 1. Principles
 
@@ -144,6 +144,17 @@ Schemas: `ledger` (tables, `post_entry`; **not exposed**), `workflow` (exposed; 
 6. Immutability: BEFORE UPDATE/DELETE/TRUNCATE triggers on both ledger tables raise (no exceptions); reversal is a new entry.
 
 **Concurrency tests (pgTAP + a Node concurrency test):** 50 parallel posts with the same key → one entry; post racing `lock_period` → never lands in a locked period; two `issue_invoice` in parallel → distinct gapless numbers; unbalanced payload → nothing persists.
+
+### 5.1 As built in Phase 2b (the deployed truth; differences from the text above)
+
+- **Signature:** `ledger.post_entry(p_corporation, p_entry_date, p_kind, p_source_type, p_source_id, p_event, p_idempotency_key, p_lines jsonb, p_description, p_rule_code, p_rule_version, p_reverses_entry_id, p_fiscal_period_hint)`. There is **no `p_payload_hash`**: the database computes it. The idempotency key must equal `corporation:source_type:source_id:event` (derived and validated). Lines name accounts by `system_key` or `account_id`; amounts must have at most two decimals (never rounded); unknown fields are refused.
+- **Order:** replay fast path (no lock) → period lookup with `FOR SHARE` (re-checking the key if the period is locked, so a retry that raced a lock gets the replay) → registry and kind → balance → reversal mirror → registered verifier → insert with a target-less `ON CONFLICT DO NOTHING` (any of the three uniques: key, source triple, one reversal per entry) → lines → balance assertion over stored rows. A **deferred constraint trigger** on `journal_entries` repeats the balance check at COMMIT (SECURITY DEFINER: it runs as the session role). Lines can be inserted only by the transaction that created the entry.
+- **Registry:** `ledger.posting_sources (source_type, verifier regprocedure, allowed_kinds, may_post_restricted)`, written by migrations only. The verifier signature is `(corporation, source_id, event, entry_date, kind, normalised_lines jsonb) returns void`; it checks the source row's tenant, governing date and control totals. A catalog test checks every row has a verifier with that signature that no API role can execute. The registry holds `fiscal_year_closing` only; free-form `manual` entries are always kind `adjustment` and can never touch an `allow_manual_posting = false` account (the registry row decides for every other source, not a caller argument). **14** system accounts are restricted: the 13 listed in §2 plus the shareholder-loan header.
+- **Reversals** are built by `ledger.reversal_lines` and must mirror the target on every dimension except `gst_hst_period_id`.
+- **Locks:** `lock_period`, `unlock_period` (reason ≥ 5 characters, Owner notified, refused in a closed year), `relock_period` (needs an earlier unlock); every change writes a `period_lock_events` row with a trial-balance snapshot taken after the row lock. `close_fiscal_year` / `reopen_fiscal_year` are as §4 rule 5; years close in order, only the latest closed year reopens, **months stay locked after a reopen**.
+- **Capabilities:** lock `period.lock` and unlock `period.unlock` (Owner, Accountant); close and reopen `year.close` (Owner, Accountant); generating a fiscal year `corporation.operational_settings` (Owner, Admin).
+- **Errors:** `NL010` period locked, `NL011` fiscal year closed, `NL012` no fiscal period for the date, `NL013` entry not balanced; `22023` invalid input; `23505` conflicting key or already reversed; `42501` not allowed; `P0002` not found.
+- **Provisioning:** a trigger on `public.corporations` seeds the 38 system accounts and the current and next fiscal years.
 
 ## 6. Reporting basis: cash from a single accrual ledger
 

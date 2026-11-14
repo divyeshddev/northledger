@@ -20,6 +20,11 @@ create function private.workflow_gate(p_actor uuid, p_corporation uuid, p_capabi
 returns table (workspace_id uuid, fiscal_year_end_month integer, fiscal_year_end_day integer, timezone text)
 language plpgsql security definer set search_path = '' as $$
 begin
+  -- Read-only states (suspended, closed, lapsed) are enforced by user_corporations_with for WRITE capabilities only; a gate
+  -- called with a read capability would silently skip them, so a workflow must name a write capability.
+  if not exists (select 1 from ref.role_capabilities rc where rc.capability = p_capability and rc.is_write) then
+    raise exception 'a workflow gate needs a write capability, not %', p_capability using errcode = '22023';
+  end if;
   if p_actor is null or p_corporation is null
      or not (p_corporation = any (private.user_corporations_with(p_actor, 'corporation.read'))) then
     raise exception 'Not found.' using errcode = 'P0002';
@@ -271,9 +276,7 @@ begin
   insert into ledger.fiscal_year_closings (id, workspace_id, corporation_id, fiscal_year_id, action, client_request_id, reason, created_by)
     values (v_closing, v_ws, p_corporation_id, p_fiscal_year_id, 'reopen', p_client_request_id, p_reason, p_actor_user_id);
   if v_old_entry is not null then
-    select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('account_id', l.account_id, 'debit', l.credit, 'credit', l.debit,
-             'memo', l.memo, 'shareholder_id', l.shareholder_id) order by l.line_no)
-      into v_lines from ledger.journal_lines l where l.corporation_id = p_corporation_id and l.journal_entry_id = v_old_entry;
+    v_lines := ledger.reversal_lines(p_corporation_id, v_old_entry);
     perform ledger.post_entry(p_corporation_id, v_year.end_date, 'reversal', 'fiscal_year_closing', v_closing, 'reopen',
       p_corporation_id::text || ':fiscal_year_closing:' || v_closing::text || ':reopen', v_lines,
       'Reopening: reversal of the year-end close', 'year_end_close', 1, v_old_entry);

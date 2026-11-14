@@ -1,6 +1,6 @@
 # NorthLedger — RLS Policies and Permission Matrix
 
-**Status: matches the migrations of Phase 2a** (`supabase/migrations/20261114100000` to `…100700`), checked against the live local database by `supabase/tests/database/010-catalog.test.sql`. Phase 0's draft of this file is in git history; where it differed, see `docs/architecture/DECISIONS.md` D-50 to D-59. Ledger and workflow tables are **not** here yet (Phase 2b onward): §7 says how they plug in.
+**Status: matches the migrations of Phase 2a** (`supabase/migrations/20261114100000` to `…100700`), checked against the live local database by `supabase/tests/database/010-catalog.test.sql`. Phase 0's draft of this file is in git history; where it differed, see `docs/architecture/DECISIONS.md` D-50 to D-59. The ledger tables of Phase 2b are in §2 and §8; business workflow tables (Phase 3 onward) are not here yet.
 
 ## 1. Strategy as deployed
 
@@ -29,6 +29,10 @@
 | `public.notifications` | personal | SELECT; UPDATE (`read_at`) | own rows **and** (`corporation_id` is null or the user still has `corporation.read` there) |
 | `public.documents` | tenant_business | SELECT | `document.read_sensitive`, or (`not is_sensitive` and `document.read`) |
 | `audit.audit_logs` (+ view `public.audit_log_view`, `security_invoker`) | audit | SELECT on the parent only; partitions have RLS on and no grant | rows with a corporation: `corporations_with('audit.read')`; rows without one: `workspaces_with('audit.read_workspace')`; own sign-in events (no workspace, `entity_type='session'`) |
+| `ledger.accounts`, `fiscal_years`, `fiscal_periods` | workflow_only | SELECT | `corporation_id = any(corporations_with('report.read_limited'))` (every role incl. Viewer) |
+| `ledger.journal_entries`, `journal_lines`, `period_lock_events`, `fiscal_year_closings` | workflow_only | SELECT | `corporations_with('report.read')` (no Viewer); no INSERT/UPDATE/DELETE/TRUNCATE for any API role; `nl_workflow` is the only writer and the posted rows are immutable even to it |
+| `ledger.posting_sources` | global_reference | none | no policy for API roles (the registry is invisible) |
+| view `ledger.trial_balance` | — | SELECT | `security_invoker`: the caller's RLS on the lines applies |
 | `ref.*`, `platform.*`, `ops.*` | global_reference / platform / ops | none | no policy for API roles (they read nothing) |
 | `storage.objects` | — | SELECT | `bucket_id='documents'` and a `documents` row with that path is `available` **and visible to the caller** |
 
@@ -84,6 +88,10 @@ Private bucket `documents` (10 MB, PDF/JPEG/PNG). The only policy is the SELECT 
 
 `private.guard_financial_transition('number_col', …)` (draftable) and `private.guard_workflow_only()` exist and are tested on throw-away tables (`050-data-api-guard.test.sql`); no financial table exists yet. A draftable table: policies `WITH CHECK` the drafts, plus the guard trigger, which refuses any non-draft insert or update, any value in the listed number columns, and any change to a non-draft row, unless `current_user = 'nl_workflow'`. A workflow-only table: no INSERT/UPDATE/DELETE grant for `authenticated`, plus `guard_workflow_only`. Each Phase 3+ migration adds the one-line trigger and tags the table; the catalog test fails if a `draftable` table lacks the trigger or a `workflow_only` table has a write grant.
 
+## 8. Ledger (Phase 2b)
+
+Single write path: `ledger.post_entry` (owner `nl_workflow`, executable by nobody else) called by `workflow.*` functions (owner `nl_workflow`, `EXECUTE` for `service_role` only, first statement `private.workflow_gate`). Workflow functions in 2b: `lock_period`, `unlock_period`, `relock_period`, `close_fiscal_year`, `reopen_fiscal_year`, `generate_fiscal_year`. The catalog test pins this list. SQLSTATEs added: `NL010` period locked, `NL011` fiscal year closed, `NL012` no fiscal period, `NL013` entry not balanced. Full design: ACCOUNTING-MODEL §5.1; limits: `docs/database/LEDGER-LIMITATIONS.md`.
+
 ## 7. Tests (what proves it)
 
 | File | Covers |
@@ -93,5 +101,8 @@ Private bucket `documents` (10 MB, PDF/JPEG/PNG). The only policy is the SELECT 
 | `030-roles`, `035-readonly-invitations-scoped-accountant` | each role's allowed and refused actions; corporation-scoped Admin, Accountant, Bookkeeper; read-only states never block removal; inviter authority; re-invite and revoke ceilings; no membership oracle |
 | `040-membership` | workspace and corporation creation, invitation lifecycle (valid, reused, expired, tampered, wrong or unverified email), role and scope changes, removal and re-join, MFA gates, lapsed and closed gates, audit without tokens |
 | `050-data-api-guard`, `060-audit-storage-workflow` | the guard pattern, audit append-only and partitions, storage reads, support grants, workflow functions |
+| `080-ledger-isolation` | ledger isolation for every role and tenant, no DML for any API role, immutability against the owner, the write-identity guard, the deferred balance trigger, SET ROLE / replication-role / trigger-disable / function probes from API roles |
+| `081-ledger-posting`, `082-ledger-year-close`, `083-ledger-calendar` | invariants (balance, idempotency, hash, replay, restricted accounts, shareholder loans, reversal mirror), lock lifecycle with events and snapshots, gating by role, tenant and read-only workspace, the period guard (insert, update, delete), close and reopen, Feb 29 / mid-month / short-first-year calendars |
+| `tests/integration/src/ledger-concurrency.test.ts` | 50 parallel posts one key, 35 direct connections one key, payload race, 20 lock races and 10 unlock races (snapshot = settled ledger), parallel numbering, close racing posts, line appended by a later transaction |
 | `tests/integration/src/*` | the same over real HTTP sessions: exposed schemas, JWT, claims, secret key, storage flow, Realtime RLS, cross-tenant REST, removed member with a pre-removal token, real TOTP enrolment, matrix drift |
 | `apps/web/src/server/api/*` | route manifest, CSRF, error mapping, redirects, CSP, and the API integration suite (tenant resolution, roles, validation, cookie sessions, invitations, rate limit, documents) |

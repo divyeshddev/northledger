@@ -74,7 +74,8 @@ create table ledger.fiscal_years (
   created_at     timestamptz not null default now(),
   primary key (corporation_id, id),
   foreign key (workspace_id, corporation_id) references public.corporations (workspace_id, id),
-  check (end_date >= start_date and end_date - start_date <= 365),
+  -- up to 53 weeks (371 days inclusive): the Income Tax Act's limit for a taxation year as recalled, NOT yet verified (LEDGER-LIMITATIONS)
+  check (end_date >= start_date and end_date - start_date <= 370),
   check ((status = 'closed') = (closed_by is not null and closed_at is not null)),
   check (status = 'closed' or closing_entry_id is null),
   exclude using gist (corporation_id with =, daterange(start_date, end_date, '[]') with &&)

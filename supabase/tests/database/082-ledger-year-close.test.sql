@@ -104,7 +104,7 @@ select is((select closing_entry_id from ledger.fiscal_years where id = pg_temp.f
 select is(pg_temp.bal('revenue_services', pg_temp.fy_start(1), pg_temp.fy_end(1)), -77.00, 'the reversal restored the year''s revenue balance');
 select is(pg_temp.bal('retained_earnings', pg_temp.fy_start(1), pg_temp.fy_end(1)), 0.00, 'and removed the year''s retained-earnings movement');
 select is((select count(*)::int from ledger.journal_entries r join ledger.journal_entries c on c.corporation_id = r.corporation_id and c.id = r.reverses_entry_id
-           where r.kind = 'reversal' and r.entry_date = pg_temp.fy_end(1) and c.kind = 'closing'), 1, 'the closing entry of year 2 was reversed by one entry dated at the year end');
+           where r.corporation_id = tests.corp('A1') and r.kind = 'reversal' and r.entry_date = pg_temp.fy_end(1) and c.kind = 'closing'), 1, 'the closing entry of year 2 was reversed by one entry dated at the year end');
 select is(pg_temp.period_status(1, 11), 'locked:year_close', 'months stay locked after reopening: each is unlocked on its own, with a reason');
 select is((select count(*)::int from public.notifications where kind = 'period.unlocked' and user_id = tests.u('alice')), 1, 'the Owner was told about the reopen');
 select tests.login_as_service();
