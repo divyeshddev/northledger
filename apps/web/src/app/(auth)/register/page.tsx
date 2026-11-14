@@ -9,7 +9,7 @@ export default function RegisterPage() {
   return (
     <AuthCard
       title="Create your account"
-      description="Accounts are not open yet. This screen shows how registration will look."
+      description="We will email you a link to confirm your address before you can log in."
       footer={
         <>
           Already registered?{' '}

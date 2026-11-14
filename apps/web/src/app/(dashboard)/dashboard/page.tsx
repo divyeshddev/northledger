@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
-import { LineChart } from 'lucide-react';
-import { EmptyState } from '@/components/ui/empty-state';
+import { DashboardSummary } from './dashboard-summary';
 
 export const metadata: Metadata = { title: 'Dashboard', robots: { index: false } };
 
@@ -11,11 +10,7 @@ export default function DashboardPage() {
         <h1 className="t-page-title">Dashboard</h1>
         <p className="text-sm text-muted-foreground">Your corporation’s position at a glance.</p>
       </div>
-      <EmptyState
-        icon={<LineChart aria-hidden />}
-        title="Nothing to show yet"
-        description="The dashboard reads from your accounting records. There are none yet, and the features that create them (invoices, expenses and the ledger) are not built in this version. Figures will appear here once they exist; no sample numbers are shown."
-      />
+      <DashboardSummary />
     </div>
   );
 }

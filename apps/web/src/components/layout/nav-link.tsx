@@ -2,8 +2,15 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { LayoutDashboard, ShieldCheck, Users, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { NavItem } from '@/lib/navigation';
+import type { NavIconName, NavItem } from '@/lib/navigation';
+
+const ICONS: Record<NavIconName, LucideIcon> = {
+  dashboard: LayoutDashboard,
+  team: Users,
+  security: ShieldCheck,
+};
 
 export function NavLink({
   item,
@@ -16,7 +23,7 @@ export function NavLink({
 }) {
   const pathname = usePathname();
   const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-  const Icon = item.icon;
+  const Icon = ICONS[item.icon];
   return (
     <Link
       href={item.href}

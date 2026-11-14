@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { AuthCard } from '@/components/layout/auth-card';
 import { LoginForm } from './login-form';
 
@@ -9,7 +10,7 @@ export default function LoginPage() {
   return (
     <AuthCard
       title="Log in"
-      description="Accounts are not open yet. This screen shows how sign-in will look."
+      description="Log in with your email and password, or ask for a sign-in link."
       footer={
         <>
           No account?{' '}
@@ -22,7 +23,9 @@ export default function LoginPage() {
         </>
       }
     >
-      <LoginForm />
+      <Suspense>
+        <LoginForm />
+      </Suspense>
     </AuthCard>
   );
 }

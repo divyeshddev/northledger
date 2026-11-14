@@ -1,5 +1,8 @@
 import { test } from '@playwright/test';
-import { routes, themes, viewports } from './routes';
+import { appRoutes, onboardingRoutes, publicRoutes, stateFor, themes, viewports } from './routes';
+import { readFileSync } from 'node:fs';
+
+const routes = [...publicRoutes, ...appRoutes, ...onboardingRoutes];
 
 // Visual QA matrix (DESIGN-SYSTEM §7). Screenshots land in test-results/screens for human review; they are not
 // compared against baselines because no design has been approved yet.
@@ -9,7 +12,11 @@ for (const theme of themes) {
       test(`screenshot ${route} ${vp.name} ${theme}`, async ({ page }) => {
         await page.setViewportSize({ width: vp.width, height: vp.height });
         await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+        const state = stateFor(route);
+        if (state) await page.context().addCookies(JSON.parse(readFileSync(state, 'utf8')).cookies);
         await page.goto(route);
+        // signed-in pages fetch their data after load: capture the loaded state, not "Loading…"
+        await page.waitForLoadState('networkidle');
         await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
         await page.evaluate(() => document.fonts.ready);
         const name = route === '/' ? 'home' : route.slice(1).replace(/\//g, '-');
@@ -28,6 +35,11 @@ for (const theme of themes) {
     const shot = (name: string) =>
       page.screenshot({ path: `test-results/screens/state-${name}__${theme}.png` });
     const setup = async (url: string, width: number) => {
+      await page.context().clearCookies();
+      if (url === '/dashboard')
+        await page
+          .context()
+          .addCookies(JSON.parse(readFileSync(stateFor('/dashboard')!, 'utf8')).cookies);
       await page.setViewportSize({ width, height: 812 });
       await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
       await page.goto(url);
@@ -48,8 +60,7 @@ for (const theme of themes) {
     await page.getByLabel('Email', { exact: true }).fill('person@example.ca');
     await page.getByLabel('Password', { exact: true }).fill('a-long-enough-password');
     await page.getByLabel('Confirm password').fill('a-long-enough-password');
-    await page.getByRole('button', { name: 'Create account' }).click();
-    await shot('register-unavailable-mobile');
+    await shot('register-filled-mobile');
 
     await setup('/login', 1280);
     await page.getByRole('button', { name: 'Log in' }).click();

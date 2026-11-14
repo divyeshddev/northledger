@@ -30,7 +30,8 @@ export function buildCsp({
     "base-uri 'self'",
     "form-action 'self'",
     "frame-ancestors 'none'",
-    ...(dev ? [] : ['upgrade-insecure-requests']),
+    // Only when the app and Supabase are served over https: on a local http stack the upgrade would break Supabase calls.
+    ...(!dev && supabaseOrigin.startsWith('https:') ? ['upgrade-insecure-requests'] : []),
   ];
   return directives.join('; ');
 }

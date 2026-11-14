@@ -95,5 +95,6 @@ export async function call(
   } catch {
     json = text;
   }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- test helper: response bodies are asserted field by field
   return { status: res.status, json: json as Record<string, any>, headers: res.headers };
 }

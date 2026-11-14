@@ -2,7 +2,8 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Building2, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Building2, LogOut, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import {
   Dialog,
   DialogContent,
@@ -13,6 +14,8 @@ import {
 import { Logo } from './logo';
 import { SidebarNav } from './sidebar-nav';
 import { ThemeToggle } from './theme';
+import { ResponsibilityNotice } from './responsibility-notice';
+import type { NavGroup } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 
 const COLLAPSE_KEY = 'nl-sidebar-collapsed';
@@ -37,20 +40,70 @@ function readCollapsed() {
   }
 }
 
-function CorporationSwitcherPlaceholder() {
-  // Inert on purpose: there are no corporations until accounts and onboarding exist (Phase 2+).
+export interface ShellCorporation {
+  id: string;
+  label: string;
+  workspaceName: string;
+}
+
+/**
+ * Switches the corporation the pages show. The choice is a UI preference kept in a cookie; it is a REQUEST that every
+ * page, API route and database query re-checks against the caller's access (it never grants anything).
+ */
+function CorporationSwitcher({
+  corporations,
+  selectedId,
+}: {
+  corporations: ShellCorporation[];
+  selectedId: string | null;
+}) {
+  const router = useRouter();
+  if (corporations.length === 0) {
+    return (
+      <div className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+        <Building2 aria-hidden className="size-4 shrink-0" />
+        <span className="truncate">No corporation</span>
+      </div>
+    );
+  }
   return (
-    <div
-      className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground"
-      aria-label="Corporation: none yet"
-    >
-      <Building2 aria-hidden className="size-4 shrink-0" />
-      <span className="truncate">No corporation yet</span>
+    <div className="flex min-w-0 flex-1 items-center gap-2 text-sm sm:flex-none">
+      <Building2 aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <label className="sr-only" htmlFor="corporation-switcher">
+        Corporation
+      </label>
+      <select
+        id="corporation-switcher"
+        value={selectedId ?? ''}
+        onChange={(e) => {
+          document.cookie = `nl-corporation=${encodeURIComponent(e.target.value)}; path=/; max-age=31536000; samesite=lax`;
+          router.refresh();
+        }}
+        className="h-9 w-full max-w-[16rem] min-w-0 truncate rounded-md border border-input bg-background px-2 text-sm text-foreground pointer-coarse:h-11"
+      >
+        {corporations.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.workspaceName ? `${c.label} — ${c.workspaceName}` : c.label}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({
+  children,
+  navigation,
+  corporations,
+  selectedCorporationId,
+  userLabel,
+}: {
+  children: React.ReactNode;
+  navigation: NavGroup[];
+  corporations: ShellCorporation[];
+  selectedCorporationId: string | null;
+  userLabel: string;
+}) {
   const collapsed = React.useSyncExternalStore(subscribeCollapsed, readCollapsed, () => false);
   const [drawerOpen, setDrawerOpen] = React.useState(false);
 
@@ -95,10 +148,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
         <div className="flex-1 overflow-y-auto p-3">
           <div className={cn(collapsed ? '' : 'md:hidden')}>
-            <SidebarNav collapsed />
+            <SidebarNav groups={navigation} collapsed />
           </div>
           <div className={cn(collapsed ? 'hidden' : 'hidden md:block')}>
-            <SidebarNav />
+            <SidebarNav groups={navigation} />
           </div>
         </div>
         <div className="hidden border-t border-sidebar-border p-3 md:block">
@@ -141,14 +194,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
                 <DialogDescription className="sr-only">Main navigation</DialogDescription>
                 <div className="p-3">
-                  <SidebarNav onNavigate={() => setDrawerOpen(false)} />
+                  <SidebarNav groups={navigation} onNavigate={() => setDrawerOpen(false)} />
                 </div>
               </DialogContent>
             </Dialog>
           </div>
-          <CorporationSwitcherPlaceholder />
-          <div className="ml-auto">
+          <CorporationSwitcher corporations={corporations} selectedId={selectedCorporationId} />
+          <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+            <span
+              className="hidden max-w-[14rem] truncate text-sm text-muted-foreground md:inline"
+              title={userLabel}
+            >
+              {userLabel}
+            </span>
             <ThemeToggle />
+            <form method="post" action="/auth/logout">
+              <button
+                type="submit"
+                className="inline-flex h-9 items-center gap-2 rounded-md border border-border px-3 text-sm hover:bg-muted pointer-coarse:h-11"
+              >
+                <LogOut aria-hidden className="size-4" />
+                <span className="max-sm:sr-only">Log out</span>
+              </button>
+            </form>
           </div>
         </header>
 
@@ -156,13 +224,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           role="status"
           className="border-b border-border bg-warning-soft px-4 py-2 text-sm text-warning-soft-foreground md:px-8"
         >
-          Preview build. Sign-in and saving are not available yet, so nothing on this page is real
-          data.
+          Accounts, workspaces and team access are real in this version. Invoices, expenses and the
+          ledger are not built yet, so there are no financial figures.
         </div>
 
         <main id="main" tabIndex={-1} className="flex-1 px-4 py-8 outline-none md:px-8">
           <div className="mx-auto w-full max-w-[1280px]">{children}</div>
         </main>
+        <footer className="border-t border-border px-4 py-4 md:px-8">
+          <ResponsibilityNotice className="mx-auto max-w-[1280px]" />
+        </footer>
       </div>
     </div>
   );
