@@ -1,6 +1,6 @@
 # NorthLedger — Status
 
-**Last updated:** 2026-11-13 · **Phase:** 0 (Architecture and Fable review) · **State:** Phase 0 **approved by the owner** (stop gate 1 cleared, 2026-11-13). Documents were reconciled with three Fable reviews. **Phase 1 has not started**: it begins in a new session with `prompts/01-foundation.md`; OQ-15 (tool installs), OQ-25 (prompt files), OQ-26 (lawyer list) still need your answers. Decisions and questions marked Open in DECISIONS.md and OPEN-QUESTIONS.md remain unresolved; approval did not answer them.
+**Last updated:** 2026-11-13 · **Phase:** 0 (Architecture and Fable review) · **State:** Phase 0 **approved by the owner** (stop gate 1 cleared, 2026-11-13). Documents were reconciled with three Fable reviews. **Phase 1 has not started**: it begins in a new session with `prompts/01-foundation.md`; all questions blocking Phase 1 are answered; Phase 1 is ready to start in a new session. Decisions and questions marked Open in DECISIONS.md and OPEN-QUESTIONS.md remain unresolved; approval did not answer them.
 
 ## Owner decisions since approval (2026-11-13)
 
@@ -9,6 +9,8 @@
 - **OQ-6** period locks: **unlock and relock**, no adjustment period (D-7). Unlocking never un-files a GST/HST return (Review 4 C1; **owner accepted, OQ-24**).
 - **OQ-13** Phase 2 is **split into 2a (security/tenancy, owner gate) and 2b (ledger primitives, owner gate)**. `prompts/02` and `prompts/04` still describe the old plan; they are yours and were not edited (OQ-25). **A fresh session must follow the split in ROADMAP.md, not the old prompt, until you answer OQ-25.**
 - **OQ-21** postponed: foreign-currency screens, asset-sale postings. Kept: cash-basis P&L (gated on CPA), unpaid supplier bills, loan and corporate-tax-instalment screens (D-34).
+
+- **OQ-15** Phase 1 tool installs approved (Node ≥ 22.13 pinned after checking LTS, pnpm via corepack, Supabase CLI, Playwright browsers, Expo CLI); nothing installed yet. **OQ-25** done: `prompts/02` = Phase 2a, new `prompts/02b-ledger-primitives.md`, `prompts/04` updated (ledger core now exists from 2b; D-34 scope). **OQ-26** done (home-drive backup on the lawyer-review list).
 
 ## Done in this session
 

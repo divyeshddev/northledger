@@ -14,7 +14,8 @@ Northledger/
 |-- prompts/
     |-- 00-kickoff-architecture.md
     |-- 01-foundation.md
-    |-- 02-auth-tenant-security.md
+    |-- 02-auth-tenant-security.md        (Phase 2a)
+    |-- 02b-ledger-primitives.md          (Phase 2b, added after Phase 0)
     |-- 03-core-business.md
     |-- 04-ledger-financial-workflows.md
     |-- 05-compensation-tax.md

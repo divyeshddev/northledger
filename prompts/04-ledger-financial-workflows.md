@@ -4,19 +4,20 @@ Paste into a new Claude Code session. Requires: Phase 3 complete.
 
 ---
 
-Read `CLAUDE.md`, `STATUS.md` and `docs/financial-model/ACCOUNTING-MODEL.md` in full. From `docs/PRODUCT-SPEC.md` read Parts 10, 11, 12, 15.3, 33, 34 and the relevant tables in Part 18.
+Read `CLAUDE.md`, `docs/implementation/STATUS.md`, `docs/financial-model/ACCOUNTING-MODEL.md` in full, `docs/architecture/DECISIONS.md` (D-27 to D-36) and `docs/architecture/FABLE-REVIEWS.md` (Reviews 2 and 4). From `docs/PRODUCT-SPEC.md` read Parts 10, 11, 12, 15.3, 33, 34 and the relevant tables in Part 18.
 
-This phase is where NorthLedger becomes a financial system. Correctness matters more than speed. Build the ledger first, then the workflows that post to it.
+> **The ledger core already exists** (Phase 2b, owner-approved): tables, `post_entry`, periods and locking, `workflow` skeleton, chart-of-accounts seeding function. Do not rebuild it; build the rules and workflows on top. Scope follows the owner's MVP cut line (D-34): **foreign-currency screens and asset-sale postings are postponed** (foreign-currency documents still work with a user-entered rate and automatic realized FX; asset disposals are recorded only). **Kept:** unpaid supplier bills (A/P) and cash-basis reporting (which ships to users only after CPA validation).
+
+This phase is where NorthLedger becomes a financial system. Correctness matters more than speed. Build the posting rules and workflows one at a time on the proven ledger foundation.
 
 ## Build, in this order
 
-**1. Ledger core**
+**1. Ledger rules on the 2b foundation**
 
-- Chart of accounts seeded from the approved template for a Canadian-controlled private corporation, with GIFI mapping. Customizable, with system accounts protected.
-- Journal entries and lines. A database-level guarantee that a posted entry balances. Posted entries immutable. Reversal and adjustment entries.
-- A single posting service in `packages/domain` plus the database function that executes it atomically. Idempotency key per source document.
-- Fiscal periods with open and locked states. Posting into a locked period is refused at the database level.
-- Opening balances entry, including the shareholder loan opening balance.
+- Chart of accounts seeded by the 2b function, now with **GIFI mapping verified against the official RC4088 PDF** (record each code's source; leave unverified accounts unmapped). Customizable, with system accounts protected.
+- The posting-rule builders in `packages/domain/accounting` (one pure function per rule in `ACCOUNTING-MODEL.md` §3, golden-file tests), registered with their control-total verifiers, executed only through `workflow.*` functions.
+- Reversal and adjustment entries through the workflows; dated-source period guards applied to every dated source table as it is created.
+- Opening balances (versioned `opening_balance_sets`), including the shareholder loan opening balance.
 
 **2. Bank and credit card accounts**
 
@@ -32,7 +33,8 @@ This phase is where NorthLedger becomes a financial system. Correctness matters 
 - Credit notes. Voiding with an audit trail and a reversing entry.
 - Recurring invoice drafts from contracts, with duplicate prevention. Nothing is sent automatically.
 - Other income and adjustments.
-- Foreign-currency documents according to the approved currency policy.
+- Foreign-currency documents: user-entered rate and CAD equivalent, automatic realized FX on settlement; **no** rate suggestions, FX screens or revaluation (postponed, D-34).
+- Unpaid supplier bills (A/P): expense posted as payable, payments as separate source rows; invariant A/P = sum of unpaid expense balances.
 
 **4. Expenses and receipts**
 
@@ -64,7 +66,7 @@ This phase is where NorthLedger becomes a financial system. Correctness matters 
 
 ## Advisor checkpoints
 
-- Fable reviews the posting rules table and the ledger migrations before any workflow is built on them.
+- Fable reviews each group of posting rules and its workflow functions before the next group is built (the ledger migrations themselves were reviewed in Phase 2b).
 - Consult Fable on any accounting treatment you are not certain of. Do not guess.
 - Fable reviews the invariant and reconciliation test results before the phase is declared complete.
 
