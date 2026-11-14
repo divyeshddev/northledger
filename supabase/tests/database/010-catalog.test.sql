@@ -1,7 +1,7 @@
 -- Catalog tests: the shape of the database, not its data. These fail the build when a new table, function,
 -- view or default privilege weakens the security model (docs/security/RLS-POLICIES.md §6, TENANT-ISOLATION §4).
 begin;
-select plan(35);
+select plan(36);
 
 -- Schemas that hold our objects. (auth, storage, extensions, realtime, graphql, vault belong to Supabase.)
 create temp table our_schemas(s text) on commit drop;
@@ -235,6 +235,16 @@ select is_empty($$
 $$, 'every registered source_type has a verifier with the agreed signature that no API role can execute');
 select results_eq($$select source_type::text collate "default" from ledger.posting_sources order by 1$$,
   array['fiscal_year_closing'], 'the registry holds exactly the sources registered by migrations (2b: the year-end close)');
+-- the only columns nl_workflow may update on the structural ledger tables (status moves; never dates or identity)
+select results_eq($$
+  select (c.relname::text || '.' || a.attname::text) collate "default"
+  from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+  where c.relnamespace = 'ledger'::regnamespace and c.relkind = 'r' and has_column_privilege('nl_workflow', c.oid, a.attnum, 'update')
+  order by 1
+$$, array['fiscal_periods.lock_reason', 'fiscal_periods.lock_source', 'fiscal_periods.locked_at', 'fiscal_periods.locked_by',
+          'fiscal_periods.status', 'fiscal_years.closed_at', 'fiscal_years.closed_by', 'fiscal_years.closing_entry_id', 'fiscal_years.status'],
+  'nl_workflow can update only the lock and close columns of fiscal periods and years');
+
 -- detective control for the one bypass that exists outside the model: the maintenance role can disable triggers (LEDGER-LIMITATIONS)
 select is_empty($$
   select g.tgrelid::regclass::text || '.' || g.tgname from pg_trigger g join pg_class c on c.oid = g.tgrelid

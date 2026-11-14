@@ -531,7 +531,7 @@ Called before building the owner's chosen MFA fix. Fable was shown the design, *
 | Tell the owner | Done in the hand-off: the thief can still wait a day; only the email makes the delay useful; a new Owner waits 24 h |
 | Record answers | D-63, OQ-3, STATUS |
 
-## Review 10 — Phase 2b design consultation (2026-11-15)
+## Review 10 — Phase 2b design consultation (2026-11-14)
 
 Called after reading the specs and migrations 1 to 9 and before writing any ledger SQL. Fable was shown the design in my working notes (tables, `post_entry` order, workflows, test plan), **not code**. Advice (condensed; verdict: design sound, fold these in; none needs the owner):
 
@@ -551,7 +551,7 @@ Called after reading the specs and migrations 1 to 9 and before writing any ledg
 
 Rejected findings: none.
 
-## Review 11 — Phase 2b code review (2026-11-15)
+## Review 11 — Phase 2b code review (2026-11-14)
 
 **Honest sequencing note:** the prompt asks for Fable to review the ledger migrations, `post_entry` and the guard triggers **before the tests are run**. The migrations were written after Review 10 and the pgTAP and concurrency tests were run during development, **before** this review (the Node concurrency test found a real defect first: the deferred trigger could not run at COMMIT under `service_role`, D-64). This review saw the code **and** the passing suites. Everything was re-run after the fixes below. Verdict: core sound, evidence real, not ready for the gate until items 1 to 4 were fixed.
 
@@ -566,5 +566,21 @@ Rejected findings: none.
 | 7 | Run the concurrency file about ten times; add post-versus-unlock | Ten consecutive runs, 14 tests each, all pass; unlock race added |
 | 8 | `fiscal_years` capped at 366 days; a corporation's year may run to 53 weeks (recalled) | Cap relaxed to 371 days; unverified, listed (D-72, LEDGER-LIMITATIONS 9) |
 | — | Owner confirmations; limitations list; docs; add `ledger` to the unreachable-schema test | Done: STATUS "Owner decisions", LEDGER-LIMITATIONS, docs updated, `stack-and-claims.test.ts` lists `ledger` |
+
+Rejected findings: none.
+
+## Review 12 — Phase 2b completion check (2026-11-14)
+
+Called with everything committed and the suites green locally. Verdict: **not complete**; no bypass an API role can reach was found that the probes (direct DML, definer functions, role switching, trigger disabling) missed. Four blocking items, all resolved:
+
+| # | Finding | Resolution |
+|---|---|---|
+| 1 | CI has not run; STATUS said the branch was pushed | Branch pushed; CI run recorded in STATUS |
+| 2 | Close and reopen looked the request id up before taking the year lock: two parallel calls with one id would give the second a conflict instead of the first's id | The request id is re-checked after the `FOR UPDATE` (as `post_entry` does for its key); Node test: three parallel closes and three parallel reopens each return one closing record |
+| 3 | Records not true: wrong date, "2a not merged", decisions marked Accepted (reserved for the owner), no Review 12 | Dates corrected (session date 2026-11-14), STATUS corrected, D-64 to D-73 marked "Reviewed by Fable, awaiting the 2b owner gate", this entry |
+| 4 | Spec text still contradicted the build (`p_payload_hash`, `status (posted)`, eight views, restricted list, codes 6150 and 6860) | Fixed in place in ACCOUNTING-MODEL §2 and §5 and SCHEMA §6, not only by an override note |
+| 5 | Backfill block never run with a corporation present | Run once for real (STATUS) |
+| 6 | Mutation checks predated Review 11 and none touched the lock check | Re-run; lock-check mutation added and detected |
+| — | Untested list; 083's short-first-year case compared `current_date` with the corporation's Toronto date | Listed in STATUS; 083 now uses the Toronto date; the catalog test pins the `nl_workflow` update columns |
 
 Rejected findings: none.

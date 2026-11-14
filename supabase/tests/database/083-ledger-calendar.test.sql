@@ -10,7 +10,7 @@ insert into public.workspace_entitlements (workspace_id) values (tests.ws('C'));
 insert into public.corporations (id, workspace_id, legal_name, fiscal_year_end_month, fiscal_year_end_day, incorporation_date) values
   (tests.corp('leap'),  tests.ws('C'), 'Leap Corp',  2, 29, null),
   (tests.corp('mid'),   tests.ws('C'), 'Mid Corp',   6, 15, null),
-  (tests.corp('short'), tests.ws('C'), 'Short Corp', 12, 31, (date_trunc('year', current_date) + interval '45 days')::date),
+  (tests.corp('short'), tests.ws('C'), 'Short Corp', 12, 31, (date_trunc('year', (now() at time zone 'America/Toronto')::date) + interval '45 days')::date),
   (tests.corp('dec'),   tests.ws('C'), 'Dec Corp',   12, 31, null);
 
 -- the pure date functions are owned by nl_workflow; let this (rolled back) transaction call them as the migration role
@@ -46,7 +46,7 @@ grant execute on function pg_temp.gaps(uuid), pg_temp.year_gaps(uuid), pg_temp.m
 select is(pg_temp.gaps(tests.corp('dec')) + pg_temp.gaps(tests.corp('leap')) + pg_temp.gaps(tests.corp('mid')) + pg_temp.gaps(tests.corp('short')), 0::bigint, 'periods tile the calendar without a gap or overlap for every corporation');
 select is(pg_temp.year_gaps(tests.corp('dec')) + pg_temp.year_gaps(tests.corp('leap')) + pg_temp.year_gaps(tests.corp('mid')) + pg_temp.year_gaps(tests.corp('short')), 0::bigint, 'fiscal years are contiguous');
 select is(pg_temp.misfit(tests.corp('dec')) + pg_temp.misfit(tests.corp('leap')) + pg_temp.misfit(tests.corp('mid')) + pg_temp.misfit(tests.corp('short')), 0::bigint, 'each year starts and ends exactly where its first and last period do');
-select ok((select bool_and(current_date between (select min(start_date) from ledger.fiscal_years y where y.corporation_id = c.id)
+select ok((select bool_and((now() at time zone 'America/Toronto')::date between (select min(start_date) from ledger.fiscal_years y where y.corporation_id = c.id)
                                           and (select max(end_date) from ledger.fiscal_years y where y.corporation_id = c.id))
            from public.corporations c where c.workspace_id = tests.ws('C')), 'every corporation''s calendar covers today');
 select is((select count(*)::int from ledger.fiscal_years where corporation_id = tests.corp('dec')), 2, 'two fiscal years are provisioned');
@@ -75,9 +75,9 @@ select is((select count(*)::int from ledger.fiscal_periods where corporation_id 
 
 -- short first year (incorporated 45 days into the calendar year): starts on the incorporation date
 select is((select start_date from ledger.fiscal_years where corporation_id = tests.corp('short') order by start_date limit 1),
-          (date_trunc('year', current_date) + interval '45 days')::date, 'the first year starts on the incorporation date');
+          (date_trunc('year', (now() at time zone 'America/Toronto')::date) + interval '45 days')::date, 'the first year starts on the incorporation date');
 select is((select period_start from ledger.fiscal_periods where corporation_id = tests.corp('short') order by period_start limit 1),
-          (date_trunc('year', current_date) + interval '45 days')::date, 'and its first period is a partial month starting there');
+          (date_trunc('year', (now() at time zone 'America/Toronto')::date) + interval '45 days')::date, 'and its first period is a partial month starting there');
 select is((select count(*)::int from ledger.fiscal_years where corporation_id = tests.corp('short')), 2, 'the short first year is followed by one full year');
 
 -- the chart: system keys are unique, GIFI codes are empty until verified, and a user cannot delete a system account

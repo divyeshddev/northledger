@@ -526,6 +526,49 @@ describe('closing a year while posts arrive', () => {
   }, 60_000);
 });
 
+describe('close and reopen are idempotent under concurrency', () => {
+  it('two parallel close calls with one request id both return the same closing record; two parallel reopens likewise', async () => {
+    const corp = await newCorporation('Idempotent Close Corp');
+    const year = await db((c) =>
+      c.query(
+        'select id from ledger.fiscal_years where corporation_id = $1 order by start_date limit 1',
+        [corp],
+      ),
+    );
+    const yearId = year.rows[0].id as string;
+    const closeReq = crypto.randomUUID();
+    const closeCall = () =>
+      wf().rpc('close_fiscal_year', {
+        p_actor_user_id: w.alice.id,
+        p_corporation_id: corp,
+        p_fiscal_year_id: yearId,
+        p_client_request_id: closeReq,
+      });
+    const closes = await Promise.all([closeCall(), closeCall(), closeCall()]);
+    expect(closes.map((r) => r.error?.message)).toEqual([undefined, undefined, undefined]);
+    expect(new Set(closes.map((r) => r.data)).size).toBe(1);
+    const reopenReq = crypto.randomUUID();
+    const reopenCall = () =>
+      wf().rpc('reopen_fiscal_year', {
+        p_actor_user_id: w.alice.id,
+        p_corporation_id: corp,
+        p_fiscal_year_id: yearId,
+        p_client_request_id: reopenReq,
+        p_reason: 'parallel reopen test',
+      });
+    const reopens = await Promise.all([reopenCall(), reopenCall(), reopenCall()]);
+    expect(reopens.map((r) => r.error?.message)).toEqual([undefined, undefined, undefined]);
+    expect(new Set(reopens.map((r) => r.data)).size).toBe(1);
+    const n = await db((c) =>
+      c.query(
+        'select count(*)::int as n from ledger.fiscal_year_closings where fiscal_year_id = $1',
+        [yearId],
+      ),
+    );
+    expect(n.rows[0].n).toBe(2);
+  }, 60_000);
+});
+
 describe('immutability across transactions', () => {
   it('a line cannot be appended to an entry posted by an earlier transaction', async () => {
     const request = crypto.randomUUID();

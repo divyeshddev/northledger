@@ -182,6 +182,15 @@ begin
   if not found then
     raise exception 'Not found.' using errcode = 'P0002';
   end if;
+  -- a parallel call with the same request id waited on the year lock above: re-check, so it replays instead of conflicting
+  select * into v_prior from ledger.fiscal_year_closings c
+   where c.corporation_id = p_corporation_id and c.client_request_id = p_client_request_id;
+  if found then
+    if v_prior.fiscal_year_id = p_fiscal_year_id and v_prior.action = 'close' then
+      return v_prior.id;
+    end if;
+    raise exception 'This request id was already used for a different action.' using errcode = '23505';
+  end if;
   if v_year.status <> 'open' then
     raise exception 'This fiscal year is already closed.' using errcode = '23505';
   end if;
@@ -255,6 +264,14 @@ begin
    where fy.corporation_id = p_corporation_id and fy.id = p_fiscal_year_id for update;
   if not found then
     raise exception 'Not found.' using errcode = 'P0002';
+  end if;
+  select * into v_prior from ledger.fiscal_year_closings c
+   where c.corporation_id = p_corporation_id and c.client_request_id = p_client_request_id;
+  if found then
+    if v_prior.fiscal_year_id = p_fiscal_year_id and v_prior.action = 'reopen' then
+      return v_prior.id;
+    end if;
+    raise exception 'This request id was already used for a different action.' using errcode = '23505';
   end if;
   if v_year.status <> 'closed' then
     raise exception 'This fiscal year is not closed.' using errcode = '23505';
