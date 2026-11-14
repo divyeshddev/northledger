@@ -30,8 +30,9 @@ jobs:
       - run: pnpm build
 
   e2e:
+    # Real sign-ins against a local Supabase stack: axe on every page (public and signed-in), keyboard and CSP checks.
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     needs: verify
     steps:
       - uses: actions/checkout@v4
@@ -41,8 +42,11 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm exec supabase start -x studio,imgproxy,edge-runtime,vector,logflare,postgres-meta
+      - run: node scripts/print-stack-env.mjs >> "$GITHUB_ENV"
       - run: pnpm --filter @northledger/web exec playwright install --with-deps chromium
       - run: pnpm --filter @northledger/web build
+      - run: pnpm check:bundle
       - run: pnpm --filter @northledger/web test:e2e --grep-invert screenshot
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -52,9 +56,10 @@ jobs:
           retention-days: 7
 
   database:
-    # pgTAP via the Supabase CLI against a local (Docker) database. Skeleton only until Phase 2a adds migrations.
+    # pgTAP (catalog, isolation, roles, membership, guard, audit/storage) and the HTTP integration tests (Auth, PostgREST,
+    # Storage, Realtime, the /api/v1 handlers) against a local Supabase stack. Needs Docker.
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -63,5 +68,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec supabase start -x studio,imgproxy,mailpit,edge-runtime,vector,logflare,realtime,storage-api,postgres-meta
+      - run: pnpm exec supabase start -x studio,imgproxy,edge-runtime,vector,logflare,postgres-meta
+      - run: node scripts/print-stack-env.mjs >> "$GITHUB_ENV"
       - run: pnpm test:db
+      - run: pnpm check:db-types
+      - run: pnpm test:integration

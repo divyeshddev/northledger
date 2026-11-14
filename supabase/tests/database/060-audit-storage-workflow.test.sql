@@ -25,7 +25,7 @@ select tests.logout();
 -- ── Storage: a readable object is an AVAILABLE document the caller may read ──────────────────────────────
 insert into public.documents (corporation_id, file_name, content_type, file_size, status, is_sensitive, uploaded_by)
   values (tests.corp('A1'), 'pending.pdf', 'application/pdf', 5, 'pending', false, tests.u('alice'));
-insert into storage.objects (bucket_id, name, owner_id) select 'documents', storage_path, null from public.documents;
+insert into storage.objects (bucket_id, name, owner_id) select 'documents', storage_path, null from public.documents on conflict do nothing;  -- tolerant of objects left by integration runs
 insert into storage.objects (bucket_id, name) values ('documents', tests.ws('A') || '/' || tests.corp('A1') || '/orphan/no-row.pdf');
 select tests.login_as(tests.u('dave'));   -- bookkeeper, A1 only
 select results_eq($$select count(*)::int from storage.objects where bucket_id = 'documents'$$, array[2], 'bookkeeper reads A1''s two available objects: not A2''s, B''s, the pending one or the orphan');

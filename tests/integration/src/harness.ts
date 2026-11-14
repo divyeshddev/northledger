@@ -7,12 +7,16 @@ const PASSWORD = 'correct horse battery staple 42';
 
 export function adminClient(): SupabaseClient {
   const e = stackEnv();
-  return createClient(e.apiUrl, e.secretKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  return createClient(e.apiUrl, e.secretKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
 }
 
 export function anonClient(): SupabaseClient {
   const e = stackEnv();
-  return createClient(e.apiUrl, e.publishableKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  return createClient(e.apiUrl, e.publishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
 }
 
 export interface TestUser {
@@ -25,7 +29,10 @@ export interface TestUser {
 const uniq = () => randomBytes(4).toString('hex');
 
 /** A real user with a confirmed email and a real password session (created through the Auth admin API). */
-export async function createUser(label: string, opts: { confirmed?: boolean } = {}): Promise<TestUser> {
+export async function createUser(
+  label: string,
+  opts: { confirmed?: boolean } = {},
+): Promise<TestUser> {
   const email = `${label}-${uniq()}@example.test`;
   const admin = adminClient();
   const { data, error } = await admin.auth.admin.createUser({
@@ -36,7 +43,10 @@ export async function createUser(label: string, opts: { confirmed?: boolean } = 
   });
   if (error || !data.user) throw new Error(`createUser failed: ${error?.message}`);
   const client = anonClient();
-  const { data: s, error: e2 } = await client.auth.signInWithPassword({ email, password: PASSWORD });
+  const { data: s, error: e2 } = await client.auth.signInWithPassword({
+    email,
+    password: PASSWORD,
+  });
   if (e2 || !s.session) throw new Error(`signIn failed: ${e2?.message}`);
   return { id: data.user.id, email, client, accessToken: s.session.access_token };
 }
@@ -44,7 +54,10 @@ export async function createUser(label: string, opts: { confirmed?: boolean } = 
 /** A fresh client for the same user (a new sign-in, e.g. after MFA). */
 export async function signInAgain(u: TestUser): Promise<TestUser> {
   const client = anonClient();
-  const { data, error } = await client.auth.signInWithPassword({ email: u.email, password: PASSWORD });
+  const { data, error } = await client.auth.signInWithPassword({
+    email: u.email,
+    password: PASSWORD,
+  });
   if (error || !data.session) throw new Error(`signIn failed: ${error?.message}`);
   return { ...u, client, accessToken: data.session.access_token };
 }
@@ -63,7 +76,8 @@ export async function db<T>(fn: (c: pg.Client) => Promise<T>): Promise<T> {
 export function totp(secretBase32: string, at = Date.now()): string {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   let bits = '';
-  for (const ch of secretBase32.replace(/=+$/, '').toUpperCase()) bits += alphabet.indexOf(ch).toString(2).padStart(5, '0');
+  for (const ch of secretBase32.replace(/=+$/, '').toUpperCase())
+    bits += alphabet.indexOf(ch).toString(2).padStart(5, '0');
   const bytes = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
   const counter = Buffer.alloc(8);
   counter.writeBigUInt64BE(BigInt(Math.floor(at / 1000 / 30)));
@@ -75,17 +89,26 @@ export function totp(secretBase32: string, at = Date.now()): string {
 
 /** Enrols a TOTP factor and returns a new aal2 session. */
 export async function upgradeToAal2(u: TestUser): Promise<TestUser> {
-  const { data: f, error } = await u.client.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'test' });
+  const { data: f, error } = await u.client.auth.mfa.enroll({
+    factorType: 'totp',
+    friendlyName: 'test',
+  });
   if (error || !f) throw new Error(`mfa enroll failed: ${error?.message}`);
   const secret = f.totp.secret;
-  const { error: e2 } = await u.client.auth.mfa.challengeAndVerify({ factorId: f.id, code: totp(secret) });
+  const { error: e2 } = await u.client.auth.mfa.challengeAndVerify({
+    factorId: f.id,
+    code: totp(secret),
+  });
   if (e2) throw new Error(`mfa verify failed: ${e2.message}`);
   const { data: s } = await u.client.auth.getSession();
   return { ...u, accessToken: s.session!.access_token };
 }
 
 export function jwtPayload(token: string): Record<string, unknown> {
-  return JSON.parse(Buffer.from(token.split('.')[1]!, 'base64url').toString('utf8')) as Record<string, unknown>;
+  return JSON.parse(Buffer.from(token.split('.')[1]!, 'base64url').toString('utf8')) as Record<
+    string,
+    unknown
+  >;
 }
 
 export interface World {
@@ -103,7 +126,10 @@ export async function buildTwoTenants(): Promise<World> {
   const mk = async (u: TestUser, name: string) => {
     const ws = await u.client.rpc('create_workspace', { p_name: name });
     if (ws.error) throw new Error(`create_workspace: ${ws.error.message}`);
-    const corp = await u.client.rpc('create_corporation', { p_workspace_id: ws.data, p_legal_name: `${name} Corp` });
+    const corp = await u.client.rpc('create_corporation', {
+      p_workspace_id: ws.data,
+      p_legal_name: `${name} Corp`,
+    });
     if (corp.error) throw new Error(`create_corporation: ${corp.error.message}`);
     return { ws: ws.data as string, corp: corp.data as string };
   };

@@ -23,7 +23,10 @@ export function stackEnv(): StackEnv {
     secretKey: process.env.NL_SUPABASE_SECRET_KEY,
   };
   if (fromEnv.apiUrl && fromEnv.dbUrl && fromEnv.publishableKey && fromEnv.secretKey) {
-    cached = { ...(fromEnv as Omit<StackEnv, 'mailpitUrl'>), mailpitUrl: process.env.NL_MAILPIT_URL ?? '' };
+    cached = {
+      ...(fromEnv as Omit<StackEnv, 'mailpitUrl'>),
+      mailpitUrl: process.env.NL_MAILPIT_URL ?? '',
+    };
     return cached;
   }
   const out = execFileSync('pnpm', ['exec', 'supabase', 'status', '-o', 'json'], {

@@ -14,7 +14,9 @@ if (!existsSync(root)) {
   process.exit(2);
 }
 
-const literals = [process.env.SUPABASE_SECRET_KEY, process.env.SUPABASE_SERVICE_ROLE_KEY].filter((v) => v && v.length > 16);
+const literals = [process.env.SUPABASE_SECRET_KEY, process.env.SUPABASE_SERVICE_ROLE_KEY].filter(
+  (v) => v && v.length > 16,
+);
 const forbidden = [
   { name: 'Supabase secret key prefix', re: /sb_secret_[A-Za-z0-9_-]{10,}/ },
   { name: 'secret-key variable name', re: /SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE_KEY/ },
@@ -34,7 +36,8 @@ let files = 0;
 for (const file of walk(root)) {
   files += 1;
   const text = readFileSync(file, 'utf8');
-  for (const lit of literals) if (text.includes(lit)) problems.push(`${file}: contains the literal value of a server secret`);
+  for (const lit of literals)
+    if (text.includes(lit)) problems.push(`${file}: contains the literal value of a server secret`);
   for (const { name, re } of forbidden) if (re.test(text)) problems.push(`${file}: ${name}`);
   for (const m of text.matchAll(jwtRe)) {
     try {

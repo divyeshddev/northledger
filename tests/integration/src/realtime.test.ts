@@ -20,7 +20,8 @@ function subscribe(name: 'alice' | 'bob') {
         })
         .subscribe((status, err) => {
           if (status === 'SUBSCRIBED') resolve();
-          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') reject(err ?? new Error(status));
+          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT')
+            reject(err ?? new Error(status));
         });
       channels.push(ch);
     });
@@ -53,13 +54,22 @@ beforeAll(async () => {
   // precede Realtime's refresh of it. From then on a missing event means "filtered", not "pipeline not ready".
   const end = Date.now() + 40_000;
   let n = 0;
-  while (Date.now() < end && !(received.alice!.some((f) => f.startsWith('warm-A')) && received.bob!.some((f) => f.startsWith('warm-B')))) {
+  while (
+    Date.now() < end &&
+    !(
+      received.alice!.some((f) => f.startsWith('warm-A')) &&
+      received.bob!.some((f) => f.startsWith('warm-B'))
+    )
+  ) {
     n += 1;
     await insertDoc(w.corpA, `warm-A${n}.pdf`);
     await insertDoc(w.corpB, `warm-B${n}.pdf`);
     await sleep(2000);
   }
-  expect(received.alice!.some((f) => f.startsWith('warm-A')) && received.bob!.some((f) => f.startsWith('warm-B'))).toBe(true);
+  expect(
+    received.alice!.some((f) => f.startsWith('warm-A')) &&
+      received.bob!.some((f) => f.startsWith('warm-B')),
+  ).toBe(true);
 }, 60_000);
 
 afterAll(async () => {

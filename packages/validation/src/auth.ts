@@ -49,6 +49,9 @@ export const resetPasswordSchema = z
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 
 export const totpCodeSchema = z.object({
-  code: z.string().trim().regex(/^[0-9]{6}$/, 'Enter the 6-digit code from your authenticator app.'),
+  code: z
+    .string()
+    .trim()
+    .regex(/^[0-9]{6}$/, 'Enter the 6-digit code from your authenticator app.'),
 });
 export type TotpCodeInput = z.infer<typeof totpCodeSchema>;

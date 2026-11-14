@@ -3,7 +3,9 @@ import { stackEnv } from './env';
 export default async function setup() {
   const env = stackEnv();
   try {
-    const res = await fetch(`${env.apiUrl}/auth/v1/health`, { headers: { apikey: env.publishableKey } });
+    const res = await fetch(`${env.apiUrl}/auth/v1/health`, {
+      headers: { apikey: env.publishableKey },
+    });
     if (!res.ok) throw new Error(`auth health returned ${res.status}`);
   } catch (e) {
     throw new Error(

@@ -27,7 +27,8 @@ export default defineConfig([
           patterns: [
             {
               group: ['**/supabase/privileged', '@/server/supabase/privileged'],
-              message: 'The privileged (secret key) client is restricted to the allowlisted server modules in eslint.config.mjs.',
+              message:
+                'The privileged (secret key) client is restricted to the allowlisted server modules in eslint.config.mjs.',
             },
           ],
         },
@@ -36,7 +37,11 @@ export default defineConfig([
   },
   {
     // Allowlist: signed-URL issuing and workflow calls (documents), sign-in audit events, the rate limiter.
-    files: ['src/server/services/documents.ts', 'src/server/services/audit-events.ts', 'src/server/api/rate-limit.ts'],
+    files: [
+      'src/server/services/documents.ts',
+      'src/server/services/audit-events.ts',
+      'src/server/api/rate-limit.ts',
+    ],
     rules: { 'no-restricted-imports': 'off' },
   },
   {
