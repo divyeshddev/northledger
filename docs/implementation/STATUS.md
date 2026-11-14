@@ -1,6 +1,14 @@
 # NorthLedger — Status
 
-**Last updated:** 2026-11-13 · **Phase:** 0 (Architecture and Fable review) · **State:** Phase 0 **approved by the owner** (stop gate 1 cleared, 2026-11-13). Documents were reconciled with three Fable reviews. **Phase 1 has not started**: it begins in a new session with `prompts/01-foundation.md`, and OQ-2 (git) and OQ-15 (tool installs) still need your answers first. Decisions and questions marked Open in DECISIONS.md and OPEN-QUESTIONS.md remain unresolved; approval did not answer them.
+**Last updated:** 2026-11-13 · **Phase:** 0 (Architecture and Fable review) · **State:** Phase 0 **approved by the owner** (stop gate 1 cleared, 2026-11-13). Documents were reconciled with three Fable reviews. **Phase 1 has not started**: it begins in a new session with `prompts/01-foundation.md`; OQ-15 (tool installs), OQ-24, OQ-25, OQ-26 still need your answers. Decisions and questions marked Open in DECISIONS.md and OPEN-QUESTIONS.md remain unresolved; approval did not answer them.
+
+## Owner decisions since approval (2026-11-13)
+
+- **Repository:** local git on `main` + private GitHub repo `divyeshddev/northledger` (created at your request). Commits so far: Phase 0 baseline; owner-decision record; Review 4 reconciliation. Branch per phase from here.
+- **OQ-1** Canada region; free plan "wherever possible" (caveat: backups/PITR documented for Pro+ only; production plan decided before launch). **OQ-4/OQ-5** Sentry and Resend in the US (disclosed). **OQ-8** no CPA yet (gated features stay recordkeeping-only). **OQ-12** home hard drive backup now, NAS later. **OQ-23** no new Accountant powers; add a "you are responsible for your filings; consult a certified CPA; NorthLedger facilitates and does not replace one" notice.
+- **OQ-6** period locks: **unlock and relock**, no adjustment period (D-7). Unlocking never un-files a GST/HST return (Review 4 C1; confirmation OQ-24).
+- **OQ-13** Phase 2 is **split into 2a (security/tenancy, owner gate) and 2b (ledger primitives, owner gate)**. `prompts/02` and `prompts/04` still describe the old plan; they are yours and were not edited (OQ-25). **A fresh session must follow the split in ROADMAP.md, not the old prompt, until you answer OQ-25.**
+- **OQ-21** postponed: foreign-currency screens, asset-sale postings. Kept: cash-basis P&L (gated on CPA), unpaid supplier bills, loan and corporate-tax-instalment screens (D-34).
 
 ## Done in this session
 

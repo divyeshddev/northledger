@@ -22,8 +22,8 @@ Legend — **Calc**: computed by NorthLedger. **Record**: user-entered/system-re
 | Accounting-method change | **Record**, effective at period start only | A | |
 | Reporting-period generation, due dates | **Calc** from frequency + dates (1 month / 3 months rules, model-extracted) | A | Weekend/holiday shifting not implemented → Flag "confirm due date". |
 | GST/HST worksheet (return line structure) | **Calc** from ledger with drill-down; snapshot at filing | B | Line mapping against current GST34 form to be verified (not looked up in Phase 0). |
-| Filing a return | **Record** "marked filed" (+ date, confirmation no.). Never e-files. | A | |
-| Instalments | **Record** payments, **remind**; do not compute | C | Eligibility test conflict (see references). |
+| Filing a return | **Record** "marked filed" (+ date, confirmation no.). Never e-files. **Filed is final in the MVP; later corrections are attributed to the next open period and flagged; no amended returns.** | A | Fable R4 C1. |
+| Instalments (GST/HST and corporate tax) | **Record** payments, **remind**; do not compute required amounts. Corporate-tax instalment and loan screens are in the first release as record-and-post only (D-34) | C | Eligibility test conflict (see references). |
 | Bad debt GST adjustment, 100% method adjustment, rebates, self-assessment | **Flag** | C | |
 | Small-supplier threshold | **Flag** advisory | A | model-extracted ($30,000 test); not a registration determination. |
 | PST / QST | Not calculated; "tax not supported for this province" | C | Out of MVP. |

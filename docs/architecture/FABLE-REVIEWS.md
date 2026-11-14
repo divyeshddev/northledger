@@ -253,7 +253,7 @@ Scope given to the reviewer in the transcript: `ACCOUNTING-MODEL.md`, `CALCULATI
 | H1 | High | **Accepted.** Every repeatable event is its own source row (`expense_payments`, `gst_hst_filings`, `opening_balance_sets`, `fiscal_year_closings`, allocation rows); `[:n]` removed. | ACCOUNTING-MODEL §3 preamble; SCHEMA §7; D-28 |
 | H2 | High | **Accepted.** Draftable vs workflow-only classification (`ref.table_classes`, catalog test); guard via `current_user` of a dedicated owner role; feasibility on Supabase = Phase 2 spike with a stated fallback. | ACCOUNTING-MODEL §5; SCHEMA §7; D-29 |
 | H3 | High | **Accepted.** `allow_manual_posting`; `shareholder_id` CHECK on loan lines. | ACCOUNTING-MODEL §2; D-30 |
-| H4 | High | **Accepted.** Adjustment period admits dividend and payroll workflows for Owner/Accountant. | ACCOUNTING-MODEL §4; D-30 |
+| H4 | High | **Accepted at the time; now moot.** *(Superseded 2026-11-13 by owner decision OQ-6: no adjustment period exists; see Review 4.)* Adjustment period admitted dividend and payroll workflows for Owner/Accountant. | ACCOUNTING-MODEL §4; D-30 |
 | H5 | High | **Accepted.** Date-equals-governing-date assertion; fiscal-year status check; period guard triggers on all dated source tables; void of locked-period invoice refused (credit note instead). | ACCOUNTING-MODEL §3 R2, §5; D-31 |
 | H6 | High | **Accepted.** Registration by document date; tax_code with jurisdiction+rate; Quick Method YTD credit as a derived view. | ACCOUNTING-MODEL R1; SCHEMA §7; D-32 |
 | H7 | High | **Accepted.** Accounts added: loans payable (principal never expense), corporate tax instalments/payable/expense, accumulated amortization + expense, customer credits, benefit_review. No workflow UI in MVP. | ACCOUNTING-MODEL §2; D-33 |
@@ -343,10 +343,89 @@ Scope: the full set of deliverables on disk and in the transcript after Review 1
 | 7 | **Accepted.** `loans` table defined; `private.workspace_entitled` defined (semantics incl. free-mode). | SCHEMA §7; RLS-POLICIES §1.3 |
 | 8 | **Accepted.** RLS §1.4 and §5 split draftable vs workflow-only tables; guard via `current_user`. | RLS-POLICIES |
 | 9 | **Accepted.** Money scale, attack row 27, balance-trigger location, derived `dividends.tax_year`, MOBILE "drafts only" fixed. | ARCHITECTURE, TENANT-ISOLATION, SCHEMA, MOBILE-STRATEGY |
-| 10 | **Accepted.** Matrix unchanged; adjustment period does not widen the Accountant; owner question OQ-23. | ACCOUNTING-MODEL §4; OPEN-QUESTIONS OQ-23 |
+| 10 | **Accepted at the time; now moot.** *(Superseded by OQ-6: no adjustment period; OQ-23 closed.)* Matrix unchanged. | ACCOUNTING-MODEL §4; OPEN-QUESTIONS OQ-23 |
 | 11 | **Accepted.** Guard scoped to user-editable columns; legitimate locked-month cases and test cases added. | ACCOUNTING-MODEL §5b |
 | 12 | **Accepted.** `accrued_liabilities` (2120) added; typed `workflow.post_gst_adjustment` (next open period, reason, review flag); shareholder-loan accounts stay manually postable with `shareholder_id` required. | ACCOUNTING-MODEL §2, §5 |
 | 13 | **Accepted.** One shared predicate (`workspace_entitled` + workspace status) used by the RLS helper and every write workflow; exports exempt. | ACCOUNTING-MODEL §5; RLS-POLICIES |
 | NB | **Accepted.** Owner questions renumbered `OQ-n` with an explanatory note; references updated outside the verbatim review text. | OPEN-QUESTIONS and all docs |
 
 Rejected findings: none. **Caveat:** the edits made in response to Review 3 were **not** sent back to the advisor for a further pass (the advisor said to apply them, record the review and stop). They have not been re-reviewed.
+
+---
+
+## Review 4 — owner-driven revision (verbatim)
+
+Context: after the owner approved Phase 0 (2026-11-13) and answered OQ-1/2/4/5/6/8/12/13/21/23, I revised the period-lock design (unlock and relock instead of an adjustment period, D-7), the MVP cut line (D-34) and the Phase 2 split, and consulted the advisor as CLAUDE.md §5 requires for ledger and period-lock changes. Scope given: ACCOUNTING-MODEL §4, DECISIONS D-7/D-34, ROADMAP, OPEN-QUESTIONS answers; four points: weakening of "locked", the proposed closing-entry exception, interaction with guards and GST snapshots, contradictions with earlier reviews.
+
+> **Fable review 4: owner-driven revision (D-7 unlock and relock, D-34, the Phase 2 split).** One Critical, three High. Unlock and relock itself is sound: it is the spec's own Part 35 wording. The problems are what it does to a filed return and what the edits left behind. Items marked *verify* are from my recall.
+>
+> ## Critical
+>
+> **C1. Unlocking a filed month makes the filed GST/HST return mutable.**
+> - Reverting the period to `prepared` erases a fact. The return went to CRA and the app cannot un-file it; spec 14.3 sends later corrections to the next open period.
+> - Review 2's GST guard went with the adjustment period. `allow_manual_posting` stops free-form entries only, so an expense, void or credit note dated in the unlocked month still changes filed figures.
+> - Re-filing is undefined: nothing says whether the second R13 posts the whole return or the difference.
+>
+> Fix:
+> - Unlock never changes `filed`, and the MVP has no amended filing.
+> - Every tax-coded line carries the GST/HST period it is reported in. The default is the period containing its date; if that period is filed, the workflow assigns the next open one and flags accountant review. *Verify with the CPA* which corrections may be reported late.
+> - The worksheet and the R13 control total group by that column and exclude filing entries.
+> - Test: lines attributed to a filed period always equal its snapshot.
+> - The owner was told "a refiling may be needed". Tell them unlock does not un-file, and get a yes.
+>
+> ## High
+>
+> **H1. The closing-entry exception breaks CLAUDE.md §7** ("Nothing can be posted into a locked period") and makes that pgTAP invariant conditional. It is not needed.
+> - `close_fiscal_year`, in one transaction, takes the last month's row lock, unlocks, posts, relocks every month and closes the year.
+> - `post_entry` keeps no exception. Reopening works the same way, with the reversal dated at year end.
+>
+> **H2. D-34 keeps features the documents say are not built.** ACCOUNTING §2 and SCHEMA §7 still say the loan and tax-instalment screens come later.
+> - Missing: numbered posting rules, workflow functions, verifiers, matrix rows, columns for `corp_tax_instalment_payments` and a roadmap phase.
+> - Required instalment amounts stay uncalculated.
+> - For unpaid bills, add the invariant A/P = Σ unpaid expense balances.
+>
+> **H3. The owner was told the gate would cover the ledger; the documents put it after 2a only.** My M10 wording caused that.
+> - Add a stop-and-report at the end of 2b (no direct DML, isolation, invariants, concurrency) before Phase 3, and split the ROADMAP row in two.
+> - A fresh session reads only CLAUDE.md, STATUS and the prompt. Put the split in STATUS and ask the owner about a `prompts/02b` file; `prompts/04` still tells that session to build the ledger.
+>
+> ## Medium
+>
+> - **M1. Lock history.** Relocking overwrites `lock_source` and the reason. Add an append-only lock-events table with a trial-balance snapshot per lock; spec Part 18 asks for one and only the GST snapshot exists.
+> - **M2. `closing` status** is undefined. Drop it (the preview is a computation) or define it. Reopen only the latest closed year.
+> - **M3. Guard triggers** must take the same period-row lock as `post_entry`, or an edit can race a relock.
+> - **M4. Nothing prompts a relock.** Add a dashboard insight and a year-end checklist line.
+> - **M5. OQ-23 is recorded as an owner decision.** The owner's reply asked for a responsibility notice and did not answer the role question. Without an adjustment period the question is moot: mark it so, and record the notice as the instruction.
+> - **M6. Stale records.**
+>   - The OQ-6, OQ-21 and OQ-23 rows still show the old text.
+>   - The Review 2 H4 and Review 3 #10 resolutions need "superseded by OQ-6" notes; leave the verbatim text alone.
+>   - STATUS lacks the decisions, the repository and the fact that the second commit is local only.
+>
+> ## Low
+>
+> - **L1.** Add the home-drive backup to the data-location register and the lawyer's list.
+>
+> ## Your four points
+>
+> 1. **Weakening:** acceptable with C1, M1 and M4.
+> 2. **Closing exception:** reject it (H1).
+> 3. **Guards and snapshots:** C1, M1, M3.
+> 4. **Contradictions:** H2, H3, M5, M6. Review 2's H4 is moot; its H3 and H5 still stand.
+>
+> ## Next
+>
+> - Reconcile C1 and H1–H3, record this verbatim as Review 4, update STATUS and commit.
+> - Put the two confirmations to the owner (C1, the 02b prompt), then stop.
+
+### Resolutions to Review 4
+
+| ID | Resolution | Where |
+|---|---|---|
+| C1 | **Accepted.** Unlock never un-files; `gst_hst_period_id` on tax-coded lines (default period containing the date, else next open period + review flag); worksheet/R13 group by it and exclude filing entries; snapshot-equality test; amended filing out of scope; owner confirmation asked (OQ-24); CPA question OQ-22 covers which corrections may be reported late. My earlier owner-facing wording ("a refiling may be needed") was wrong and is corrected. | ACCOUNTING-MODEL §4 rule 3, R13; SCHEMA; D-35; OQ-6, OQ-24 |
+| H1 | **Accepted.** No exception in `post_entry`; `close_fiscal_year` unlocks, posts, relocks, closes in one transaction; reopen = same in reverse, latest year only. | ACCOUNTING-MODEL §4 rule 5; D-7 |
+| H2 | **Accepted.** R21–R23, workflow functions, verifiers, matrix row, `corp_tax_instalment_payments` columns, roadmap placement (Phase 5), required instalments not calculated; A/P and loan invariants added. | ACCOUNTING-MODEL §2, §9; SCHEMA §7; RLS-POLICIES matrix; ROADMAP |
+| H3 | **Accepted.** ROADMAP now has separate 2a and 2b rows, each with an owner gate; STATUS records the split; owner asked about prompt files (OQ-25). | ROADMAP; STATUS; OQ-25 |
+| M1–M4 | **Accepted.** `period_lock_events` with trial-balance snapshot; `closing` status dropped; guard triggers take the same period-row lock; relock prompts. | ACCOUNTING-MODEL §4; SCHEMA; D-36 |
+| M5, M6 | **Accepted.** OQ-23 closed as moot with the owner's notice instruction recorded; stale OQ rows corrected; supersession notes added to Review 2 H4 and Review 3 #10 resolutions; STATUS updated. | OPEN-QUESTIONS; this file; STATUS |
+| L1 | **Accepted.** Home-drive backup added to the vendor/data-location register; lawyer-review question OQ-26. | ARCHITECTURE §G; OQ-26 |
+
+Rejected findings: none. The edits made in response to Review 4 have **not** been re-reviewed by the advisor.

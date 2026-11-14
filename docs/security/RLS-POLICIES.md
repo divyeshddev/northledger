@@ -122,6 +122,7 @@ Legend: ● allowed · ○ read only · ◐ limited (see note) · — denied. Ro
 | Mark expense reviewed / clear "accountant review required" | — | — | — | ● | — |
 | Mileage, vehicles | ● | ● | ● | ○ | ○ |
 | Bank accounts (records) create/edit | ● | ● | — | ● | — |
+| Loans and corporate-tax instalments (record payments) | ● | ● | — | ● | — |
 | Manual reconciliation | ● | ● | ● | ● | — |
 | Shareholder loan quick actions | ● | ● | ● | ● | — |
 | Shareholders (records) | ● | ● | — | ● | — |

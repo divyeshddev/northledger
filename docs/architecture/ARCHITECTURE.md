@@ -146,6 +146,7 @@ Every row: confirm/replace and why. **"Source-checked"** = reported by the read-
 | Vercel | Request/response in function memory, logs | Function region `yul1`; logs/edge metadata location UNVERIFIED | Open |
 | Resend | Recipient email, subject, bodies, metadata | **US** (account data) | Exception needed |
 | Sentry | Scrubbed error events | **US or EU** | Exception needed |
+| Home hard drive (owner, early stage; NAS later) | Copies of customer files (receipts, contracts) from Storage | Owner's home, Canada | Owner decision OQ-12; encryption, ≥ 2 copies, restore test; **not** acceptable once customers pay without an off-site copy; lawyer-review item (OQ-26) |
 | Stripe | Subscriber billing identity | **US** (policy page; UNVERIFIED) | Normal for a payments processor; disclose |
 
 ---
