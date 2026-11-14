@@ -58,6 +58,16 @@ describe('<MoneyInput>', () => {
     expect(screen.getByTestId('out').textContent).toBe('');
     expect(input.value).toBe('1.005');
   });
+  it('clears a previously valid value when the text becomes invalid (no stale amount)', () => {
+    render(<Harness />);
+    const input = screen.getByLabelText('Amount') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '12.50' } });
+    fireEvent.blur(input);
+    expect(screen.getByTestId('out').textContent).toBe('12.50');
+    fireEvent.change(input, { target: { value: '12.505' } });
+    fireEvent.blur(input);
+    expect(screen.getByTestId('out').textContent).toBe('');
+  });
   it('clears when emptied', () => {
     render(<Harness />);
     const input = screen.getByLabelText('Amount') as HTMLInputElement;

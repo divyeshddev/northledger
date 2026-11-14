@@ -186,6 +186,12 @@ describe('period helpers', () => {
     expect(feb).toEqual({ start: '2024-02-01', end: '2024-02-29' });
     expect(monthPeriods({ start: d('2024-01-01'), end: d('2024-12-31') })).toHaveLength(12);
   });
+  it('keeps quarters on month boundaries for a mid-month start (short first year)', () => {
+    expect(quarterPeriods({ start: d('2023-09-12'), end: d('2023-12-31') })).toEqual([
+      { start: '2023-09-12', end: '2023-11-30' },
+      { start: '2023-12-01', end: '2023-12-31' },
+    ]);
+  });
   it('builds fiscal quarters from the year start (June year-end)', () => {
     expect(quarterPeriods({ start: d('2024-07-01'), end: d('2025-06-30') })).toEqual([
       { start: '2024-07-01', end: '2024-09-30' },
@@ -222,6 +228,7 @@ describe('timezone handling', () => {
       '2024-02-28',
     );
     expect(() => isoDateInZone(new Date(), 'Not/AZone')).toThrow(InvalidTimeZoneError);
-    expect(() => isoDateInZone(new Date('nope'), 'UTC')).toThrow();
+    expect(() => isoDateInZone(new Date('nope'), 'UTC')).toThrow(RangeError);
+    expect(() => isoDateInZone(new Date('nope'), 'UTC')).not.toThrow(InvalidTimeZoneError);
   });
 });

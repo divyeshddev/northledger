@@ -20,7 +20,7 @@ const groups = [
   {
     title: 'Invoicing',
     items: [
-      'Invoices with the right GST/HST for the client’s province',
+      'Invoices with a proposed GST/HST rate based on the client’s province, which you can override with a reason',
       'Credit notes and payment tracking',
       'PDF invoices you can send',
     ],

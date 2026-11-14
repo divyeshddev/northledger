@@ -1,6 +1,5 @@
 import {
   addDays,
-  addMonths,
   compareDates,
   daysBetween,
   daysInMonth,
@@ -111,16 +110,16 @@ export function monthPeriods(range: DateRange): DateRange[] {
   return out;
 }
 
-/** Fiscal quarters: consecutive three-month blocks counted from the range start. */
+/**
+ * Fiscal quarters: consecutive groups of three month periods counted from the range start. Quarters
+ * always end on a month end, so a mid-month start (a short first fiscal year) gives a first quarter that
+ * runs to the end of its third month and a final quarter that may be shorter than three months.
+ */
 export function quarterPeriods(range: DateRange): DateRange[] {
+  const months = monthPeriods(range);
   const out: DateRange[] = [];
-  let start = range.start;
-  while (compareDates(start, range.end) <= 0) {
-    const nextStart = addMonths(start, 3);
-    const naturalEnd = addDays(nextStart, -1);
-    const end = compareDates(naturalEnd, range.end) < 0 ? naturalEnd : range.end;
-    out.push({ start, end });
-    start = addDays(end, 1);
+  for (let i = 0; i < months.length; i += 3) {
+    out.push({ start: months[i]!.start, end: months[Math.min(i + 2, months.length - 1)]!.end });
   }
   return out;
 }

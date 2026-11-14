@@ -20,6 +20,7 @@ export class InvalidTimeZoneError extends Error {
  * recent Hermes). Verified for Node in tests; mobile support is a Phase 9 check.
  */
 export function isoDateInZone(instant: Date, timeZone: string): IsoDate {
+  if (Number.isNaN(instant.getTime())) throw new RangeError('Invalid instant.');
   let parts: Intl.DateTimeFormatPart[];
   try {
     parts = new Intl.DateTimeFormat('en-CA', {
@@ -31,7 +32,6 @@ export function isoDateInZone(instant: Date, timeZone: string): IsoDate {
   } catch {
     throw new InvalidTimeZoneError(timeZone);
   }
-  if (Number.isNaN(instant.getTime())) throw new RangeError('Invalid instant.');
   const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
   return fromYMD({ year: get('year'), month: get('month'), day: get('day') });
 }

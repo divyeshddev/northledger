@@ -20,7 +20,7 @@ interface MoneyInputProps extends Omit<
   value: string;
   /** Called with the canonical decimal string, or "" when cleared. Called on blur, once parsed. */
   onValueChange: (value: string) => void;
-  /** Called when the text cannot be turned into an amount (null clears the error). */
+  /** Called when the text cannot be turned into an amount (null clears the error). The committed value is also cleared to "". */
   onErrorChange?: (error: MoneyInputError | null) => void;
 }
 
@@ -52,7 +52,9 @@ export function MoneyInput({
       onErrorChange?.(null);
       onValueChange('');
     } else {
+      // Clear the committed value so a form can never submit a stale amount beside a visible error.
       onErrorChange?.(result.reason);
+      onValueChange('');
     }
   }
 

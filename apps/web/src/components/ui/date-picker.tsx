@@ -80,6 +80,11 @@ export function DatePicker({
               }
             }}
             weekStartsOn={0}
+            labels={{
+              // Keep the visible day number as its own word in the accessible name (WCAG 2.5.3): "Saturday, February 1, 2025".
+              labelDayButton: (date, modifiers) =>
+                `${date.toLocaleDateString('en-CA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${modifiers.today ? ', today' : ''}`,
+            }}
             components={{
               Chevron: ({ orientation }) =>
                 orientation === 'left' ? (
