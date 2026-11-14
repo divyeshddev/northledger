@@ -141,7 +141,7 @@ export function TeamManager() {
           {members === null ? (
             <p className="text-sm text-muted-foreground">Loading…</p>
           ) : (
-            <Table>
+            <Table label="Members of this workspace">
               <TableHeader>
                 <TableRow>
                   <TableHead>Person</TableHead>
