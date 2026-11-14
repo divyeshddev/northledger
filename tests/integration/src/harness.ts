@@ -20,6 +20,8 @@ export function anonClient(): SupabaseClient {
 }
 
 export interface TestUser {
+  /** Set by upgradeToAal2: the enrolled authenticator, so a later session can complete the TOTP step. */
+  factor?: { id: string; secret: string };
   id: string;
   email: string;
   client: SupabaseClient;
@@ -101,7 +103,50 @@ export async function upgradeToAal2(u: TestUser): Promise<TestUser> {
   });
   if (e2) throw new Error(`mfa verify failed: ${e2.message}`);
   const { data: s } = await u.client.auth.getSession();
-  return { ...u, accessToken: s.session!.access_token };
+  return { ...u, accessToken: s.session!.access_token, factor: { id: f.id, secret } };
+}
+
+/** A brand-new password sign-in followed by the TOTP step (an aal2 session with the already-enrolled factor). */
+export async function signInWithTotp(u: TestUser): Promise<TestUser> {
+  const again = await signInAgain(u);
+  const { error } = await again.client.auth.mfa.challengeAndVerify({
+    factorId: u.factor!.id,
+    code: totp(u.factor!.secret),
+  });
+  if (error) throw new Error(`mfa verify failed: ${error.message}`);
+  const { data } = await again.client.auth.getSession();
+  return { ...again, accessToken: data.session!.access_token };
+}
+
+/** Moves a factor's first successful verification into the past (the tests cannot wait 24 hours). */
+export async function backdateFactor(factorId: string, interval = '2 days'): Promise<void> {
+  await db((c) =>
+    c.query(
+      `update auth.mfa_challenges set verified_at = now() - $1::interval where factor_id = $2 and verified_at is not null`,
+      [interval, factorId],
+    ),
+  );
+}
+
+/** Waits for a message to `to` in Mailpit whose subject matches. */
+export async function waitForMail(
+  to: string,
+  subject: RegExp,
+  ms = 15000,
+): Promise<string | undefined> {
+  const base = stackEnv().mailpitUrl || 'http://127.0.0.1:54424';
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    const list = (await (await fetch(`${base}/api/v1/messages`)).json()) as {
+      messages: { Subject: string; To: { Address: string }[] }[];
+    };
+    const m = list.messages.find(
+      (x) => x.To.some((t) => t.Address === to) && subject.test(x.Subject),
+    );
+    if (m) return m.Subject;
+    await sleep(500);
+  }
+  return undefined;
 }
 
 export function jwtPayload(token: string): Record<string, unknown> {

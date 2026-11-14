@@ -68,6 +68,10 @@ describe('database errors become plain-language API errors', () => {
     expect(
       fromDbError({ code: 'NL001', message: 'Confirm with your authenticator app' }),
     ).toMatchObject({ status: 403, code: 'mfa_required' });
+    expect(fromDbError({ code: 'NL003', message: 'wait 24 hours' })).toMatchObject({
+      status: 403,
+      code: 'mfa_factor_too_new',
+    });
     expect(fromDbError({ code: 'NL002', message: 'x' })).toMatchObject({
       status: 400,
       code: 'invalid_invitation',

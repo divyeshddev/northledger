@@ -517,3 +517,17 @@ Called with everything committed and the suites green. Verdict: **not complete**
 
 Rejected findings: none. Fable did not see the final edits after these fixes (it is not asked a third time).
 
+## Review 9 — MFA gate design (2026-11-14, after the owner's answers)
+
+Called before building the owner's chosen MFA fix. Fable was shown the design, **not the final code**. Summary: a factor-age rule is the right direction but the proposed wording ("a factor older than 24 hours exists") fails if a second factor is added beside the old one, so the rule must be "aal2 and no verified factor younger than 24 hours"; probe `auth.mfa_factors` before choosing the timestamp (a column that moves on every challenge would lock everyone out); a second narrow postgres-owned reader is needed and the catalog allowlist must be updated deliberately; ship as a ninth migration (migrations are immutable after the gate); test that an `aal1` session cannot add or remove a factor beside an existing one; check for an enrolment notification email and prove it; reword limitation 17 as "delayed, not closed"; pgTAP and the HTTP MFA test must change; tell the owner that the option they chose does not by itself stop a thief and state the cost; record the seven owner answers.
+
+| Advice | Resolution |
+|---|---|
+| "No young factor" wording | Built exactly so (`mfa_factor_state`); pgTAP covers old + new factor, 23 h vs 25 h, no factor, aal1 with an old factor |
+| Probe timestamps | `updated_at` moves on every challenge (probed, rejected); `created_at` is the enrolment start; `min(mfa_challenges.verified_at)` used |
+| aal1 enrol/unenrol | Probed: unenrol refused at aal1; a duplicate-name enrol was refused for an unrelated reason, so the stricter rule stays regardless |
+| Notification email | Enabled in `config.toml`; HTTP test reads it from Mailpit |
+| Tests flipped | HTTP test: enrol-then-transfer refused, refused after sign-out and fresh TOTP sign-in, allowed after backdating |
+| Tell the owner | Done in the hand-off: the thief can still wait a day; only the email makes the delay useful; a new Owner waits 24 h |
+| Record answers | D-63, OQ-3, STATUS |
+

@@ -3,12 +3,15 @@
 // member's token minted BEFORE the removal is replayed; MFA is enrolled for real.
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
+  backdateFactor,
   buildTwoTenants,
   createUser,
   inviteAndAccept,
   jwtPayload,
   signInAgain,
+  signInWithTotp,
   upgradeToAal2,
+  waitForMail,
   type TestUser,
   type World,
 } from './harness';
@@ -242,32 +245,59 @@ describe('a user in two workspaces: the database shows both, requests name one',
   });
 });
 
-describe('MFA (real TOTP enrolment)', () => {
+describe('MFA gate (real TOTP): an authenticator enrolled just now does not open it', () => {
   let owner: TestUser;
   let successor: TestUser;
-  it('transfer_ownership and close_workspace need an aal2 session', async () => {
+  let ws: string;
+
+  it('without any authenticator the gate refuses and says what to do', async () => {
     owner = await createUser('mfa-owner');
     successor = await createUser('mfa-next');
-    const ws = (await owner.client.rpc('create_workspace', { p_name: 'MFA Co' })).data as string;
+    ws = (await owner.client.rpc('create_workspace', { p_name: 'MFA Co' })).data as string;
     await owner.client.rpc('create_corporation', { p_workspace_id: ws, p_legal_name: 'MFA Corp' });
     await inviteAndAccept(owner, ws, successor, 'admin');
-
     expect(jwtPayload(owner.accessToken).aal).toBe('aal1');
+    const t = await owner.client.rpc('transfer_ownership', {
+      p_workspace_id: ws,
+      p_to_user_id: successor.id,
+    });
+    expect(t.error?.code).toBe('NL001');
+    expect(t.error?.message).toContain('Set up an authenticator');
+    expect((await owner.client.rpc('close_workspace', { p_workspace_id: ws })).error?.code).toBe(
+      'NL001',
+    );
+  });
+
+  it('THE ATTACK: a password session enrols its own authenticator and tries at once: refused (NL003)', async () => {
+    owner = await upgradeToAal2(owner);
+    expect(jwtPayload(owner.accessToken).aal).toBe('aal2');
+    const t = await owner.client.rpc('transfer_ownership', {
+      p_workspace_id: ws,
+      p_to_user_id: successor.id,
+    });
+    expect(t.error?.code).toBe('NL003');
+    expect((await owner.client.rpc('close_workspace', { p_workspace_id: ws })).error?.code).toBe(
+      'NL003',
+    );
+  });
+
+  it('signing out and back in with the new authenticator does not help either', async () => {
+    const again = await signInWithTotp(owner);
+    expect(jwtPayload(again.accessToken).aal).toBe('aal2');
     expect(
       (
-        await owner.client.rpc('transfer_ownership', {
+        await again.client.rpc('transfer_ownership', {
           p_workspace_id: ws,
           p_to_user_id: successor.id,
         })
       ).error?.code,
-    ).toBe('NL001');
-    expect((await owner.client.rpc('close_workspace', { p_workspace_id: ws })).error?.code).toBe(
-      'NL001',
-    );
+    ).toBe('NL003');
+  });
 
-    const upgraded = await upgradeToAal2(owner);
-    expect(jwtPayload(upgraded.accessToken).aal).toBe('aal2');
-    const r = await upgraded.client.rpc('transfer_ownership', {
+  it('once the authenticator is over 24 hours old, the same aal2 session passes', async () => {
+    await backdateFactor(owner.factor!.id);
+    const again = await signInWithTotp(owner);
+    const r = await again.client.rpc('transfer_ownership', {
       p_workspace_id: ws,
       p_to_user_id: successor.id,
     });
@@ -279,7 +309,13 @@ describe('MFA (real TOTP enrolment)', () => {
     expect(members.data?.find((m) => m.user_id === successor.id)?.role).toBe('owner');
     expect(members.data?.find((m) => m.user_id === owner.id)?.role).toBe('admin');
     // a fresh password sign-in is aal1 again: the privilege does not outlive the verified session
-    const again = await signInAgain(owner);
-    expect(jwtPayload(again.accessToken).aal).toBe('aal1');
+    expect(jwtPayload((await signInAgain(owner)).accessToken).aal).toBe('aal1');
+  });
+
+  it('the account holder is emailed when an authenticator is added (so the delay can be noticed)', async () => {
+    const u = await createUser('mfa-mail');
+    await upgradeToAal2(u);
+    const subject = await waitForMail(u.email, /verification method/i);
+    expect(subject, 'no MFA-enrolment notification email arrived in Mailpit').toBeDefined();
   });
 });

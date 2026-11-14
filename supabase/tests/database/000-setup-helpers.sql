@@ -51,6 +51,17 @@ begin
   perform set_config('request.jwt.claim.sub', '', true);
 end $$;
 
+-- A verified TOTP factor whose first successful verification was `p_age` ago (the MFA gate looks at that, not at the JWT alone).
+create or replace function tests.add_mfa_factor(p_user uuid, p_age interval default interval '2 days') returns uuid language plpgsql as $$
+declare v_id uuid := gen_random_uuid();
+begin
+  insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at, friendly_name)
+    values (v_id, p_user, 'totp', 'verified', now() - p_age, now() - p_age, 'test-' || substr(v_id::text, 1, 8));
+  insert into auth.mfa_challenges (id, factor_id, created_at, verified_at, ip_address)
+    values (gen_random_uuid(), v_id, now() - p_age, now() - p_age, '127.0.0.1');
+  return v_id;
+end $$;
+
 -- Two workspaces, five roles, one corporation-scoped Admin and Bookkeeper, one user in both workspaces:
 --   Workspace A: corporations A1, A2    Workspace B: corporation B1
 --   alice owner(all) · carol admin(all) · gus admin(A1 only) · dave bookkeeper(A1 only) · erin viewer(all)

@@ -121,6 +121,7 @@ select throws_ok($$select public.leave_workspace(tests.ws('A'))$$, '42501', null
 select throws_ok($$select public.transfer_ownership(tests.ws('A'), tests.u('frank'))$$, 'NL001', null, 'transfer_ownership needs an aal2 session');
 select throws_ok($$select public.close_workspace(tests.ws('A'))$$, 'NL001', null, 'close_workspace needs an aal2 session');
 select tests.logout();
+select tests.add_mfa_factor(tests.u('alice'));   -- verified two days ago
 select tests.login_as(tests.u('alice'), 'aal2');
 select throws_ok($$select public.transfer_ownership(tests.ws('A'), tests.u('mallory'))$$, 'P0002', null, 'ownership cannot be handed to a non-member');
 select lives_ok($$select public.transfer_ownership(tests.ws('A'), tests.u('frank'))$$, 'the owner transfers ownership with MFA');
@@ -130,6 +131,7 @@ select results_eq($$select role::text from public.workspace_members where worksp
 select results_eq($$select distinct role::text from public.corporation_members where user_id = tests.u('frank')$$, array['owner'], 'and the new owner''s corporation access carries the owner role');
 
 -- ── Write gates: closed workspace and lapsed subscription make the database read-only ───────────────────
+select tests.add_mfa_factor(tests.u('frank'));   -- verified two days ago
 select tests.login_as(tests.u('frank'), 'aal2');
 select lives_ok($$select public.create_document(tests.corp('A1'), 'before.pdf', 'application/pdf', 5)$$, 'before the gate a write works');
 select tests.logout();

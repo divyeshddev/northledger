@@ -45,7 +45,16 @@ export interface DbErrorLike {
 }
 
 /** Messages raised by our own SQL functions are written for people; only these SQLSTATEs may pass them through. */
-const PASS_THROUGH = new Set(['28000', '42501', '22023', '23505', '54000', 'NL001', 'NL002']);
+const PASS_THROUGH = new Set([
+  '28000',
+  '42501',
+  '22023',
+  '23505',
+  '54000',
+  'NL001',
+  'NL002',
+  'NL003',
+]);
 
 export function fromDbError(error: DbErrorLike): ApiProblem {
   const code = error.code ?? '';
@@ -65,6 +74,12 @@ export function fromDbError(error: DbErrorLike): ApiProblem {
         403,
         'mfa_required',
         message || 'Confirm with your authenticator app to do this.',
+      );
+    case 'NL003':
+      return new ApiProblem(
+        403,
+        'mfa_factor_too_new',
+        message || 'This is available 24 hours after an authenticator app is added.',
       );
     case 'NL002':
       return new ApiProblem(400, 'invalid_invitation', 'This invitation is not valid.');

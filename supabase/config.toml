@@ -256,6 +256,12 @@ otp_expiry = 3600
 # subject = "You have been invited"
 # content_path = "./supabase/templates/invite.html"
 
+# Security notification emails (an attacker who enrols an authenticator must not be able to do it silently).
+[auth.email.notification.mfa_factor_enrolled]
+enabled = true
+[auth.email.notification.password_changed]
+enabled = true
+
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]
 # enabled = true

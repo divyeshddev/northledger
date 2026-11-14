@@ -23,7 +23,7 @@
 |---|---|---|---|
 | OQ-1 | ⚑ Create the Supabase production/staging projects in `ca-central-1` and choose the plan (Pro + PITR add-on). Supabase region is probably not changeable later (docs silent) — confirm region before creating. | Yes, `ca-central-1`; create at the start of Phase 2 (stop gate 4: costs money). | Phase 2 |
 | OQ-2 | ✅ Answered: repository created (private GitHub repo `divyeshddev/northledger`). | — | — |
-| OQ-3 | ⚑ What may a **Viewer** see? Default drafted: business records and reports but **not** payroll, dividends, shareholder loan, bank balances, audit. | Keep conservative default; allow owner to grant extra categories per viewer later. | Phase 2 matrix |
+| OQ-3 | ✅ **Answered 2026-11-14: keep the conservative default** (D-63). Original question: ⚑ What may a **Viewer** see? Default drafted: business records and reports but **not** payroll, dividends, shareholder loan, bank balances, audit. | Keep conservative default; allow owner to grant extra categories per viewer later. | Phase 2 matrix |
 | OQ-4 | ⚑ Error monitoring data region: Sentry offers only US or EU (no Canada). Accept EU or US with strict scrubbing, or self-host/alternative? | Sentry **EU** with scrubbing, disclosed in the vendor register. | Phase 1 CI/monitoring |
 | OQ-5 | ⚑ Email: Resend has no Canadian region and stores account data in the US. Accept as a disclosed exception, or choose another provider? | Accept for transactional email only; no financial figures in bodies; disclose; re-evaluate before launch. | Phase 7 |
 | OQ-6 | ✅ Answered: unlock and relock (see owner answers above and DECISIONS D-7). | — | — |

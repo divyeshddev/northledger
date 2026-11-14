@@ -1,6 +1,6 @@
 # NorthLedger — Status
 
-**Phase 1 accepted by the owner on 2026-11-14** and merged to `main` (PR #1, `9c7b45e`). **Phase 2a accepted by the owner on 2026-11-14** (gate 2 passed). The owner replied "Accepted" to the hand-off without answering the individual decisions in "Owner decisions needed" below (D-59 (1), (2), (7), the MFA-enrolment hole, OQ-3, signed-URL policy, staging project, Google client); they stay open and are carried forward, not assumed approved. The branch is not yet merged to `main`.
+**Phase 1 accepted by the owner on 2026-11-14** and merged to `main` (PR #1, `9c7b45e`). **Phase 2a accepted by the owner on 2026-11-14** (gate 2 passed). The owner then answered every decision one by one (D-63): keep one role per member; team management all-corporation only; MFA gate = already-enrolled authenticator (built as a 24-hour factor-age rule, D-62, ninth migration); keep the conservative Viewer default; keep the storage read policy; the owner will create a staging Supabase project in `ca-central-1`; Google OAuth later with the real domain. The branch is not yet merged to `main`.
 
 **Last updated:** 2026-11-14 · **Phase:** 2a (Authentication and tenant security) · **Branch:** `phase-2a-auth-tenant-security` · **State:** built and verified locally; **OWNER STOP GATE 2** (cross-tenant results). Phase 2b has not started. **GitHub Actions run 43609774977 on the pushed branch: `verify`, `database` (pgTAP, types drift, all integration tests) and `e2e` all success.** Branch pushed for CI only; no PR opened.
 
@@ -22,9 +22,9 @@
 | Check | Result |
 |---|---|
 | `pnpm verify` (format, typecheck, lint, unit, build) | pass (domain 82, validation 9, web 20, design-tokens 55, api-client 2) |
-| `pnpm exec supabase db reset` then `pnpm test:db` (pgTAP) | 8 files, **323 assertions pass** on a fresh database |
+| `pnpm exec supabase db reset` then `pnpm test:db` (pgTAP) | 9 files, **337 assertions pass** on a fresh database (incl. 14 for the MFA gate) |
 | `pnpm check:db-types` | generated types match the schema |
-| `pnpm test:integration` | **48 HTTP tests** (Auth, PostgREST, Storage, Realtime, real TOTP, cross-tenant, removed member with a pre-removal token, matrix drift) + **21 API handler tests** pass |
+| `pnpm test:integration` | **52 HTTP tests** (Auth, PostgREST, Storage, Realtime, real TOTP, cross-tenant, removed member with a pre-removal token, matrix drift) + **21 API handler tests** pass |
 | `pnpm build` + `pnpm check:bundle` | no secret key material in 31 client files; the scan fails on a planted secret (checked) |
 | `pnpm test:e2e` | **145 pass** (3 consecutive local runs, and in CI minus screenshots): 7 real sign-in flows (password login, logout and redirect, sign-in audited, password reset by email from Mailpit, magic link, reused link, TOTP enrolment in the UI and TOTP step at login), axe (WCAG 2.2 A/AA) on public, signed-in and onboarding pages in both themes, mobile width, overlays, keyboard, CSP header and no CSP console violations |
 | Spikes 1 to 8 | run; results in DECISIONS D-50 to D-57 |
@@ -41,14 +41,9 @@ Screenshots: 108 in `apps/web/test-results/screens/` (git-ignored). I opened 8 d
 - Concurrency tests for racing membership changes; a manual screen-reader pass.
 - The pgTAP suite first ran during development before the second Fable consultation (stated in FABLE-REVIEWS Review 7); everything was re-run after the fixes.
 
-## Owner decisions needed
+## Owner decisions
 
-1. Confirm D-59 (1) no per-corporation lower role, (2) only all-corporation Owners/Admins manage the team, (7) MFA required to transfer ownership or close a workspace, and decide how to close the hole that a password-only session can enrol MFA and pass the gate (SECURITY-LIMITATIONS 17).
-2. OQ-3 Viewer visibility (conservative default shipped).
-3. Google OAuth client, and approval to create a Supabase staging project in `ca-central-1` to verify the hosted items above.
-4. Storage signed URLs: keep the read policy (members can mint long-lived URLs for files they may read) or drop it and mint only server-side (D-54).
-
-- **Carried from Phase 1 and still true:** nothing has been validated by a CPA or a lawyer (OQ-8, OQ-7, OQ-26); GST/HST rounding is a placeholder (D-47) and tax rules are untouched; brand name, domain, trademark and font licence text unchecked (OQ-16); the PDF (`@react-pdf/renderer`) and OpenAPI/client-generator spikes were not done (D-45); no Sentry, Vercel or Stripe resource exists; Expo was bundled but never run on a device (D-46); no manual screen-reader pass; the outstanding owner questions in `OPEN-QUESTIONS.md` remain.
+All Phase 2a decisions are answered (D-63). Still open for the owner: **the 24-hour MFA delay** (D-62: confirm the duration; a thief can still wait a day, and only the Supabase email tells the holder); creating the **staging Supabase project** in `ca-central-1` (then I verify the hosted-only items: function ownership, exposed schemas, JWT signing keys, Auth settings, the MFA-enrolled email); the Google OAuth client at domain time.
 
 ## Known defects / caveats
 

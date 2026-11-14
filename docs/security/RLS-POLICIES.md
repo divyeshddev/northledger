@@ -9,7 +9,7 @@
 3. **Helpers return `uuid[]`, evaluated once per statement.** Policies use `col = any (((select private.corporations_with('cap')))::uuid[])`. The Phase 0 spelling without the cast does not parse (D-51). `EXPLAIN` shows one InitPlan per helper and an index condition on the leading column.
 4. **Write capabilities are switched off by the database for read-only states.** A capability with `is_write` returns nothing when the workspace is `suspended` or `closed` or its entitlement is `lapsed` (`private.workspace_entitled`). Access-reducing capabilities (`member.remove*`, `security.revoke`, `billing.manage`, `workspace.close`) are not write-gated: removing a member always works.
 5. **`private.current_user_id()`** reads the verified claims (`request.jwt.claim.sub` / `request.jwt.claims`), like `auth.uid()`, and is used everywhere because the function-owner role has no USAGE on schema `auth`. A pgTAP test asserts they agree; PostgREST, Storage and Realtime all populate it (D-53 to D-55).
-6. **Definer functions run without row-level help.** `postgres` has BYPASSRLS, so **every definer function is owned by `nl_definer`** (NOLOGIN, no BYPASSRLS, no CREATE on any schema), which has least-privilege table grants and one `USING (true)` policy per table it touches. That policy gives no isolation by itself: each function authorizes explicitly in its body, pins `search_path = ''` and schema-qualifies names. The one exception, `private.verified_email_of` (owned by `postgres`, reads `auth.users`), is single-purpose and on the catalog allowlist. `nl_workflow` is reserved for workflow functions and guard triggers (D-52).
+6. **Definer functions run without row-level help.** `postgres` has BYPASSRLS, so **every definer function is owned by `nl_definer`** (NOLOGIN, no BYPASSRLS, no CREATE on any schema), which has least-privilege table grants and one `USING (true)` policy per table it touches. That policy gives no isolation by itself: each function authorizes explicitly in its body, pins `search_path = ''` and schema-qualifies names. The two exceptions, `private.verified_email_of` and `private.mfa_factor_state` (owned by `postgres`, single-purpose readers of `auth.*`), are on the catalog allowlist. `nl_workflow` is reserved for workflow functions and guard triggers (D-52).
 7. **Default privileges are revoked** (migration 1) and every grant is explicit per object (D-57).
 
 ## 2. Table classes and policies (deployed)
@@ -44,7 +44,7 @@ Callable by `authenticated` (all `SECURITY DEFINER`, owner `nl_definer`, no acto
 |---|---|---|
 | `create_workspace(name)` | any signed-in user (max 10 owned) | workspace, owner membership, free entitlement, audit |
 | `update_workspace(id, name, settings)` | rename: Owner; display settings: Owner, Admin | audit |
-| `close_workspace(id)` | Owner, needs `aal2` | status `closed` (read-only); never deletes records |
+| `close_workspace(id)` | Owner, needs `aal2` and an authenticator verified over 24 h ago (D-62) | status `closed` (read-only); never deletes records |
 | `create_corporation(...)` | Owner, Admin (all-scope) | inserts; the trigger grants every all-scope member |
 | `update_corporation_settings(id, patch)` | legal keys: `corporation.legal_settings`; `operating_name`/`settings`: `corporation.operational_settings`; unknown keys refused | audit with before/after |
 | `invite_member(ws, email, role, scope, corporation_ids)` | Owner: any non-owner role; Admin: Bookkeeper, Viewer; both all-scope | one pending per address (replacing one needs the right to remove that role); 256-bit token returned once, SHA-256 stored, 7-day expiry |
@@ -52,7 +52,7 @@ Callable by `authenticated` (all `SECURITY DEFINER`, owner `nl_definer`, no acto
 | `revoke_invitation(id)` | `member.remove` / `member.remove_limited` (not write-gated) | |
 | `change_member_role`, `set_member_scope` | role ceiling as for invitations; never self, never the owner | revokes the member's own pending invitations; role change cascades to `corporation_members` |
 | `remove_member`, `leave_workspace` | removal: ceiling, not write-gated; leaving: any non-owner | access rows deleted first, in the same transaction; invitations by or for the member revoked |
-| `transfer_ownership(ws, to_user)` | Owner, `aal2` | previous owner becomes Admin; one owner at all times |
+| `transfer_ownership(ws, to_user)` | Owner, `aal2` and an authenticator verified over 24 h ago (D-62) | previous owner becomes Admin; one owner at all times |
 | `create_document(corp, name, type, size, …)` | `document.write` | DB-generated path; idempotent on `client_request_id` |
 | `approve_support_access`, `revoke_support_access` | Owner (`security.manage`; revoke is `security.revoke`) | grants over 8 h refused by CHECK |
 

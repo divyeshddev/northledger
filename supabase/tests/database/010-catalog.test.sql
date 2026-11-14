@@ -100,8 +100,8 @@ select results_eq($$
   select (n.nspname || '.' || p.proname) collate "default" from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname in (select s from our_schemas) and p.prosecdef
     and pg_get_userbyid(p.proowner) not in ('nl_definer', 'nl_workflow') order by 1
-$$, array['private.verified_email_of'],
-  'the only definer function owned by postgres is private.verified_email_of (a single-purpose read of auth.users)');
+$$, array['private.mfa_factor_state', 'private.verified_email_of'],
+  'the only definer functions owned by postgres are the two single-purpose readers of auth.* (verified email, MFA factor age)');
 select is_empty($$
   select r.rolname::text from pg_roles r where r.rolname in ('nl_definer', 'nl_workflow') and (r.rolbypassrls or r.rolsuper or r.rolcanlogin)
 $$, 'nl_definer and nl_workflow are NOLOGIN, non-superuser and do not bypass RLS');
