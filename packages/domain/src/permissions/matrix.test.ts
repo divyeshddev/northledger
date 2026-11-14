@@ -13,7 +13,12 @@ import {
 
 describe('permission matrix', () => {
   it('only the owner can transfer ownership, close the workspace or manage billing and security', () => {
-    for (const c of ['ownership.transfer', 'workspace.close', 'billing.manage', 'security.manage'] as Capability[]) {
+    for (const c of [
+      'ownership.transfer',
+      'workspace.close',
+      'billing.manage',
+      'security.manage',
+    ] as Capability[]) {
       expect(CAPABILITIES[c].roles).toEqual(['owner']);
     }
   });
@@ -23,13 +28,23 @@ describe('permission matrix', () => {
   });
 
   it('Bookkeeper cannot change roles or settings', () => {
-    for (const c of ['member.manage', 'member.manage_limited', 'corporation.legal_settings', 'workspace.rename'] as Capability[]) {
+    for (const c of [
+      'member.manage',
+      'member.manage_limited',
+      'corporation.legal_settings',
+      'workspace.rename',
+    ] as Capability[]) {
       expect(roleHas('bookkeeper', c)).toBe(false);
     }
   });
 
   it('Admin cannot transfer ownership, delete the workspace or reach billing', () => {
-    for (const c of ['ownership.transfer', 'workspace.close', 'billing.manage', 'security.manage'] as Capability[]) {
+    for (const c of [
+      'ownership.transfer',
+      'workspace.close',
+      'billing.manage',
+      'security.manage',
+    ] as Capability[]) {
       expect(roleHas('admin', c)).toBe(false);
     }
   });
@@ -56,7 +71,13 @@ describe('permission matrix', () => {
   });
 
   it('access-reducing capabilities stay available when the workspace is read-only', () => {
-    for (const c of ['member.remove', 'member.remove_limited', 'security.revoke', 'billing.manage', 'workspace.close'] as Capability[]) {
+    for (const c of [
+      'member.remove',
+      'member.remove_limited',
+      'security.revoke',
+      'billing.manage',
+      'workspace.close',
+    ] as Capability[]) {
       expect(CAPABILITIES[c].write, c).toBe(false);
     }
     expect(removableRoles('owner')).toEqual(['admin', 'bookkeeper', 'accountant', 'viewer']);
@@ -75,7 +96,12 @@ describe('permission matrix', () => {
       .filter(([, v]) => !(v.roles as readonly string[]).includes('owner'))
       .map(([k]) => k)
       .sort();
-    expect(missing).toEqual(['expense.review', 'member.manage_limited', 'member.remove_limited', 'payroll.review']);
+    expect(missing).toEqual([
+      'expense.review',
+      'member.manage_limited',
+      'member.remove_limited',
+      'payroll.review',
+    ]);
     expect(MEMBER_ROLES).toHaveLength(5);
   });
 });

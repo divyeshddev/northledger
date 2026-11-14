@@ -46,24 +46,67 @@ function cap(
 export const CAPABILITIES = {
   // ── Workspace level ────────────────────────────────────────────────────────────────────
   'workspace.rename': cap([O], true, 'Rename the workspace', true),
-  'workspace.display_settings': cap([O, A], true, 'Workspace display settings (Admin: display only)', true),
-  'workspace.close': cap([O], false, 'Close the workspace (never deletes statutory records); allowed while read-only', true),
+  'workspace.display_settings': cap(
+    [O, A],
+    true,
+    'Workspace display settings (Admin: display only)',
+    true,
+  ),
+  'workspace.close': cap(
+    [O],
+    false,
+    'Close the workspace (never deletes statutory records); allowed while read-only',
+    true,
+  ),
   'ownership.transfer': cap([O], true, 'Transfer ownership (also needs MFA)', true),
-  'billing.manage': cap([O], false, 'Billing and subscription; allowed while read-only so a lapsed owner can resubscribe', true),
+  'billing.manage': cap(
+    [O],
+    false,
+    'Billing and subscription; allowed while read-only so a lapsed owner can resubscribe',
+    true,
+  ),
   'security.manage': cap([O], true, 'Security settings, support-access grants', true),
   'member.read': cap([O, A], false, 'See members and invitations', true),
   'member.manage': cap([O], true, 'Invite, change and remove any non-owner member', true),
   'member.manage_limited': cap([A], true, 'Invite and change Bookkeepers and Viewers only', true),
-  'member.remove': cap([O], false, 'Remove any non-owner member or revoke an invitation; allowed while read-only', true),
-  'member.remove_limited': cap([A], false, 'Remove Bookkeepers and Viewers or revoke their invitations; allowed while read-only', true),
-  'security.revoke': cap([O], false, 'Revoke a support-access grant; allowed while read-only', true),
+  'member.remove': cap(
+    [O],
+    false,
+    'Remove any non-owner member or revoke an invitation; allowed while read-only',
+    true,
+  ),
+  'member.remove_limited': cap(
+    [A],
+    false,
+    'Remove Bookkeepers and Viewers or revoke their invitations; allowed while read-only',
+    true,
+  ),
+  'security.revoke': cap(
+    [O],
+    false,
+    'Revoke a support-access grant; allowed while read-only',
+    true,
+  ),
   'corporation.create': cap([O, A], true, 'Create a corporation in the workspace', true),
-  'audit.read_workspace': cap([O, A], false, 'Audit rows that belong to no corporation (invitations, roles)', true),
+  'audit.read_workspace': cap(
+    [O, A],
+    false,
+    'Audit rows that belong to no corporation (invitations, roles)',
+    true,
+  ),
 
   // ── Corporation level ──────────────────────────────────────────────────────────────────
   'corporation.read': cap([O, A, B, C, V], false, 'See the corporation'),
-  'corporation.legal_settings': cap([O, A], true, 'Legal name, BN, fiscal year, GST method, registration'),
-  'corporation.operational_settings': cap([O, A], true, 'Categories, numbering formats and similar'),
+  'corporation.legal_settings': cap(
+    [O, A],
+    true,
+    'Legal name, BN, fiscal year, GST method, registration',
+  ),
+  'corporation.operational_settings': cap(
+    [O, A],
+    true,
+    'Categories, numbering formats and similar',
+  ),
   'audit.read': cap([O, A, C], false, 'Read the audit log of this corporation'),
   'document.read': cap([O, A, B, C, V], false, 'See documents that are not marked sensitive'),
   'document.read_sensitive': cap([O, A, B, C], false, 'See documents marked sensitive'),
@@ -108,7 +151,11 @@ export const CAPABILITIES = {
   'period.unlock': cap([O, C], true, 'Unlock a period (reason required, audited)'),
   'year.close': cap([O, C], true, 'Year-end close'),
   'opening_balance.write': cap([O, A, C], true, 'Set and edit opening balances'),
-  'report.read': cap([O, A, B, C], false, 'Reports (P&L, balance sheet, trial balance, GL, aging, GST)'),
+  'report.read': cap(
+    [O, A, B, C],
+    false,
+    'Reports (P&L, balance sheet, trial balance, GL, aging, GST)',
+  ),
   'report.read_limited': cap([O, A, B, C, V], false, 'Reports limited to non-sensitive categories'),
   'export.create': cap([O, A, B, C], false, 'Year-end package, CSV and PDF exports'),
   'task.read': cap([O, A, B, C, V], false, 'Tasks'),
@@ -131,7 +178,12 @@ export function capabilitiesOf(role: MemberRole): Capability[] {
 }
 
 /** Rows exactly as stored in `ref.role_capabilities`: (role, capability, is_write, workspace_level). */
-export function matrixRows(): { role: MemberRole; capability: Capability; isWrite: boolean; workspaceLevel: boolean }[] {
+export function matrixRows(): {
+  role: MemberRole;
+  capability: Capability;
+  isWrite: boolean;
+  workspaceLevel: boolean;
+}[] {
   return CAPABILITY_KEYS.flatMap((capability) =>
     CAPABILITIES[capability].roles.map((role) => ({
       role,
