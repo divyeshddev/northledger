@@ -2,7 +2,7 @@
 
 **Phase 1 accepted by the owner on 2026-11-14** and merged to `main` (PR #1, `9c7b45e`).
 
-**Last updated:** 2026-11-14 · **Phase:** 2a (Authentication and tenant security) · **Branch:** `phase-2a-auth-tenant-security` · **State:** built and verified locally; **OWNER STOP GATE 2** (cross-tenant results). Phase 2b has not started. CI status: see the hand-off report (the branch is pushed for CI only; no PR).
+**Last updated:** 2026-11-14 · **Phase:** 2a (Authentication and tenant security) · **Branch:** `phase-2a-auth-tenant-security` · **State:** built and verified locally; **OWNER STOP GATE 2** (cross-tenant results). Phase 2b has not started. **GitHub Actions run 43609774977 on the pushed branch: `verify`, `database` (pgTAP, types drift, all integration tests) and `e2e` all success.** Branch pushed for CI only; no PR opened.
 
 ## Owner decisions in force (carried from Phase 0; still true)
 
@@ -26,7 +26,7 @@
 | `pnpm check:db-types` | generated types match the schema |
 | `pnpm test:integration` | **48 HTTP tests** (Auth, PostgREST, Storage, Realtime, real TOTP, cross-tenant, removed member with a pre-removal token, matrix drift) + **21 API handler tests** pass |
 | `pnpm build` + `pnpm check:bundle` | no secret key material in 31 client files; the scan fails on a planted secret (checked) |
-| `pnpm test:e2e` | **145 pass**: 7 real sign-in flows (password login, logout and redirect, sign-in audited, password reset by email from Mailpit, magic link, reused link, TOTP enrolment in the UI and TOTP step at login), axe (WCAG 2.2 A/AA) on public, signed-in and onboarding pages in both themes, mobile width, overlays, keyboard, CSP header and no CSP console violations |
+| `pnpm test:e2e` | **145 pass** (3 consecutive local runs, and in CI minus screenshots): 7 real sign-in flows (password login, logout and redirect, sign-in audited, password reset by email from Mailpit, magic link, reused link, TOTP enrolment in the UI and TOTP step at login), axe (WCAG 2.2 A/AA) on public, signed-in and onboarding pages in both themes, mobile width, overlays, keyboard, CSP header and no CSP console violations |
 | Spikes 1 to 8 | run; results in DECISIONS D-50 to D-57 |
 | Browser pane | registered, confirmed by email, onboarded, viewed dashboard, team and security (QR renders under the CSP) at desktop, and mobile light |
 
@@ -34,7 +34,7 @@ Screenshots: 108 in `apps/web/test-results/screens/` (git-ignored). I opened 8 d
 
 ## Not done / not verified
 
-- **CI:** see the hand-off report for the GitHub Actions result of the new `database` and `e2e` jobs (they start a full local Supabase stack).
+- CI ran the E2E job's first attempt red on a real keyboard-accessibility defect (scrollable members table), fixed in the next commit; the CI run above is the green one.
 - **Nothing was run against a hosted Supabase project** (stop gate 4): hosted function ownership, exposed schemas, asymmetric JWT keys and Auth settings are unverified. Google OAuth is config-ready and untested. See `docs/security/SECURITY-LIMITATIONS.md`.
 - No Phase 2b work: no ledger, fiscal periods or posting functions. The guard pattern is proven on throw-away tables only. Ledger `EXPLAIN` is deferred to 2b.
 - Email delivery of invitations (Phase 7); document download audit; staff support request path; malware scanning.
