@@ -186,7 +186,7 @@ create table public.dividend_distributions (
   unique (corporation_id, id),
   check (payment_date >= declaration_date),
   check ((settlement_method = 'bank_account') = (settlement_bank_account_id is not null) or settlement_method is null and settlement_bank_account_id is null),
-  check ((status = 'declared') = (settlement_method is null) or status = 'cancelled')
+  check (status <> 'paid' or settlement_method is not null)
 );
 create unique index dividends_request_idx on public.dividend_distributions (corporation_id, client_request_id) where client_request_id is not null;
 create index dividends_list_idx on public.dividend_distributions (corporation_id, declaration_date desc);
