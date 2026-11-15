@@ -847,4 +847,7 @@ begin
     execute format('alter function %s owner to nl_workflow', r.sig);
   end loop;
 end $$;
+set role nl_workflow;
+grant execute on function private.payroll_totals(uuid, uuid) to postgres;
+reset role;
 revoke create on schema private, public, workflow, ledger from nl_workflow;

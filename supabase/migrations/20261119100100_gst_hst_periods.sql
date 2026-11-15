@@ -441,9 +441,16 @@ begin
   end if;
   if p_filed_on < p.period_end then raise exception 'A return cannot be filed before the period ends (%).', p.period_end using errcode = '22023'; end if;
   if p_filed_on > (pg_catalog.now() at time zone 'UTC')::date + 1 then raise exception 'The date filed is in the future.' using errcode = '22023'; end if;
-  if exists (select 1 from public.gst_hst_periods q where q.corporation_id = p_corporation_id and q.period_end < p.period_start and q.status = 'open') then
+  -- earlier periods that have activity must be recorded first (an empty earlier period does not hold up a later return)
+  if exists (select 1 from public.gst_hst_periods q where q.corporation_id = p_corporation_id and q.period_end < p.period_start and q.status = 'open'
+      and exists (select 1 from ledger.journal_lines l join ledger.journal_entries e on e.corporation_id = l.corporation_id and e.id = l.journal_entry_id
+                   where l.corporation_id = q.corporation_id and e.kind not in ('opening', 'closing') and e.source_type not in ('gst_hst_period', 'gst_hst_payment')
+                     and (l.gst_hst_period_id = q.id or (l.gst_hst_period_id is null and l.entry_date between q.period_start and q.period_end))
+                     and (l.tax_code is not null or exists (select 1 from ledger.accounts a where a.corporation_id = l.corporation_id and a.id = l.account_id
+                                                                 and a.system_key in ('gst_collected', 'itc_receivable'))))) then
     raise exception 'Record the earlier periods first (period ending %).', (select max(q.period_end) from public.gst_hst_periods q
-      where q.corporation_id = p_corporation_id and q.period_end < p.period_start and q.status = 'open') using errcode = '22023';
+      where q.corporation_id = p_corporation_id and q.period_end < p.period_start and q.status = 'open'
+        and exists (select 1 from ledger.journal_lines l where l.corporation_id = q.corporation_id and l.gst_hst_period_id = q.id)) using errcode = '22023';
   end if;
   -- lock order: fiscal months inside the period (date order), then the period row (posting takes the month first, then a share lock on the period)
   perform fp.id from ledger.fiscal_periods fp where fp.corporation_id = p_corporation_id and fp.period_start >= p.period_start and fp.period_end <= p.period_end
@@ -571,7 +578,8 @@ begin
   end loop;
 end $$;
 set role nl_workflow;
-grant execute on function ledger.stamp_gst_period() to postgres;
+grant execute on function ledger.stamp_gst_period(), private.gst_period_bounds(uuid, date), private.ensure_gst_period(uuid, date),
+  private.reporting_period_for(uuid, date), ledger.gst_hst_figures(uuid, uuid) to postgres;
 reset role;
 set role nl_definer;
 grant execute on function private.gst_period_start(text, date, integer, integer), private.fiscal_year_start_for(date, integer, integer) to nl_workflow;
