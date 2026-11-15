@@ -4324,6 +4324,28 @@ export type Database = {
           },
         ];
       };
+      feature_flag_lookup: {
+        Row: {
+          cpa_validated_on: string | null;
+          description: string;
+          enabled: boolean;
+          key: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          cpa_validated_on?: string | null;
+          description?: string | null;
+          enabled?: boolean | null;
+          key?: string | null;
+        };
+        Update: {
+          cpa_validated_on?: string | null;
+          description?: string | null;
+          enabled?: boolean | null;
+          key?: string | null;
+        };
+        Relationships: [];
+      };
       fiscal_period_list: {
         Row: {
           corporation_id: string;

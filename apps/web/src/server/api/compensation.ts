@@ -106,6 +106,8 @@ export interface LoadedWorksheet {
   source: 'snapshot' | 'live';
   /** A filed return whose attributed ledger totals no longer equal its snapshot (a defect to investigate, never a silent change). */
   liveDiffers: boolean;
+  /** False: Quick Method is recordkeeping-only, no estimate is calculated. */
+  quickEstimateEnabled: boolean;
 }
 
 /** The worksheet for one period: ledger figures (through the workflow read), the rules in force, and the domain arithmetic. */
@@ -140,7 +142,12 @@ export async function loadWorksheet(
   const cap = ref.rules.find((r) => r.rule_type === 'quick_method_credit_cap');
   const ruleVersions: RuleVersionRef[] = [];
   let quick: QuickInputs | undefined;
-  if (method === 'quick') {
+  // recordkeeping-only until a CPA has validated the Quick Method calculation (D-115): the flag is reference data
+  const flags = await rows(
+    ctx.supabase.from('feature_flag_lookup' as never).select('key, enabled'),
+  );
+  const estimateOn = flags.some((f) => f.key === 'quick_method_estimate' && f.enabled === true);
+  if (method === 'quick' && estimateOn) {
     const usedRates: QuickRate[] = ref.rates.map((r) => ({
       rateColumn: Number(r.rate_column),
       applicableRate: String(r.applicable_rate),
@@ -204,6 +211,7 @@ export async function loadWorksheet(
     method,
     source: filed ? 'snapshot' : 'live',
     liveDiffers,
+    quickEstimateEnabled: estimateOn,
   };
 }
 

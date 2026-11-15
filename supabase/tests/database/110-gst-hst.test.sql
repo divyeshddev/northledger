@@ -291,6 +291,10 @@ select is((select remittance_percent from ref.quick_method_rates where rate_colu
 select is((select count(*)::int from ref.quick_method_rates), 16, 'the services table has 4 columns x 4 rates');
 select is((select count(*)::int from ref.quick_method_rates where verification_status = 'verified'), 0, 'no Quick Method rate is marked verified: they were read through a fetch helper');
 
+-- ── 7a2. the Quick Method estimate is off until a CPA validation date is recorded (D-115) ──────────────────────────────────
+select is((select enabled from ref.feature_flags where key = 'quick_method_estimate'), false, 'the Quick Method estimate flag is off by default');
+select throws_ok($$update ref.feature_flags set enabled = true where key = 'quick_method_estimate'$$, '23514', null, 'it cannot be switched on without a CPA validation date');
+
 -- ── 7c. a change of registration re-cuts empty open periods and refuses to move one with activity ─────────────────────────
 insert into public.corporations (id, workspace_id, legal_name, fiscal_year_end_month, fiscal_year_end_day) values (tests.corp('RC'), tests.ws('A'), 'Recut', 12, 31);
 insert into public.corporation_gst_registrations (workspace_id, corporation_id, registered, gst_hst_number, filing_frequency, effective_from)

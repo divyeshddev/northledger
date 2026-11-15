@@ -44,6 +44,7 @@ interface PeriodDetail {
   worksheet: WorksheetData;
   source: 'snapshot' | 'live';
   liveDiffers: boolean;
+  quickEstimateEnabled: boolean;
 }
 interface Line {
   entryDate: string;
@@ -326,6 +327,13 @@ export function Worksheet({ periodId }: { periodId: string }) {
               numbers.
             </p>
 
+            {d.method === 'quick' && !d.quickEstimateEnabled ? (
+              <Alert tone="info" role="status">
+                Quick Method is in recordkeeping-only mode. NorthLedger shows what you collected and
+                your revenue, and records the remittance you enter from your return. It does not
+                estimate the remittance, because that calculation has not been validated by a CPA.
+              </Alert>
+            ) : null}
             {w.quick ? (
               <section className="flex flex-col gap-3" aria-label="Quick Method estimate">
                 <h2 className="t-section-title">Quick Method estimate</h2>
@@ -518,7 +526,11 @@ export function Worksheet({ periodId }: { periodId: string }) {
                 label="Quick Method remittance from your return *"
                 required
                 inputMode="decimal"
-                hint={`Enter the amount from your return, before credits on capital purchases. It is not pre-filled: what you type is what is recorded. NorthLedger's estimate is ${w.quick?.estimatedRemittance ?? 'not available'}, from rates that no person has verified; a difference is allowed.`}
+                hint={
+                  w.quick
+                    ? `Enter the amount from your return, before credits on capital purchases. It is not pre-filled: what you type is what is recorded. NorthLedger's estimate is ${w.quick.estimatedRemittance ?? 'not available'}, from rates that no person has verified; a difference is allowed.`
+                    : 'Enter the amount from your return, before credits on capital purchases. Nothing is calculated for you: what you type is what is recorded.'
+                }
                 error={action.fields.quickRemittance}
               />
             ) : null}

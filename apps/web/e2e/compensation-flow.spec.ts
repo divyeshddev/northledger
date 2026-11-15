@@ -187,7 +187,7 @@ test('a GST/HST period is worked out from the books, recorded as filed, and lock
   await bothThemes(page, 'year-end-checklist');
 });
 
-test('Quick Method: the estimate is shown but never pre-filled, and the recorded figure leads once filed', async ({
+test('Quick Method is recordkeeping-only: nothing is estimated, the person enters the remittance, and it leads once filed', async ({
   page,
 }) => {
   test.setTimeout(240_000);
@@ -195,27 +195,22 @@ test('Quick Method: the estimate is shown but never pre-filled, and the recorded
   await page.context().addCookies(quick.cookies);
   await page.goto('/gst-hst');
   await page.getByRole('link', { name: new RegExp(`^${quick.q1Start} to`) }).click();
-  await expect(page.getByRole('heading', { name: 'Quick Method estimate' })).toBeVisible();
-  // 8.8% of 3,390.00 (revenue 3,000.00 + 390.00 tax) = 298.32, less 1% of 3,390.00 = 33.90: 264.42
-  await expect(
-    page.getByRole('row', { name: /Estimated remittance before credits/ }),
-  ).toContainText('264.42');
-  await expect(page.getByText(/No CPA has validated the Quick Method figures/)).toBeVisible();
+  await expect(page.getByText(/recordkeeping-only mode/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Quick Method estimate' })).toHaveCount(0);
+  await expect(page.getByRole('row', { name: /^GST\/HST collected/ })).toContainText('390.00');
+  await expect(page.getByText(/not available/).first()).toBeVisible(); // the net tax estimate is not calculated
   await page.getByRole('button', { name: 'Record this return as filed' }).click();
   const field = page.getByLabel('Quick Method remittance from your return *');
-  await expect(field).toHaveValue(''); // the estimate is not pre-filled: a person types the figure from the return
-  await expect(page.getByText(/estimate is 264\.42/)).toBeVisible();
+  await expect(field).toHaveValue('');
+  await expect(page.getByText(/Nothing is calculated for you/)).toBeVisible();
   await page.getByLabel('Date filed *').fill(quick.today);
   await field.fill('250.00');
   await page.getByRole('button', { name: 'Record as filed' }).click();
   await expect(
     page.getByText(/These are the figures recorded when the return was filed/),
   ).toBeVisible();
-  // once filed, the recorded amount leads and the estimate is labelled as the estimate at the time
   await expect(
     page.getByRole('row', { name: /^Net tax as recorded in NorthLedger when filed/ }),
   ).toContainText('250.00');
-  await expect(page.getByText('Estimate when filed')).toBeVisible();
-  await expect(page.getByText(/the estimate at the time was/)).toBeVisible();
   await bothThemes(page, 'gst-worksheet-quick-filed');
 });

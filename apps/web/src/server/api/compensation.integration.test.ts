@@ -1,7 +1,8 @@
 // @vitest-environment node
 // Phase 5 API against the real local stack, through the real route handlers: payroll recordkeeping, dividends, GST/HST worksheet,
 // filing and payments, period locks, the year-end checklist and the advisories; roles, validation and tenants for every resource.
-import { beforeAll, describe, expect, it } from 'vitest';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { call, createUser, type CallOptions, type TestUser } from '@/test/api-harness';
 import type { RouteHandler } from '@/server/api/guards';
 import { POST as createWorkspace } from '@/app/api/v1/workspaces/route';
@@ -152,6 +153,20 @@ async function setup() {
   }
 }
 beforeAll(setup, 240_000);
+afterAll(() => setQuickFlag(false)); // leave the shared database in its default state
+
+async function setQuickFlag(on: boolean) {
+  const c = new pg.Client({ connectionString: process.env.NL_DB_URL });
+  await c.connect();
+  try {
+    await c.query(
+      `update ref.feature_flags set enabled = $1, cpa_validated_on = case when $1 then current_date end where key = 'quick_method_estimate'`,
+      [on],
+    );
+  } finally {
+    await c.end();
+  }
+}
 
 let bankId: string,
   holderId: string,
@@ -758,6 +773,13 @@ describe('GST/HST: worksheet, filing, payments', () => {
     const pq = periods.find((p) => p.periodStart === iso(q1))!.id;
     const ws = (await as(alice, getPeriod, { ...C(corpQ), periodId: pq })).json;
     expect(ws.method).toBe('quick');
+    // recordkeeping-only by default (D-115): nothing is estimated until the flag is switched on after a CPA signs
+    expect(ws.quickEstimateEnabled).toBe(false);
+    expect(ws.worksheet.quick).toBeNull();
+    await setQuickFlag(true);
+    const on = (await as(alice, getPeriod, { ...C(corpQ), periodId: pq })).json;
+    expect(on.quickEstimateEnabled).toBe(true);
+    Object.assign(ws, on);
     expect(ws.worksheet.quick.available).toBe(true);
     expect(ws.worksheet.quick.taxIncludedTotal).toBe('1130.00');
     expect(ws.worksheet.quick.grossRemittance).toBe('99.44'); // 8.8% of 1,130.00 (Ontario column, HST 13%)
