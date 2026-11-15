@@ -581,7 +581,6 @@ set role nl_workflow;
 grant execute on function ledger.stamp_gst_period(), private.gst_period_bounds(uuid, date), private.ensure_gst_period(uuid, date),
   private.reporting_period_for(uuid, date), ledger.gst_hst_figures(uuid, uuid) to postgres;
 reset role;
-set role nl_definer;
-grant execute on function private.gst_period_start(text, date, integer, integer), private.fiscal_year_start_for(date, integer, integer) to nl_workflow;
-reset role;
+grant execute on function private.gst_period_start(text, date, integer, integer), private.fiscal_year_start_for(date, integer, integer),
+  private.year_end_in(integer, integer, integer) to nl_workflow;
 revoke create on schema private, public, workflow, ledger from nl_workflow;

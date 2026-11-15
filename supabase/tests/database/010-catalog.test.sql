@@ -112,18 +112,23 @@ select results_eq($$select fn collate "default" from callable where auth order b
   'public.update_corporation_settings', 'public.update_document', 'public.update_workspace'
 ], 'the functions callable by authenticated are exactly the allowlist (policy helpers + user RPCs)');
 select results_eq($$select fn collate "default" from callable where svc order by 1$$, array[
-  'workflow.advance_contract_recurrence', 'workflow.allocate_payment', 'workflow.apply_credit_note', 'workflow.attach_expense_receipt', 'workflow.bulk_categorize_expenses',
-  'workflow.close_fiscal_year', 'workflow.create_account', 'workflow.delete_expense_draft',
-  'workflow.delete_invoice_draft', 'workflow.delete_mileage_log', 'workflow.finalize_document', 'workflow.generate_fiscal_year',
-  'workflow.issue_credit_note', 'workflow.issue_invoice', 'workflow.lock_period',
-  'workflow.log_auth_event', 'workflow.mark_invoice_sent', 'workflow.pay_expense',
+  'workflow.advance_contract_recurrence', 'workflow.advisory_facts', 'workflow.allocate_payment', 'workflow.apply_credit_note',
+  'workflow.approve_payroll_run', 'workflow.attach_expense_receipt', 'workflow.bulk_categorize_expenses', 'workflow.cancel_dividend',
+  'workflow.close_fiscal_year', 'workflow.create_account', 'workflow.declare_dividend', 'workflow.delete_expense_draft',
+  'workflow.delete_invoice_draft', 'workflow.delete_mileage_log', 'workflow.delete_payroll_run_draft', 'workflow.file_gst_hst_period',
+  'workflow.finalize_document', 'workflow.generate_fiscal_year', 'workflow.generate_gst_hst_periods', 'workflow.gst_hst_period_lines',
+  'workflow.gst_hst_threshold_data', 'workflow.gst_hst_worksheet_data', 'workflow.issue_credit_note', 'workflow.issue_invoice',
+  'workflow.lock_period', 'workflow.log_auth_event', 'workflow.mark_invoice_sent', 'workflow.pay_expense', 'workflow.pay_payroll_run',
   'workflow.post_adjustment', 'workflow.post_expense', 'workflow.post_opening_balances', 'workflow.rate_limit_hit', 'workflow.record_bank_transfer',
-  'workflow.record_other_income', 'workflow.record_payment', 'workflow.refund_unapplied', 'workflow.reimburse_mileage', 'workflow.relock_period',
-  'workflow.reopen_fiscal_year', 'workflow.review_expense', 'workflow.review_write_off', 'workflow.save_credit_note_draft',
-  'workflow.save_expense_category', 'workflow.save_expense_draft', 'workflow.save_invoice_draft', 'workflow.save_mileage_log', 'workflow.save_vehicle',
-  'workflow.shareholder_loan_action', 'workflow.unlock_period', 'workflow.update_account',
-  'workflow.void_expense', 'workflow.void_invoice', 'workflow.void_payment', 'workflow.write_off_invoice'
-], 'the functions callable by service_role are exactly the allowlisted workflow functions (2a: 3, 2b: 6, Phase 4: 35)');
+  'workflow.record_gst_hst_payment', 'workflow.record_other_income', 'workflow.record_payment', 'workflow.record_payroll_remittance',
+  'workflow.refund_unapplied', 'workflow.reimburse_mileage', 'workflow.relock_period', 'workflow.reopen_fiscal_year', 'workflow.reverse_payroll_run',
+  'workflow.review_employee_ei', 'workflow.review_expense', 'workflow.review_payroll_run', 'workflow.review_write_off',
+  'workflow.save_credit_note_draft', 'workflow.save_employee', 'workflow.save_expense_category', 'workflow.save_expense_draft',
+  'workflow.save_invoice_draft', 'workflow.save_mileage_log', 'workflow.save_payroll_profile', 'workflow.save_payroll_run', 'workflow.save_vehicle',
+  'workflow.settle_dividend', 'workflow.shareholder_loan_action', 'workflow.unlock_period', 'workflow.update_account',
+  'workflow.update_dividend_records', 'workflow.void_expense', 'workflow.void_invoice', 'workflow.void_payment', 'workflow.write_off_invoice',
+  'workflow.year_end_checklist'
+], 'the functions callable by service_role are exactly the allowlisted workflow functions (2a: 3, 2b: 6, Phase 4: 35, Phase 5: 22)');
 select is_empty($$
   select c.fn from callable c join pg_proc p on p.oid = c.oid
   where c.auth and exists (select 1 from unnest(p.proargnames) a where a ilike '%actor%')
@@ -278,7 +283,7 @@ select is_empty($$
      or has_function_privilege('service_role', s.verifier::oid, 'execute')
 $$, 'every registered source_type has a verifier with the agreed signature that no API role can execute');
 select results_eq($$select source_type::text collate "default" from ledger.posting_sources order by 1$$,
-  array['bank_transfer','credit_note','credit_note_application','expense','expense_payment','fiscal_year_closing','invoice','invoice_write_off','mileage_reimbursement','opening_balance_set','other_income','payment','payment_allocation','refund','shareholder_loan_transaction'], 'the registry holds exactly the sources registered by migrations (2b: the year-end close; Phase 4: invoices, credit notes, payments, expenses, bill payments, other income, transfers, shareholder loan)');
+  array['bank_transfer','credit_note','credit_note_application','dividend','expense','expense_payment','fiscal_year_closing','gst_hst_payment','gst_hst_period','invoice','invoice_write_off','mileage_reimbursement','opening_balance_set','other_income','payment','payment_allocation','payroll_remittance','payroll_run','refund','shareholder_loan_transaction'], 'the registry holds exactly the sources registered by migrations (2b: the year-end close; Phase 4: invoices, credit notes, payments, expenses, bill payments, other income, transfers, shareholder loan; Phase 5: payroll runs, payroll remittances, dividends, GST/HST returns and payments)');
 -- the only columns nl_workflow may update on the structural ledger tables (status moves; never dates or identity)
 select results_eq($$
   select (c.relname::text || '.' || a.attname::text) collate "default"
