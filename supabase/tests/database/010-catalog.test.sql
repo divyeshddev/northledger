@@ -1,7 +1,7 @@
 -- Catalog tests: the shape of the database, not its data. These fail the build when a new table, function,
 -- view or default privilege weakens the security model (docs/security/RLS-POLICIES.md §6, TENANT-ISOLATION §4).
 begin;
-select plan(36);
+select plan(49);
 
 -- Schemas that hold our objects. (auth, storage, extensions, realtime, graphql, vault belong to Supabase.)
 create temp table our_schemas(s text) on commit drop;
@@ -40,22 +40,49 @@ select is_empty($$
          or has_any_column_privilege('service_role', c.oid, 'select, insert, update, references'))
 $$, 'service_role has no privilege on any table or view in our schemas');
 
--- 5. authenticated: SELECT only (plus two own-row column updates); nothing else, ever -------------------------
+-- 5. authenticated: SELECT only, plus the column-level writes of the Phase 3 business tables (listed exactly) ------
 select is_empty($$
   select c.oid::regclass::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where c.relkind in ('r', 'p', 'v') and n.nspname in (select s from our_schemas)
-    and has_table_privilege('authenticated', c.oid, 'insert, update, delete, truncate, references, trigger')
-$$, 'authenticated has no table-level INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER anywhere');
+    and has_table_privilege('authenticated', c.oid, 'insert, update, truncate, references, trigger')
+$$, 'authenticated has no table-level INSERT/UPDATE/TRUNCATE/REFERENCES/TRIGGER anywhere');
 select results_eq($$
-  select (c.relname::text || '.' || a.attname::text) collate "default"
+  select c.relname::text collate "default" from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  where c.relkind in ('r', 'p') and n.nspname in (select s from our_schemas)
+    and has_table_privilege('authenticated', c.oid, 'delete') order by 1
+$$, array['client_contacts', 'client_documents', 'contract_documents', 'time_entries'],
+  'the only tables authenticated may DELETE from are contacts, document links and time entries (never financial rows)');
+select results_eq($$
+  select x from (select (c.relname::text || '.' || a.attname::text) collate "default" as x
   from pg_class c join pg_namespace n on n.oid = c.relnamespace
   join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
   where n.nspname in (select s from our_schemas) and c.relkind in ('r', 'p')
     and (has_column_privilege('authenticated', c.oid, a.attnum, 'update')
-         or has_column_privilege('authenticated', c.oid, a.attnum, 'insert'))
-  order by 1
-$$, array['notifications.read_at', 'profiles.full_name', 'profiles.locale', 'profiles.timezone'],
-  'the only writable columns for authenticated are the user''s own profile fields and notification read_at');
+         or has_column_privilege('authenticated', c.oid, a.attnum, 'insert'))) q order by x
+$$, array['bank_accounts.account_type', 'bank_accounts.corporation_id', 'bank_accounts.currency',
+'bank_accounts.institution', 'bank_accounts.last_four', 'bank_accounts.name', 'bank_accounts.status',
+'client_contacts.client_id', 'client_contacts.corporation_id', 'client_contacts.email',
+'client_contacts.is_primary', 'client_contacts.name', 'client_contacts.phone', 'client_contacts.position',
+'client_documents.client_id', 'client_documents.corporation_id', 'client_documents.document_id',
+'clients.billing_address_line1', 'clients.billing_address_line2', 'clients.billing_city',
+'clients.billing_country', 'clients.billing_postal_code', 'clients.billing_region', 'clients.company_name',
+'clients.corporation_id', 'clients.currency', 'clients.email', 'clients.is_non_resident', 'clients.name',
+'clients.notes', 'clients.payment_terms_days', 'clients.phone', 'clients.province_for_tax', 'clients.status',
+'clients.tax_identifier', 'clients.website', 'contract_documents.contract_id',
+'contract_documents.corporation_id', 'contract_documents.document_id', 'contracts.billing_frequency',
+'contracts.billing_model', 'contracts.client_id', 'contracts.contract_number', 'contracts.contract_type',
+'contracts.corporation_id', 'contracts.currency', 'contracts.daily_rate', 'contracts.description',
+'contracts.end_date', 'contracts.expected_hours', 'contracts.fixed_amount', 'contracts.hourly_rate',
+'contracts.monthly_retainer', 'contracts.payment_terms_days', 'contracts.recurring_cadence',
+'contracts.recurring_interval_days', 'contracts.recurring_next_date', 'contracts.renewal_reminder_days',
+'contracts.start_date', 'contracts.status', 'contracts.title', 'notifications.read_at', 'profiles.full_name',
+'profiles.locale', 'profiles.timezone', 'shareholders.corporation_id', 'shareholders.name',
+'shareholders.status', 'suppliers.corporation_id', 'suppliers.email', 'suppliers.name', 'suppliers.notes',
+'suppliers.phone', 'suppliers.status', 'suppliers.tax_number', 'suppliers.website',
+'time_entries.client_request_id', 'time_entries.contract_id', 'time_entries.corporation_id',
+'time_entries.description', 'time_entries.entry_date', 'time_entries.is_billable', 'time_entries.quantity',
+'time_entries.unit'],
+  'the writable columns for authenticated are exactly: own profile fields, notification read_at and the listed business-record columns (never workspace_id, created_by, status of time, ids)');
 select is_empty($$
   select 'invitations.token_hash' where has_column_privilege('authenticated', 'public.invitations', 'token_hash', 'select')
 $$, 'invitations.token_hash is not readable by authenticated');
@@ -80,7 +107,9 @@ select results_eq($$select fn collate "default" from callable where auth order b
   'public.accept_invitation', 'public.approve_support_access', 'public.change_member_role', 'public.close_workspace',
   'public.create_corporation', 'public.create_document', 'public.create_workspace', 'public.invite_member',
   'public.leave_workspace', 'public.remove_member', 'public.revoke_invitation', 'public.revoke_support_access',
-  'public.set_member_scope', 'public.transfer_ownership', 'public.update_corporation_settings', 'public.update_workspace'
+  'public.save_opening_balances', 'public.set_gst_method', 'public.set_gst_registration', 'public.set_member_scope',
+  'public.set_onboarding_step', 'public.set_payroll_settings', 'public.set_shareholding', 'public.transfer_ownership',
+  'public.update_corporation_settings', 'public.update_document', 'public.update_workspace'
 ], 'the functions callable by authenticated are exactly the allowlist (policy helpers + user RPCs)');
 select results_eq($$select fn collate "default" from callable where svc order by 1$$, array[
   'workflow.close_fiscal_year', 'workflow.finalize_document', 'workflow.generate_fiscal_year', 'workflow.lock_period',
@@ -165,7 +194,14 @@ select is_empty($$
     ('audit.audit_logs', 'workspace_id'), ('audit.audit_logs', 'corporation_id'), ('audit.audit_logs', 'actor_user_id'),
     ('ledger.accounts', 'corporation_id'), ('ledger.fiscal_years', 'corporation_id'), ('ledger.fiscal_periods', 'corporation_id'),
     ('ledger.period_lock_events', 'corporation_id'), ('ledger.fiscal_year_closings', 'corporation_id'),
-    ('ledger.journal_entries', 'corporation_id'), ('ledger.journal_lines', 'corporation_id'))
+    ('ledger.journal_entries', 'corporation_id'), ('ledger.journal_lines', 'corporation_id'),
+    ('public.clients', 'corporation_id'), ('public.client_contacts', 'corporation_id'), ('public.contracts', 'corporation_id'),
+    ('public.suppliers', 'corporation_id'), ('public.time_entries', 'corporation_id'), ('public.shareholders', 'corporation_id'),
+    ('public.shareholdings', 'corporation_id'), ('public.bank_accounts', 'corporation_id'),
+    ('public.corporation_gst_registrations', 'corporation_id'), ('public.corporation_gst_methods', 'corporation_id'),
+    ('public.corporation_payroll_settings', 'corporation_id'), ('public.client_documents', 'corporation_id'),
+    ('public.contract_documents', 'corporation_id'), ('public.opening_balance_sets', 'corporation_id'),
+    ('public.opening_balance_lines', 'corporation_id'))
   select tbl || '.' || col from needs n where not exists (
     select 1 from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = i.indkey[0]
     where i.indrelid = n.tbl::regclass and a.attname = n.col)
@@ -250,6 +286,91 @@ select is_empty($$
   select g.tgrelid::regclass::text || '.' || g.tgname from pg_trigger g join pg_class c on c.oid = g.tgrelid
   where c.relnamespace = 'ledger'::regnamespace and not g.tgisinternal and g.tgenabled <> 'O'
 $$, 'every trigger on every ledger table is enabled (a disabled immutability or balance trigger fails the build)');
+
+-- 14. Phase 3: the period guard registry (Fable Review 12/13) -------------------------------------------------------------
+-- A "dated posting source" is a table whose ref.table_classes row names its posting date column. Every such table must carry
+-- private.guard_period_locked on exactly that column, and every `draftable` (financial source) table must name one. time_entries
+-- is deliberately absent: time is not a posting source and an edit to unbilled time in a locked month must stay possible (D-79).
+create function pg_temp.unguarded_posting_tables() returns setof text language sql as $f$
+  select t.table_name::text from ref.table_classes t
+  where t.posting_date_column is not null
+    and not exists (
+      select 1 from pg_trigger g
+      where g.tgrelid = t.table_name::regclass and not g.tgisinternal
+        and g.tgfoid = 'private.guard_period_locked'::regproc
+        and (string_to_array(encode(g.tgargs, 'escape'), '\000'))[1] = t.posting_date_column)
+$f$;
+select is_empty($$select pg_temp.unguarded_posting_tables()$$,
+  'every dated posting source named in the registry carries private.guard_period_locked on its date column');
+select is_empty($$
+  select t.table_name from ref.table_classes t where t.class = 'draftable' and t.posting_date_column is null
+$$, 'every draftable (financial source) table names its posting date column in the registry');
+select isnt_empty($$select 1 from ref.table_classes where posting_date_column is not null$$,
+  'the registry is not vacuous: opening_balance_sets is the first dated posting source');
+-- the check can fail: a registered table WITHOUT the guard is found, a guarded one is not
+create table public.zz_dated (id uuid primary key, corporation_id uuid, issue_date date);
+insert into ref.table_classes (table_name, class, posting_date_column) values ('public.zz_dated', 'draftable', 'issue_date');
+select results_eq($$select pg_temp.unguarded_posting_tables()$$, array['public.zz_dated'],
+  'a dated table registered without the period guard is caught by the check (the check can fail)');
+create trigger zz_guard before insert or update on public.zz_dated
+  for each row execute function private.guard_period_locked('issue_date');
+select is_empty($$select pg_temp.unguarded_posting_tables()$$, 'and passes once the guard is attached');
+create trigger zz_guard2 before insert on public.zz_dated for each row execute function private.guard_period_locked('id');
+update ref.table_classes set posting_date_column = 'corporation_id' where table_name = 'public.zz_dated';
+select results_eq($$select pg_temp.unguarded_posting_tables()$$, array['public.zz_dated'],
+  'a guard on a different column than the registered one does not count');
+delete from ref.table_classes where table_name = 'public.zz_dated';
+drop table public.zz_dated;
+
+-- 15. Phase 3: every tenant table keeps the composite tenant keys and guards -------------------------------------------------
+select is_empty($$
+  select c.oid::regclass::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  where c.relkind = 'r' and n.nspname in ('public', 'ledger') and c.relname <> 'corporations'
+    and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'corporation_id' and not a.attisdropped)
+    and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'workspace_id' and not a.attisdropped)
+    and not exists (
+      select 1 from pg_constraint k
+      where k.conrelid = c.oid and k.contype = 'f' and k.confrelid = 'public.corporations'::regclass
+        and (select array_agg(a.attname::text order by a.attname) from pg_attribute a
+             where a.attrelid = c.oid and a.attnum = any (k.conkey)) = array['corporation_id', 'workspace_id'])
+$$, 'every table with workspace_id and corporation_id has the composite foreign key (workspace_id, corporation_id) to corporations');
+select is_empty($$
+  select t.table_name from ref.table_classes t
+  where t.class in ('tenant_business', 'draftable') and t.table_name like 'public.%'
+    and not exists (select 1 from pg_trigger g where g.tgrelid = t.table_name::regclass and not g.tgisinternal
+                    and g.tgfoid = 'private.reject_tenant_column_change'::regproc)
+$$, 'every tenant business table refuses a change of workspace_id, corporation_id or id');
+select is_empty($$
+  select c.relname::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  where c.relkind = 'r' and n.nspname = 'public' and c.relname not in ('profiles', 'notifications')
+    and (has_any_column_privilege('authenticated', c.oid, 'insert') or has_any_column_privilege('authenticated', c.oid, 'update')
+         or has_table_privilege('authenticated', c.oid, 'delete'))
+    and (not exists (select 1 from pg_trigger g where g.tgrelid = c.oid and not g.tgisinternal and g.tgfoid = 'private.audit_row'::regproc)
+      or not exists (select 1 from pg_trigger g where g.tgrelid = c.oid and not g.tgisinternal and g.tgfoid = 'private.stamp_actor'::regproc)
+      or not exists (select 1 from pg_trigger g where g.tgrelid = c.oid and not g.tgisinternal
+                     and g.tgfoid = 'private.set_workspace_from_corporation'::regproc))
+$$, 'every table authenticated can write is audited, actor-stamped and gets its workspace_id from the corporation');
+select is_empty($$
+  select c.relname::text || ':' || cmd.k from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  cross join (values ('insert'), ('update'), ('delete')) cmd(k)
+  where c.relkind = 'r' and n.nspname = 'public' and c.relname not in ('profiles', 'notifications')
+    and ((cmd.k = 'insert' and has_any_column_privilege('authenticated', c.oid, 'insert'))
+      or (cmd.k = 'update' and has_any_column_privilege('authenticated', c.oid, 'update'))
+      or (cmd.k = 'delete' and has_table_privilege('authenticated', c.oid, 'delete')))
+    and not exists (select 1 from pg_policy p where p.polrelid = c.oid and p.polcmd = case cmd.k when 'insert' then 'a' when 'update' then 'w' else 'd' end
+                    and (cmd.k = 'delete' or p.polwithcheck is not null) and 'authenticated'::regrole::oid = any (p.polroles))
+$$, 'every write privilege of authenticated on a business table has its RLS policy (with a WITH CHECK for insert and update)');
+select is_empty($$
+  select t.table_name from ref.table_classes t
+  where t.table_name in ('public.clients', 'public.suppliers', 'public.contracts')
+    and not exists (select 1 from pg_trigger g where g.tgrelid = t.table_name::regclass and not g.tgisinternal
+                    and g.tgfoid = 'private.guard_archive'::regproc)
+$$, 'clients, suppliers and contracts carry the archive guard (record.archive is a separate capability)');
+select ok(exists (select 1 from pg_constraint k where k.conrelid = 'ledger.journal_lines'::regclass and k.contype = 'f'
+                  and k.confrelid = 'public.shareholders'::regclass
+                  and (select array_agg(a.attname::text order by a.attname) from pg_attribute a
+                       where a.attrelid = k.conrelid and a.attnum = any (k.conkey)) = array['corporation_id', 'shareholder_id']),
+  'journal_lines.shareholder_id has its composite foreign key to shareholders');
 
 select * from finish();
 rollback;
