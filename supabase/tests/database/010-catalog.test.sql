@@ -1,11 +1,11 @@
 -- Catalog tests: the shape of the database, not its data. These fail the build when a new table, function,
 -- view or default privilege weakens the security model (docs/security/RLS-POLICIES.md §6, TENANT-ISOLATION §4).
 begin;
-select plan(26);
+select plan(36);
 
 -- Schemas that hold our objects. (auth, storage, extensions, realtime, graphql, vault belong to Supabase.)
 create temp table our_schemas(s text) on commit drop;
-insert into our_schemas values ('public'), ('private'), ('ref'), ('audit'), ('platform'), ('ops'), ('workflow');
+insert into our_schemas values ('public'), ('private'), ('ref'), ('audit'), ('platform'), ('ops'), ('workflow'), ('ledger');
 
 -- 1. RLS enabled and forced on every table (partitions of the audit log included) ---------------------------
 select is_empty($$
@@ -83,8 +83,10 @@ select results_eq($$select fn collate "default" from callable where auth order b
   'public.set_member_scope', 'public.transfer_ownership', 'public.update_corporation_settings', 'public.update_workspace'
 ], 'the functions callable by authenticated are exactly the allowlist (policy helpers + user RPCs)');
 select results_eq($$select fn collate "default" from callable where svc order by 1$$, array[
-  'workflow.finalize_document', 'workflow.log_auth_event', 'workflow.rate_limit_hit'
-], 'the functions callable by service_role are exactly the three workflow functions');
+  'workflow.close_fiscal_year', 'workflow.finalize_document', 'workflow.generate_fiscal_year', 'workflow.lock_period',
+  'workflow.log_auth_event', 'workflow.rate_limit_hit', 'workflow.relock_period', 'workflow.reopen_fiscal_year',
+  'workflow.unlock_period'
+], 'the functions callable by service_role are exactly the allowlisted workflow functions (2a: 3, 2b: 6)');
 select is_empty($$
   select c.fn from callable c join pg_proc p on p.oid = c.oid
   where c.auth and exists (select 1 from unnest(p.proargnames) a where a ilike '%actor%')
@@ -160,7 +162,10 @@ select is_empty($$
     ('public.workspace_members', 'user_id'), ('public.workspace_members', 'workspace_id'),
     ('public.invitations', 'workspace_id'), ('public.invitation_corporations', 'workspace_id'),
     ('public.notifications', 'user_id'), ('public.documents', 'corporation_id'),
-    ('audit.audit_logs', 'workspace_id'), ('audit.audit_logs', 'corporation_id'), ('audit.audit_logs', 'actor_user_id'))
+    ('audit.audit_logs', 'workspace_id'), ('audit.audit_logs', 'corporation_id'), ('audit.audit_logs', 'actor_user_id'),
+    ('ledger.accounts', 'corporation_id'), ('ledger.fiscal_years', 'corporation_id'), ('ledger.fiscal_periods', 'corporation_id'),
+    ('ledger.period_lock_events', 'corporation_id'), ('ledger.fiscal_year_closings', 'corporation_id'),
+    ('ledger.journal_entries', 'corporation_id'), ('ledger.journal_lines', 'corporation_id'))
   select tbl || '.' || col from needs n where not exists (
     select 1 from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = i.indkey[0]
     where i.indrelid = n.tbl::regclass and a.attname = n.col)
@@ -180,6 +185,71 @@ select results_eq($$
   select (public::text || ':' || file_size_limit::text || ':' || array_to_string(allowed_mime_types, ',')) collate "default"
   from storage.buckets where id = 'documents'
 $$, array['false:10485760:application/pdf,image/jpeg,image/png'], 'the documents bucket is private with a size and MIME allowlist');
+
+-- 14. ledger (Phase 2b): the single write path, immutability and the registry ---------------------------------------
+-- every function in schema ledger, and every workflow function added in 2b, is owned by nl_workflow (the guard identity)
+select is_empty($$
+  select n.nspname || '.' || p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where (n.nspname = 'ledger' or p.proname in ('lock_period', 'unlock_period', 'relock_period', 'close_fiscal_year',
+         'reopen_fiscal_year', 'generate_fiscal_year', 'guard_period_locked', 'current_actor'))
+    and n.nspname in ('ledger', 'workflow', 'private') and pg_get_userbyid(p.proowner) <> 'nl_workflow'
+$$, 'every ledger function and 2b workflow function is owned by nl_workflow');
+-- nobody but the owner can execute anything in schema ledger
+select is_empty($$
+  select c.fn from callable c where c.fn like 'ledger.%' and (c.anon or c.auth or c.svc)
+$$, 'no function in schema ledger is executable by an API role');
+-- append-only tables: row triggers for update/delete AND a truncate trigger; nl_workflow holds no UPDATE/DELETE/TRUNCATE
+select is_empty($$
+  with t(tbl) as (values ('ledger.journal_entries'), ('ledger.journal_lines'), ('ledger.period_lock_events'), ('ledger.fiscal_year_closings'))
+  select tbl from t where
+    not exists (select 1 from pg_trigger g where g.tgrelid = tbl::regclass and not g.tgisinternal
+                and g.tgfoid = 'ledger.block_mutation'::regproc and (g.tgtype & 16) = 16 and (g.tgtype & 8) = 8 and (g.tgtype & 1) = 1)
+    or not exists (select 1 from pg_trigger g where g.tgrelid = tbl::regclass and not g.tgisinternal
+                and g.tgfoid = 'ledger.block_mutation'::regproc and (g.tgtype & 32) = 32)
+$$, 'journal entries, lines, lock events and closings have update/delete row triggers and a truncate trigger');
+select is_empty($$
+  with t(tbl) as (values ('ledger.journal_entries'), ('ledger.journal_lines'), ('ledger.period_lock_events'), ('ledger.fiscal_year_closings'))
+  select tbl from t where has_table_privilege('nl_workflow', tbl, 'update, delete, truncate')
+$$, 'nl_workflow cannot update, delete or truncate any append-only ledger table');
+select is_empty($$
+  select c.relname::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'ledger' and c.relkind = 'r'
+    and has_table_privilege('nl_definer', c.oid, 'select, insert, update, delete, truncate')
+$$, 'nl_definer (the membership functions) holds no privilege on any ledger table');
+-- every workflow_only ledger table carries a write-identity guard
+select is_empty($$
+  select t.table_name from ref.table_classes t
+  where t.table_name like 'ledger.%' and t.class = 'workflow_only' and not exists (
+    select 1 from pg_trigger g where g.tgrelid = t.table_name::regclass and not g.tgisinternal
+      and g.tgfoid = 'private.guard_workflow_only'::regproc)
+$$, 'every workflow_only ledger table carries private.guard_workflow_only');
+-- the registry: every source type has a verifier that exists, has the agreed signature, and is not callable by API roles
+select is_empty($$
+  select s.source_type from ledger.posting_sources s
+  where s.verifier::oid is null
+     or (select pg_get_function_identity_arguments(s.verifier::oid::regproc)) is distinct from
+        'p_corporation uuid, p_source_id uuid, p_event text, p_entry_date date, p_kind text, p_lines jsonb'
+     or (select p.prorettype from pg_proc p where p.oid = s.verifier::oid) <> 'void'::regtype
+     or has_function_privilege('anon', s.verifier::oid, 'execute') or has_function_privilege('authenticated', s.verifier::oid, 'execute')
+     or has_function_privilege('service_role', s.verifier::oid, 'execute')
+$$, 'every registered source_type has a verifier with the agreed signature that no API role can execute');
+select results_eq($$select source_type::text collate "default" from ledger.posting_sources order by 1$$,
+  array['fiscal_year_closing'], 'the registry holds exactly the sources registered by migrations (2b: the year-end close)');
+-- the only columns nl_workflow may update on the structural ledger tables (status moves; never dates or identity)
+select results_eq($$
+  select (c.relname::text || '.' || a.attname::text) collate "default"
+  from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+  where c.relnamespace = 'ledger'::regnamespace and c.relkind = 'r' and has_column_privilege('nl_workflow', c.oid, a.attnum, 'update')
+  order by 1
+$$, array['fiscal_periods.lock_reason', 'fiscal_periods.lock_source', 'fiscal_periods.locked_at', 'fiscal_periods.locked_by',
+          'fiscal_periods.status', 'fiscal_years.closed_at', 'fiscal_years.closed_by', 'fiscal_years.closing_entry_id', 'fiscal_years.status'],
+  'nl_workflow can update only the lock and close columns of fiscal periods and years');
+
+-- detective control for the one bypass that exists outside the model: the maintenance role can disable triggers (LEDGER-LIMITATIONS)
+select is_empty($$
+  select g.tgrelid::regclass::text || '.' || g.tgname from pg_trigger g join pg_class c on c.oid = g.tgrelid
+  where c.relnamespace = 'ledger'::regnamespace and not g.tgisinternal and g.tgenabled <> 'O'
+$$, 'every trigger on every ledger table is enabled (a disabled immutability or balance trigger fails the build)');
 
 select * from finish();
 rollback;

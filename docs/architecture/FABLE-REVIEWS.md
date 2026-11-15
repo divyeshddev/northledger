@@ -531,3 +531,56 @@ Called before building the owner's chosen MFA fix. Fable was shown the design, *
 | Tell the owner | Done in the hand-off: the thief can still wait a day; only the email makes the delay useful; a new Owner waits 24 h |
 | Record answers | D-63, OQ-3, STATUS |
 
+## Review 10 — Phase 2b design consultation (2026-11-14)
+
+Called after reading the specs and migrations 1 to 9 and before writing any ledger SQL. Fable was shown the design in my working notes (tables, `post_entry` order, workflows, test plan), **not code**. Advice (condensed; verdict: design sound, fold these in; none needs the owner):
+
+| # | Advice | Resolution |
+|---|---|---|
+| 1 | `010-catalog.test.sql` scopes every assertion to `our_schemas`, which had no `ledger`: add it first; extend the service_role allowlist and the policy-column index list; assert update/delete/truncate triggers on the append-only tables and that `nl_workflow` has no UPDATE/DELETE/TRUNCATE on them | Done; plus registry, ownership, guard, enabled-trigger assertions (35 in all) |
+| 2 | The brief names "parallel numbering" but nothing is numbered in this phase: exercise a sequence row lock in the test workflow or report it deferred | Test-only numbering table in the example workflow; Node test proves gapless numbers 1..20 and no gap after refused posts. The real `number_sequences` is Phase 3 |
+| 3 | If `post_adjustment` is the "worked example" and ships in a migration it is a live posting route | Example is test-only (D-71); `post_adjustment` deferred |
+| 4-8 | Target-less `ON CONFLICT` then re-select by key (nothing found = second reversal: raise); hash a normalised payload, reject scale above 2; store the top-level transaction id, not `xmin`; re-check the key if the period is locked; the registry row decides restricted accounts, no DML grant, `regprocedure` | All built (D-65) |
+| 9 | `FOR SHARE` needs UPDATE privilege and an UPDATE policy: the period guard must not require it of the member session | Guard is SECURITY DEFINER owned by `nl_workflow` (D-70); verified |
+| 10 | Compute the snapshot in a separate statement after the `FOR UPDATE` returns; that is also the race test's assertion | Built; asserted over 30 races (D-66) |
+| 11-12 | Lock the year row first, then periods in `period_start` order; unlock needs a reason, an audit row and an Owner notification | Built |
+| 13-14 | Plain dimension columns, list missing FKs, no stub tables; key the shareholder check on the `system_key` prefix; `btree_gist` | Done; LEDGER-LIMITATIONS 4 |
+| 15 | Seed from a trigger with a backfill rather than an RPC; decide short first year and mid-month year ends; test Feb 29 | Done (D-68); `083-ledger-calendar.test.sql` |
+| 16 | `report.read` on raw lines exposes payroll and shareholder-loan lines; `authenticated` USAGE on `ledger` departs from SCHEMA §1.1: record both | LEDGER-LIMITATIONS 15, 16; D-64 |
+| 17 | Probe whether `postgres` can set `session_replication_role`, disable triggers or `SET ROLE nl_workflow` | **Probed: it can do all three.** LEDGER-LIMITATIONS 1; detective catalog test added |
+
+Rejected findings: none.
+
+## Review 11 — Phase 2b code review (2026-11-14)
+
+**Honest sequencing note:** the prompt asks for Fable to review the ledger migrations, `post_entry` and the guard triggers **before the tests are run**. The migrations were written after Review 10 and the pgTAP and concurrency tests were run during development, **before** this review (the Node concurrency test found a real defect first: the deferred trigger could not run at COMMIT under `service_role`, D-64). This review saw the code **and** the passing suites. Everything was re-run after the fixes below. Verdict: core sound, evidence real, not ready for the gate until items 1 to 4 were fixed.
+
+| # | Finding | Resolution |
+|---|---|---|
+| 1 | Reversals compared only account and amounts; two callers hand-built flipped lines; the example dropped `tax_code` and `shareholder_id`, so a copied void would not net in a report by tax code | `ledger.reversal_lines` is the one builder; the mirror check compares shareholder, tax code, currency, foreign amount and rate (`gst_hst_period_id` free); tests for a missing tax code and a different shareholder |
+| 2 | `private.guard_period_locked` returned NEW on every path: attached BEFORE DELETE it silently skips the delete | DELETE handled (old date checked, OLD returned); tests: refused in a locked month, and an allowed delete really removes the row |
+| 3 | `workflow_gate` enforces read-only states only for write capabilities | The gate refuses a read capability (22023); test |
+| 4 | The benchmark script disables triggers and commits undeletable rows | Refuses to run without an explicit confirmation variable and unless the database holds no non-benchmark ledger rows |
+| 5 | Say the tests ran before this review; re-run everything | This note; all suites re-run (STATUS) |
+| 6 | Run pgTAP on the database as integration leaves it; check CI order; one 082 assertion counted across corporations | Run without a reset: 602 assertions pass; the assertion is scoped to A1; CI runs `test:db` on a fresh database before `test:integration` |
+| 7 | Run the concurrency file about ten times; add post-versus-unlock | Ten consecutive runs, 14 tests each, all pass; unlock race added |
+| 8 | `fiscal_years` capped at 366 days; a corporation's year may run to 53 weeks (recalled) | Cap relaxed to 371 days; unverified, listed (D-72, LEDGER-LIMITATIONS 9) |
+| — | Owner confirmations; limitations list; docs; add `ledger` to the unreachable-schema test | Done: STATUS "Owner decisions", LEDGER-LIMITATIONS, docs updated, `stack-and-claims.test.ts` lists `ledger` |
+
+Rejected findings: none.
+
+## Review 12 — Phase 2b completion check (2026-11-14)
+
+Called with everything committed and the suites green locally. Verdict: **not complete**; no bypass an API role can reach was found that the probes (direct DML, definer functions, role switching, trigger disabling) missed. Four blocking items, all resolved:
+
+| # | Finding | Resolution |
+|---|---|---|
+| 1 | CI has not run; STATUS said the branch was pushed | Branch pushed; CI run recorded in STATUS |
+| 2 | Close and reopen looked the request id up before taking the year lock: two parallel calls with one id would give the second a conflict instead of the first's id | The request id is re-checked after the `FOR UPDATE` (as `post_entry` does for its key); Node test: three parallel closes and three parallel reopens each return one closing record |
+| 3 | Records not true: wrong date, "2a not merged", decisions marked Accepted (reserved for the owner), no Review 12 | Dates corrected (session date 2026-11-14), STATUS corrected, D-64 to D-73 marked "Reviewed by Fable, awaiting the 2b owner gate", this entry |
+| 4 | Spec text still contradicted the build (`p_payload_hash`, `status (posted)`, eight views, restricted list, codes 6150 and 6860) | Fixed in place in ACCOUNTING-MODEL §2 and §5 and SCHEMA §6, not only by an override note |
+| 5 | Backfill block never run with a corporation present | Run once for real (STATUS) |
+| 6 | Mutation checks predated Review 11 and none touched the lock check | Re-run; lock-check mutation added and detected |
+| — | Untested list; 083's short-first-year case compared `current_date` with the corporation's Toronto date | Listed in STATUS; 083 now uses the Toronto date; the catalog test pins the `nl_workflow` update columns |
+
+Rejected findings: none.

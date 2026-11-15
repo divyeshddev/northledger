@@ -31,6 +31,7 @@ describe('Data API exposure (spike 1)', () => {
     'audit',
     'platform',
     'ops',
+    'ledger',
     'storage',
     'auth',
     'graphql_public',

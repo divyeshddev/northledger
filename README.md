@@ -46,9 +46,9 @@ Security and tenant-isolation tests (all need the stack running):
 
 ```bash
 pnpm exec supabase db reset       # clean database from the migrations (pgTAP is most meaningful on a fresh one)
-pnpm test:db                      # pgTAP: catalog, isolation, roles, membership, guard pattern, audit/storage/workflow
+pnpm test:db                      # pgTAP: catalog, isolation, roles, membership, guard pattern, audit/storage/workflow, ledger (080-083)
 pnpm check:db-types               # generated database types match the schema (pnpm db:types rewrites them)
-pnpm test:integration             # HTTP: Auth, PostgREST, Storage, Realtime, MFA, /api/v1 handlers with real sign-ins
+pnpm test:integration             # HTTP: Auth, PostgREST, Storage, Realtime, MFA, ledger concurrency, /api/v1 handlers with real sign-ins
 pnpm build && pnpm check:bundle   # no secret key material in anything shipped to browsers
 pnpm test:e2e                     # needs the stack and a build; creates real users through the Auth admin API
 ```

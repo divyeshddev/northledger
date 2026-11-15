@@ -1,0 +1,35 @@
+# NorthLedger — Ledger limitations (Phase 2b)
+
+Known limits of the ledger as built. Each one is either a deliberate scope cut, an unverified assumption, or a bypass that exists outside the model. None is hidden elsewhere. Evidence for what *is* proven is in `STATUS.md` and the test files named in `docs/security/RLS-POLICIES.md` §7.
+
+## Bypasses that exist outside the model
+
+1. **The maintenance role `postgres` can defeat every ledger trigger.** Probed on the local stack: `postgres` can `SET session_replication_role = replica` (all triggers and foreign keys off), `ALTER TABLE … DISABLE TRIGGER`, and `SET ROLE nl_workflow`. Nothing in the application runs as `postgres`, no API role can reach it (tested: `authenticator`, `anon`, `authenticated`, `service_role` are not members of `postgres`, `nl_workflow` or `nl_definer`), but **anyone holding the database owner credentials can rewrite the ledger**. Controls that exist: a catalog test fails the build if any ledger trigger is disabled (detective, at CI time only). Controls that do not exist yet: a runtime integrity check, a hash chain over entries, or an event trigger recording DDL (Phase 10 hardening; on hosted Supabase the owner credentials are the project owner's).
+2. **The benchmark script loads rows with triggers off** (same capability) and refuses to run unless explicitly confirmed and the database holds no non-benchmark ledger rows.
+3. **"Lines only in the creating transaction"** compares a transaction id stored on the entry (`xid8`). It holds inside one cluster; a logical restore (dump and load) resets the transaction counter, after which the check is meaningless for restored rows (they are never appended to, because nothing can append to a restored entry for any other reason either: no role has UPDATE or a posting path that targets an old entry).
+
+## Not built yet (by design: Phase 2b has no workflows)
+
+4. **Dimension columns have no foreign keys.** `journal_lines.shareholder_id`, `gst_hst_period_id` (and later `client_id`, `contract_id`, `supplier_id`) are plain columns because the tables do not exist. The migration that creates each table must add the composite foreign key `(corporation_id, id)` and, for `gst_hst_period_id`, the rule that a tax-coded line carries a period (ACCOUNTING-MODEL §4 rule 3, Review 4 C1). Until then a tax-coded line can carry no period and any uuid is accepted as a shareholder.
+5. **The registry holds one source type (`fiscal_year_closing`).** Every Phase 3+ workflow adds its `source_type` row (verifier, allowed kinds) in its own migration; the catalog test pins the registry contents so adding one is deliberate. There is **no `post_adjustment` workflow** in 2b: the free-form `manual` path exists in `post_entry` and is exercised only by the test-only example workflow, so no production route can post a free-form entry yet.
+6. **No `/api/v1` route reaches the ledger workflows** and the error codes `NL010` (period locked), `NL011` (fiscal year closed), `NL012` (no fiscal period), `NL013` (entry not balanced) are not in the API error map (`apps/web`) yet. Phase 3 adds both.
+7. **Only `ledger.trial_balance` exists as a view.** The other views in SCHEMA §6 (`account_balances`, `general_ledger`, `shareholder_loan_statement`, `ar_aging`, `gst_hst_position`, `profit_and_loss`, `balance_sheet`) arrive with the reports (Phase 6).
+8. **Only the current and the next fiscal year are provisioned**, and nothing generates more. A date outside them is refused (`NL012`) until `workflow.generate_fiscal_year` is called; no job calls it. A scheduled job (Phase 7) or the onboarding flow (Phase 3) must.
+9. **Fiscal years are calendar-month based and capped at 53 weeks (371 days).** The Income Tax Act limit on the length of a taxation year is recalled, **not verified**; 52/53-week year ends (a year defined by weeks, not by a month and day) are not supported. Both are CPA questions.
+10. **Closing entry rule lives in SQL, not in `packages/domain`.** It is computed from the ledger inside the lock (it depends on state that must be read atomically) and verified by the registry verifier; ACCOUNTING-MODEL §1 principle 3 says posting rules live in TypeScript. Recorded as D-69; to be mirrored by a domain builder and a golden test when the year-end screens are built.
+11. **GIFI codes are empty** (they stay so until each is verified against the CRA list, Phase 4). Expense category accounts and per-record accounts (`bank:<id>`, `card:<id>`, `shareholder_loan:<id>`) do not exist until their records do. Account codes 6150 (vehicle allowance) and 6860 (loan interest) were chosen here; the model gave no code.
+
+## Behaviour to confirm with the owner
+
+12. **Months stay locked after a reopen**; a month of a closed year cannot be unlocked directly (reopen the year first); years close in order; **the latest closed year reopens by default, an earlier one only with the explicit `p_allow_earlier_year` flag** (owner decision at the 2b gate). Owner-confirmed.
+13. **Owner and Admin (not Accountant) can generate fiscal years**, with any end date that is a legal year length and contiguous with an existing year.
+14. **Creating a corporation fails if ledger provisioning fails** (the trigger is in the same transaction).
+15. **`report.read` exposes raw lines**, including payroll and shareholder-loan lines, to every holder (Owner, Admin, Bookkeeper, Accountant). Viewers read only the chart, years and periods (`report.read_limited`). A finer split (for example Bookkeeper without payroll lines) is a Phase 4 decision.
+16. **`authenticated` has USAGE on schema `ledger`** (SCHEMA §1.1 said owner only): policies and `security_invoker` views need it. The schema is still not exposed through the Data API (`[api] schemas` is `public, workflow`; asserted over HTTP).
+17. **The payload hash is order-sensitive**: a retry with the same lines in a different order is a different payload (409-style conflict), because line numbers are part of the posted entry.
+18. **`gst_hst_period_id` is left free on reversals** (a late reversal is reported in the next open GST/HST period); every other dimension must mirror.
+
+## Performance and scale
+
+19. **EXPLAIN evidence covers 2.4 million lines and one Owner of 60 corporations** (`docs/architecture/LEDGER-EXPLAIN.md`), not 10^8 rows, not hash partitioning (the Phase 2/4 spike on deferred constraint triggers over a partitioned table is still open), and not an accountant in hundreds of workspaces. The per-statement cost of the policy helper is measured at 60 corporations only.
+20. **Hosted-Supabase behaviour is unverified** (function ownership by `nl_workflow`, `SET true` role grants, exposed schemas); it needs the staging project (stop gate 4).
