@@ -560,7 +560,7 @@ describe('dividends are separate from payroll', () => {
 });
 
 describe('GST/HST: worksheet, filing, payments', () => {
-  let clientId: string, periodQ1: string, periodQ2: string;
+  let clientId: string, periodQ1: string;
   const invoice = async (c: string, cl: string, date: string, price: string) => {
     const r = await as(alice, createInvoice, C(c), {
       body: {
@@ -592,7 +592,6 @@ describe('GST/HST: worksheet, filing, payments', () => {
     expect(list.json.notice).toMatch(/Weekends and holidays/);
     const items = list.json.items as { id: string; periodStart: string; status: string }[];
     periodQ1 = items.find((p) => p.periodStart === iso(q1))!.id;
-    periodQ2 = items.find((p) => p.periodStart === iso(q2))!.id;
     const ws = await as(viewer, getPeriod, { ...C(), periodId: periodQ1 });
     expect(ws.status).toBe(200);
     expect(ws.json.worksheet.taxCollected).toBe('130.00');
