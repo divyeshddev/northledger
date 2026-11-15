@@ -151,5 +151,13 @@ select lives_ok($$select workflow.post_adjustment(tests.u('frank'), tests.corp('
 select tests.logout();
 select is(pg_temp.bal(tests.corp('A1'), 'opening_balance_equity'), -600.00, 'the opening difference sits in opening balance equity');
 select is((select sum(debit) - sum(credit) from ledger.trial_balance where corporation_id = tests.corp('A1')), 0.00, 'the trial balance still sums to zero');
+
+-- 12. Quick Method: no ITC on an operating expense (the database refuses a claimed one and accepts none)
+select tests.logout();
+insert into public.corporation_gst_methods (workspace_id, corporation_id, method, effective_from) values (tests.ws('A'), tests.corp('A1'), 'quick', date '2020-01-01');
+select tests.login_as_service();
+select throws_ok($$select workflow.post_expense(tests.u('alice'), tests.corp('A1'), pg_temp.exp('quick-itc', '{}'::jsonb))$$, '22023', null, 'under the Quick Method an operating expense cannot claim an input tax credit');
+select lives_ok($$select workflow.post_expense(tests.u('alice'), tests.corp('A1'), pg_temp.exp('quick-ok', jsonb_build_object('itc_amount', '0.00', 'expense_amount', '113.00')))$$, 'and posts with the tax kept in the expense');
+select tests.logout();
 select * from finish();
 rollback;

@@ -52,7 +52,7 @@ export function InvoicesList() {
     corp ? corp.path(`/invoices?limit=100${status ? `&status=${status}` : ''}`) : null,
   );
   const clients = useApi<{ items: { id: string; name: string }[] }>(
-    corp && creating ? corp.path('/clients?status=active&limit=200') : null,
+    corp && creating ? corp.path('/clients?status=active&limit=100') : null,
   );
   const action = useAction();
   if (!corp) return null;

@@ -1,0 +1,103 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { seedBusiness, type Seeded } from './seed';
+
+/**
+ * The Phase 4 story through the real UI: invoice from unbilled time, issue, PDF, a partial payment and the balance; an
+ * expense paid personally by a shareholder and the shareholder loan statement; axe on the new pages in both themes. Nothing is mocked.
+ */
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+test.describe.configure({ mode: 'serial' });
+let seeded: Seeded;
+test.use({ storageState: { cookies: [], origins: [] } });
+test.beforeAll(async () => {
+  test.setTimeout(120_000);
+  seeded = await seedBusiness('finance');
+});
+
+async function axe(page: Page, label: string) {
+  const r = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+  const summary = r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`);
+  expect(summary, `${label}\n${summary.join('\n')}`).toEqual([]);
+}
+
+test('time → invoice → issue → PDF → partial payment → balance; personal expense → loan statement', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.context().addCookies(seeded.cookies);
+  await page.goto('/invoices');
+  // place of supply for the client (the seed leaves it empty) through the app's own API
+  await page.evaluate(async ([corp, client]) => {
+    const r = await fetch(`/api/v1/corporations/${corp}/clients/${client}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ provinceForTax: 'ON' }) });
+    if (!r.ok) throw new Error(await r.text());
+  }, [seeded.corporationId, seeded.clientId]);
+  await page.reload();
+
+  await expect(page.getByRole('heading', { name: 'Invoices' })).toBeVisible();
+  await axe(page, 'invoices empty');
+  await page.getByRole('button', { name: 'New invoice' }).first().click();
+  await page.getByLabel('Client *').selectOption({ label: 'Northwind Traders' });
+  await page.getByRole('button', { name: 'Create draft' }).click();
+  await expect(page.getByRole('heading', { name: 'Draft invoice' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Add unbilled time' }).click();
+  await expect(page.getByLabel('Line 1 description')).toHaveValue(/hours/);
+  await expect(page.getByRole('cell', { name: /^after save$/ })).toHaveCount(0);
+  await axe(page, 'invoice draft');
+  await page.getByRole('button', { name: 'Issue invoice' }).click();
+  await expect(page.getByRole('heading', { name: /Invoice INV-\d{4}/ })).toBeVisible();
+  await expect(page.getByText('Unpaid').first()).toBeVisible();
+
+  // PDF from the frozen snapshot
+  const href = await page.getByRole('link', { name: /PDF/ }).getAttribute('href');
+  const pdf = await page.request.get(href!);
+  expect(pdf.status()).toBe(200);
+  expect(pdf.headers()['content-type']).toBe('application/pdf');
+  expect((await pdf.body()).subarray(0, 5).toString('latin1')).toBe('%PDF-');
+
+  // partial payment
+  await page.getByRole('button', { name: 'Record payment' }).click();
+  await page.getByLabel('Received into *').selectOption({ label: 'Business chequing' });
+  await page.getByLabel('Amount received *').fill('100.00');
+  await page.getByLabel('Apply to this invoice').fill('100.00');
+  await page.getByLabel('Method *').selectOption('etransfer');
+  await page.getByRole('button', { name: 'Record payment' }).last().click();
+  await expect(page.getByText('Partially paid').first()).toBeVisible();
+  await expect(page.getByText('Payments applied')).toBeVisible();
+  await axe(page, 'invoice issued');
+
+  // an expense paid personally by the shareholder, 50% business
+  await page.goto('/expenses');
+  await page.getByRole('button', { name: 'New expense' }).first().click();
+  await page.getByLabel('Description *').fill('Router for the home office');
+  await page.getByLabel('Category *').selectOption({ label: 'Office and operating: Office supplies' });
+  await page.getByLabel('Amount before tax *').fill('100.00');
+  await page.getByLabel('GST/HST on the receipt').fill('13.00');
+  await page.getByLabel('Business use %').fill('50');
+  await page.getByLabel('Paid by *').selectOption('shareholder');
+  await page.getByLabel('Shareholder who paid *').selectOption({ label: 'Morgan Contractor' });
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByText('Router for the home office')).toBeVisible();
+  await page.getByRole('button', { name: 'Post' }).click();
+  await expect(page.getByRole('row', { name: /Router for the home office/ }).getByText('Posted')).toBeVisible();
+  await axe(page, 'expenses');
+
+  await page.goto('/shareholder-loan');
+  await expect(page.getByRole('heading', { name: 'Shareholder loan' })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Shareholder' }).selectOption({ label: 'Morgan Contractor' });
+  await expect(page.getByRole('cell', { name: 'expense' }).first()).toBeVisible();
+  await expect(page.getByText(/Closing balance/)).toContainText('$');
+  await axe(page, 'shareholder loan');
+});
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`new pages are accessible and readable in ${theme} mode at phone width`, async ({ page }) => {
+    await page.context().addCookies(seeded.cookies);
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+    for (const path of ['/invoices', '/expenses', '/shareholder-loan']) {
+      await page.goto(path);
+      await expect(page.locator('h1')).toBeVisible();
+      await axe(page, `${path} ${theme} mobile`);
+    }
+  });
+}

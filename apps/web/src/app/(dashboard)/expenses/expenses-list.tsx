@@ -76,7 +76,7 @@ export function ExpensesList() {
     lists ? lists.path('/shareholders') : null,
   );
   const suppliers = useApi<{ items: { id: string; name: string }[] }>(
-    lists ? lists.path('/suppliers?status=active&limit=200') : null,
+    lists ? lists.path('/suppliers?status=active&limit=100') : null,
   );
   const action = useAction();
   if (!corp) return null;
