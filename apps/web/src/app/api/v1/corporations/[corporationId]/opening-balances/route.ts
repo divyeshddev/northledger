@@ -11,7 +11,9 @@ export const GET = withTenant({ capability: 'report.read' }, async (_request, ct
   const set = await dbCall(
     ctx.supabase
       .from('opening_balance_sets')
-      .select(`id, as_of_date, status, deferred_to_accountant, updated_at, lines:opening_balance_lines(${OPENING_LINE_COLUMNS})`)
+      .select(
+        `id, as_of_date, status, deferred_to_accountant, updated_at, lines:opening_balance_lines(${OPENING_LINE_COLUMNS})`,
+      )
       .eq('corporation_id', ctx.corporationId)
       .order('created_at', { ascending: false })
       .limit(1)

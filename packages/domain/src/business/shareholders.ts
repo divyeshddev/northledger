@@ -30,7 +30,11 @@ export function classTotals(holdings: readonly Holding[], date: IsoDate): ClassT
   const groups = new Map<string, { shareClass: string; isVoting: boolean; total: Dec }>();
   for (const h of holdingsAsOf(holdings, date)) {
     const key = h.shareClass.toLowerCase();
-    const g = groups.get(key) ?? { shareClass: h.shareClass, isVoting: h.isVoting, total: new Dec(0) };
+    const g = groups.get(key) ?? {
+      shareClass: h.shareClass,
+      isVoting: h.isVoting,
+      total: new Dec(0),
+    };
     g.total = g.total.plus(parseDecimal(h.percentage));
     groups.set(key, g);
   }
@@ -50,7 +54,10 @@ export interface OwnershipAdvisory {
  * Advisory, never a constraint: a class whose recorded holdings do not add up to 100% may simply be incomplete. It is shown as
  * information for the owner and the accountant; the corporation is not a minute book and this is not a determination.
  */
-export function ownershipAdvisories(holdings: readonly Holding[], date: IsoDate): OwnershipAdvisory[] {
+export function ownershipAdvisories(
+  holdings: readonly Holding[],
+  date: IsoDate,
+): OwnershipAdvisory[] {
   return classTotals(holdings, date)
     .filter((c) => !new Dec(c.total).equals(100))
     .map((c) => ({

@@ -10,7 +10,10 @@ const toSnakeKey = (s: string) => s.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()
 /** Decimal columns by snake_case name with their number of places. */
 export type DecimalColumns = Record<string, number>;
 
-export function toApi<T extends object>(row: T, decimals: DecimalColumns = {}): Record<string, unknown> {
+export function toApi<T extends object>(
+  row: T,
+  decimals: DecimalColumns = {},
+): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(row)) {
     const places = decimals[k];
@@ -35,6 +38,9 @@ export function toColumns(body: Record<string, unknown>): Record<string, unknown
  */
 export function searchPattern(q: string | undefined): string | null {
   if (!q) return null;
-  const clean = q.replace(/[^\p{L}\p{N} .@_'&-]/gu, ' ').replace(/\s+/g, ' ').trim();
+  const clean = q
+    .replace(/[^\p{L}\p{N} .@_'&-]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   return clean === '' ? null : `%${clean}%`;
 }

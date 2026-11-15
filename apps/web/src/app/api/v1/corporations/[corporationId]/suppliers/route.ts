@@ -14,7 +14,8 @@ export const GET = withTenant({ capability: 'supplier.read' }, async (request, c
     .eq('corporation_id', ctx.corporationId);
   if (q.status !== 'all') query = query.eq('status', q.status);
   const pattern = searchPattern(q.q);
-  if (pattern) query = query.or(`name.ilike.${pattern},email.ilike.${pattern},tax_number.ilike.${pattern}`);
+  if (pattern)
+    query = query.or(`name.ilike.${pattern},email.ilike.${pattern},tax_number.ilike.${pattern}`);
   const page = await dbPage(query.order('name').range(q.offset, q.offset + q.limit - 1));
   return json({ items: page.data.map((r) => toApi(r)), total: page.count });
 });

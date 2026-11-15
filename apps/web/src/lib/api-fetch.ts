@@ -26,7 +26,8 @@ export async function apiFetch<T>(method: string, path: string, body?: unknown):
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await res.text();
-  let data: { code?: string; message?: string; details?: { fields?: Record<string, string> } } | undefined;
+  let data:
+    { code?: string; message?: string; details?: { fields?: Record<string, string> } } | undefined;
   try {
     data = text ? JSON.parse(text) : undefined;
   } catch {

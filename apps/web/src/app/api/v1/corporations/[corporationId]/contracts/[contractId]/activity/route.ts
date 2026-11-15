@@ -7,6 +7,13 @@ import { idParam, parseQuery } from '@/server/api/validate';
 export const GET = withTenant({ capability: 'audit.read' }, async (request, ctx, params) => {
   const q = parseQuery(request, auditQuerySchema);
   return json(
-    await activityFor(ctx.supabase, ctx.corporationId, 'contract_id', idParam(params, 'contractId'), q.before, q.limit),
+    await activityFor(
+      ctx.supabase,
+      ctx.corporationId,
+      'contract_id',
+      idParam(params, 'contractId'),
+      q.before,
+      q.limit,
+    ),
   );
 });

@@ -76,10 +76,20 @@ export function Pager({
         {from}–{to} of {total}
       </span>
       <div className="flex gap-2">
-        <Button size="sm" variant="outline" disabled={offset === 0} onClick={() => onChange(Math.max(0, offset - limit))}>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={offset === 0}
+          onClick={() => onChange(Math.max(0, offset - limit))}
+        >
           Previous
         </Button>
-        <Button size="sm" variant="outline" disabled={to >= total} onClick={() => onChange(offset + limit)}>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={to >= total}
+          onClick={() => onChange(offset + limit)}
+        >
           Next
         </Button>
       </div>

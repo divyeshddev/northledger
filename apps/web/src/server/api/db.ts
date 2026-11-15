@@ -26,10 +26,15 @@ export async function dbCall<R extends Response>(
 }
 
 /** A counted page: `{ data, count }` or the mapped ApiProblem. */
-export async function dbPage<R extends { data: unknown; error: DbErrorLike | null; count: number | null }>(
+export async function dbPage<
+  R extends { data: unknown; error: DbErrorLike | null; count: number | null },
+>(
   request: PromiseLike<R>,
 ): Promise<{ data: NonNullable<Extract<R, { error: null }>['data']>; count: number }> {
   const res = await request;
   if (res.error) throw fromDbError(res.error);
-  return { data: (res.data ?? []) as NonNullable<Extract<R, { error: null }>['data']>, count: res.count ?? 0 };
+  return {
+    data: (res.data ?? []) as NonNullable<Extract<R, { error: null }>['data']>,
+    count: res.count ?? 0,
+  };
 }

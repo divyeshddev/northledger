@@ -8,7 +8,8 @@ import type { DecimalColumns } from './rows';
  */
 export const CLIENT_COLUMNS =
   'id, name, company_name, email, phone, website, billing_address_line1, billing_address_line2, billing_city, billing_region, billing_postal_code, billing_country, tax_identifier, payment_terms_days, currency, province_for_tax, is_non_resident, notes, status, created_at, updated_at';
-export const CONTACT_COLUMNS = 'id, client_id, name, email, phone, position, is_primary, created_at';
+export const CONTACT_COLUMNS =
+  'id, client_id, name, email, phone, position, is_primary, created_at';
 export const SUPPLIER_COLUMNS =
   'id, name, email, phone, website, tax_number, notes, status, created_at, updated_at';
 export const CONTRACT_COLUMNS =
@@ -23,7 +24,8 @@ export const CONTRACT_DECIMALS: DecimalColumns = {
 export const TIME_COLUMNS =
   'id, contract_id, entry_date, quantity::text, unit, description, is_billable, status, created_by, created_at, updated_at';
 export const TIME_DECIMALS: DecimalColumns = { quantity: 2 };
-export const BANK_COLUMNS = 'id, name, account_type, institution, last_four, currency, status, created_at';
+export const BANK_COLUMNS =
+  'id, name, account_type, institution, last_four, currency, status, created_at';
 export const SHAREHOLDER_COLUMNS = 'id, name, status, created_at';
 export const HOLDING_COLUMNS =
   'id, shareholder_id, share_class, class_is_voting, ownership_percentage::text, effective_from, effective_to';
@@ -33,4 +35,5 @@ export const DOCUMENT_COLUMNS =
 export const CORPORATION_COLUMNS =
   'id, workspace_id, legal_name, operating_name, business_number, province, incorporation_date, fiscal_year_end_month, fiscal_year_end_day, timezone, functional_currency, status, address_line1, address_line2, city, postal_code, industry, website, reporting_preference, invoices_other_currencies, onboarding_steps';
 
-export const OPENING_LINE_COLUMNS = 'id, line_type, amount::text, bank_account_id, shareholder_id, memo';
+export const OPENING_LINE_COLUMNS =
+  'id, line_type, amount::text, bank_account_id, shareholder_id, memo';

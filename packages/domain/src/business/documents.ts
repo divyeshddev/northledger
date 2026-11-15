@@ -52,5 +52,7 @@ export function normalizeTags(input: readonly string[]): NormalizedTags {
 
 /** Browsers can show these types in the preview pane. */
 export function isPreviewable(contentType: string): boolean {
-  return contentType === 'application/pdf' || contentType === 'image/jpeg' || contentType === 'image/png';
+  return (
+    contentType === 'application/pdf' || contentType === 'image/jpeg' || contentType === 'image/png'
+  );
 }

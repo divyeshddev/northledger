@@ -21,7 +21,11 @@ import { uuid } from './tenancy';
  * (never JS numbers); dates are YYYY-MM-DD.
  */
 const text = (what: string, max: number) =>
-  z.string().trim().min(1, `Enter the ${what}.`).max(max, `The ${what} must be at most ${max} characters.`);
+  z
+    .string()
+    .trim()
+    .min(1, `Enter the ${what}.`)
+    .max(max, `The ${what} must be at most ${max} characters.`);
 
 /** Optional text: "" and null both mean "none". */
 const optText = (what: string, max: number) =>
@@ -32,11 +36,14 @@ const optText = (what: string, max: number) =>
     .transform((v) => (v === '' ? null : v))
     .nullable();
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use the format YYYY-MM-DD.').refine((v) => {
-  const [y, m, d] = v.split('-').map(Number) as [number, number, number];
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
-}, 'That is not a real date.');
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use the format YYYY-MM-DD.')
+  .refine((v) => {
+    const [y, m, d] = v.split('-').map(Number) as [number, number, number];
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+  }, 'That is not a real date.');
 
 const optDate = z
   .union([isoDate, z.literal('')])
@@ -65,13 +72,35 @@ const optEmail = z
   .nullable();
 const optWebsite = z
   .union([
-    z.string().trim().max(200).regex(/^https?:\/\//i, 'A website starts with http:// or https://.'),
+    z
+      .string()
+      .trim()
+      .max(200)
+      .regex(/^https?:\/\//i, 'A website starts with http:// or https://.'),
     z.literal(''),
   ])
   .transform((v) => (v === '' ? null : v))
   .nullable();
-const currency = z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/, 'Use a three-letter currency code such as CAD.');
-const provinceCode = z.enum(['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT']);
+const currency = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z]{3}$/, 'Use a three-letter currency code such as CAD.');
+const provinceCode = z.enum([
+  'AB',
+  'BC',
+  'MB',
+  'NB',
+  'NL',
+  'NS',
+  'NT',
+  'NU',
+  'ON',
+  'PE',
+  'QC',
+  'SK',
+  'YT',
+]);
 
 /** Makes every key optional for PATCH while keeping unknown keys an error. */
 const patch = <T extends z.ZodRawShape>(shape: T) =>
@@ -99,7 +128,11 @@ const clientShape = {
   billingCity: optText('city', 100),
   billingRegion: optText('province or state', 60),
   billingPostalCode: optText('postal code', 12),
-  billingCountry: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, 'Use a two-letter country code such as CA.'),
+  billingCountry: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{2}$/, 'Use a two-letter country code such as CA.'),
   taxIdentifier: optText('tax identifier', 40),
   paymentTermsDays: z.number().int().min(0).max(365),
   currency,
@@ -286,7 +319,10 @@ export const gstHstNumber = z
   .string()
   .trim()
   .toUpperCase()
-  .regex(/^[0-9]{9}RT[0-9]{4}$/, 'A GST/HST number is 9 digits, then RT, then 4 digits (for example 123456789RT0001).');
+  .regex(
+    /^[0-9]{9}RT[0-9]{4}$/,
+    'A GST/HST number is 9 digits, then RT, then 4 digits (for example 123456789RT0001).',
+  );
 
 export const setGstRegistrationSchema = z
   .strictObject({
@@ -297,15 +333,29 @@ export const setGstRegistrationSchema = z
   })
   .superRefine((v, ctx) => {
     if (v.registered && !v.gstHstNumber)
-      ctx.addIssue({ code: 'custom', path: ['gstHstNumber'], message: 'Enter the GST/HST number.' });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['gstHstNumber'],
+        message: 'Enter the GST/HST number.',
+      });
     if (v.registered && !v.filingFrequency)
-      ctx.addIssue({ code: 'custom', path: ['filingFrequency'], message: 'Choose how often you file.' });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['filingFrequency'],
+        message: 'Choose how often you file.',
+      });
   });
-export const setGstMethodSchema = z.strictObject({ method: z.enum(['regular', 'quick']), effectiveFrom: isoDate });
+export const setGstMethodSchema = z.strictObject({
+  method: z.enum(['regular', 'quick']),
+  effectiveFrom: isoDate,
+});
 export const setPayrollSettingsSchema = z
   .strictObject({
     payrollAccountStatus: z.enum(['not_registered', 'registered', 'not_applicable']),
-    remitterType: z.enum(['regular', 'quarterly', 'accelerated_1', 'accelerated_2']).nullable().optional(),
+    remitterType: z
+      .enum(['regular', 'quarterly', 'accelerated_1', 'accelerated_2'])
+      .nullable()
+      .optional(),
     effectiveFrom: isoDate,
   })
   .superRefine((v, ctx) => {
@@ -329,7 +379,13 @@ export const corporationProfileSchema = patch({
 });
 
 export const ONBOARDING_STEP_KEYS = [
-  'profile', 'shareholders', 'tax', 'banks', 'first_client', 'first_contract', 'opening_balances',
+  'profile',
+  'shareholders',
+  'tax',
+  'banks',
+  'first_client',
+  'first_contract',
+  'opening_balances',
 ] as const;
 export const setOnboardingStepSchema = z.strictObject({
   step: z.enum(ONBOARDING_STEP_KEYS),
@@ -347,7 +403,13 @@ const bankShape = {
   accountType: z.enum(['chequing', 'savings', 'credit_card', 'line_of_credit', 'other']),
   institution: optText('institution', 100),
   lastFour: z
-    .union([z.string().trim().regex(/^[0-9]{4}$/, 'Enter exactly the last four digits. Never the full number.'), z.literal('')])
+    .union([
+      z
+        .string()
+        .trim()
+        .regex(/^[0-9]{4}$/, 'Enter exactly the last four digits. Never the full number.'),
+      z.literal(''),
+    ])
     .transform((v) => (v === '' ? null : v))
     .nullable(),
   currency,
@@ -382,7 +444,10 @@ const percentage = z
   .string()
   .trim()
   .regex(/^\d{1,3}(\.\d{1,4})?$/, 'Enter a percentage such as 40 or 33.3333.')
-  .refine((v) => Number(v) > 0 && Number(v) <= 100, 'A percentage must be more than 0 and at most 100.');
+  .refine(
+    (v) => Number(v) > 0 && Number(v) <= 100,
+    'A percentage must be more than 0 and at most 100.',
+  );
 export const setShareholdingSchema = z.strictObject({
   shareClass: text('share class', 60),
   isVoting: z.boolean().default(true),
@@ -394,14 +459,25 @@ export const createShareholderWithHoldingSchema = createShareholderSchema.superR
   if (v.holding) {
     const r = percentage.safeParse(v.holding.ownershipPercentage);
     if (!r.success)
-      ctx.addIssue({ code: 'custom', path: ['holding', 'ownershipPercentage'], message: r.error.issues[0]!.message });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['holding', 'ownershipPercentage'],
+        message: r.error.issues[0]!.message,
+      });
   }
 });
 
 // ── opening balances ──────────────────────────────────────────────────────────────────────────────────────
 export const OPENING_LINE_TYPES = [
-  'bank_balance', 'card_balance_owing', 'receivables', 'gst_hst_payable', 'gst_hst_receivable',
-  'shareholder_loan_owed_to_shareholder', 'shareholder_loan_owed_by_shareholder', 'other_asset', 'other_liability',
+  'bank_balance',
+  'card_balance_owing',
+  'receivables',
+  'gst_hst_payable',
+  'gst_hst_receivable',
+  'shareholder_loan_owed_to_shareholder',
+  'shareholder_loan_owed_by_shareholder',
+  'other_asset',
+  'other_liability',
 ] as const;
 export const saveOpeningBalancesSchema = z
   .strictObject({
@@ -424,13 +500,29 @@ export const saveOpeningBalancesSchema = z
       const needsBank = l.lineType === 'bank_balance' || l.lineType === 'card_balance_owing';
       const needsHolder = l.lineType.startsWith('shareholder_loan');
       if (needsBank && !l.bankAccountId)
-        ctx.addIssue({ code: 'custom', path: ['lines', i, 'bankAccountId'], message: 'Choose the account.' });
+        ctx.addIssue({
+          code: 'custom',
+          path: ['lines', i, 'bankAccountId'],
+          message: 'Choose the account.',
+        });
       if (!needsBank && l.bankAccountId)
-        ctx.addIssue({ code: 'custom', path: ['lines', i, 'bankAccountId'], message: 'This line has no account.' });
+        ctx.addIssue({
+          code: 'custom',
+          path: ['lines', i, 'bankAccountId'],
+          message: 'This line has no account.',
+        });
       if (needsHolder && !l.shareholderId)
-        ctx.addIssue({ code: 'custom', path: ['lines', i, 'shareholderId'], message: 'Choose the shareholder.' });
+        ctx.addIssue({
+          code: 'custom',
+          path: ['lines', i, 'shareholderId'],
+          message: 'Choose the shareholder.',
+        });
       if (!needsHolder && l.shareholderId)
-        ctx.addIssue({ code: 'custom', path: ['lines', i, 'shareholderId'], message: 'This line has no shareholder.' });
+        ctx.addIssue({
+          code: 'custom',
+          path: ['lines', i, 'shareholderId'],
+          message: 'This line has no shareholder.',
+        });
     });
   });
 
@@ -456,7 +548,10 @@ export const updateDocumentSchema = patch({
     .trim()
     .min(1, 'Enter a file name.')
     .max(200, 'That file name is too long.')
-    .refine((v) => !/[\\/\x00-\x1f]/.test(v), 'A file name cannot contain slashes or control characters.'),
+    .refine(
+      (v) => !/[\\/\x00-\x1f]/.test(v),
+      'A file name cannot contain slashes or control characters.',
+    ),
   documentType: documentTypeEnum,
   tags: tagsField,
   description: optText('description', 1000),

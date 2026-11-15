@@ -103,7 +103,8 @@ export function buildWeekGrid(
   const inWeek = entries.filter((e) => dates.includes(e.date as IsoDate));
   const keys = new Map<string, { contractId: string; unit: TimeUnit }>();
   for (const c of contracts) keys.set(`${c.contractId}|${c.unit}`, c);
-  for (const e of inWeek) keys.set(`${e.contractId}|${e.unit}`, { contractId: e.contractId, unit: e.unit });
+  for (const e of inWeek)
+    keys.set(`${e.contractId}|${e.unit}`, { contractId: e.contractId, unit: e.unit });
   const rows: GridRow[] = [...keys.values()].map((k) => {
     const mine = inWeek.filter((e) => e.contractId === k.contractId && e.unit === k.unit);
     const cells = dates.map((date) => {
@@ -127,7 +128,10 @@ export function overbookedDays(entries: readonly TimeEntryLike[]): string[] {
   for (const e of entries.filter((x) => x.unit === 'hours')) {
     perDay.set(e.date, (perDay.get(e.date) ?? new Dec(0)).plus(parseDecimal(e.quantity)));
   }
-  return [...perDay].filter(([, h]) => h.greaterThan(24)).map(([d]) => d).sort();
+  return [...perDay]
+    .filter(([, h]) => h.greaterThan(24))
+    .map(([d]) => d)
+    .sort();
 }
 
 /** Valid size of one entry (mirrors the CHECK): hours 0 < q <= 24, days 0 < q <= 1, at most two decimals. */

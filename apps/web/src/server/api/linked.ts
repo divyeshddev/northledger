@@ -15,12 +15,24 @@ export async function linkedDocuments(
 ) {
   const base =
     kind === 'client'
-      ? supabase.from('client_documents').select(`id, created_at, document:documents(${DOCUMENT_COLUMNS})`).eq('client_id', parentId)
-      : supabase.from('contract_documents').select(`id, created_at, document:documents(${DOCUMENT_COLUMNS})`).eq('contract_id', parentId);
+      ? supabase
+          .from('client_documents')
+          .select(`id, created_at, document:documents(${DOCUMENT_COLUMNS})`)
+          .eq('client_id', parentId)
+      : supabase
+          .from('contract_documents')
+          .select(`id, created_at, document:documents(${DOCUMENT_COLUMNS})`)
+          .eq('contract_id', parentId);
   const rows = await dbCall(
     base.eq('corporation_id', corporationId).order('created_at', { ascending: false }).limit(200),
   );
-  return (rows as unknown as { id: string; created_at: string; document: Record<string, unknown> | null }[])
+  return (
+    rows as unknown as {
+      id: string;
+      created_at: string;
+      document: Record<string, unknown> | null;
+    }[]
+  )
     .filter((r) => r.document)
     .map((r) => ({ linkId: r.id, linkedAt: r.created_at, ...toApi(r.document!) }));
 }
@@ -64,7 +76,9 @@ export async function activityFor(
   limit: number,
 ) {
   // lower bound lets Postgres prune the monthly audit partitions; the cursor is the only upper bound
-  const windowStart = new Date(Date.parse(before ?? new Date().toISOString()) - 400 * 86400_000).toISOString();
+  const windowStart = new Date(
+    Date.parse(before ?? new Date().toISOString()) - 400 * 86400_000,
+  ).toISOString();
   let query = supabase
     .from('audit_log_view')
     .select('id, actor_user_id, actor_kind, action, entity_type, before, after, created_at')
@@ -76,7 +90,9 @@ export async function activityFor(
   const actorIds = [...new Set(rows.map((r) => r.actor_user_id).filter((x): x is string => !!x))];
   const names = new Map<string, string>();
   if (actorIds.length > 0) {
-    const people = await dbCall(supabase.from('profiles').select('id, full_name').in('id', actorIds));
+    const people = await dbCall(
+      supabase.from('profiles').select('id, full_name').in('id', actorIds),
+    );
     for (const p of people) if (p.full_name) names.set(p.id, p.full_name);
   }
   const items: ActivityItem[] = rows.map((r) => {
@@ -90,7 +106,11 @@ export async function activityFor(
       action: r.action,
       summary: `${(ENTITY_LABEL[r.entity_type] ?? entity ?? r.entity_type).replace(/^./, (c) => c.toUpperCase())} ${VERB[verb] ?? verb}`,
       actorName: r.actor_user_id ? (names.get(r.actor_user_id) ?? 'A team member') : 'System',
-      changes: fields.map((field) => ({ field, before: b[field] ?? null, after: a[field] ?? null })),
+      changes: fields.map((field) => ({
+        field,
+        before: b[field] ?? null,
+        after: a[field] ?? null,
+      })),
     };
   });
   return { items, next: rows.length === limit ? rows[rows.length - 1]!.created_at : null };

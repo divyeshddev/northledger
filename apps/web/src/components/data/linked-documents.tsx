@@ -8,7 +8,14 @@ import { FormError } from '@/components/data/forms';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { inputClasses } from '@/components/ui/input';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { apiFetch } from '@/lib/api-fetch';
 import { formatDate } from '@/lib/format';
 import { useAction, useApi } from '@/lib/use-api';
@@ -46,7 +53,9 @@ export function LinkedDocuments({
 
   async function link() {
     if (!choice) return;
-    const ok = await action.run(() => apiFetch('POST', `${basePath}/documents`, { documentId: choice }));
+    const ok = await action.run(() =>
+      apiFetch('POST', `${basePath}/documents`, { documentId: choice }),
+    );
     if (ok) {
       setChoice('');
       linked.reload();
@@ -65,7 +74,12 @@ export function LinkedDocuments({
             <label htmlFor="link-doc" className="text-sm font-medium">
               Link a document from your library
             </label>
-            <select id="link-doc" className={cn(inputClasses)} value={choice} onChange={(e) => setChoice(e.target.value)}>
+            <select
+              id="link-doc"
+              className={cn(inputClasses)}
+              value={choice}
+              onChange={(e) => setChoice(e.target.value)}
+            >
               <option value="">Choose a document…</option>
               {choices.map((d) => (
                 <option key={d.id} value={d.id}>
@@ -83,9 +97,19 @@ export function LinkedDocuments({
         </div>
       ) : null}
       <FormError message={action.error} />
-      <LoadState loading={linked.loading} error={linked.error} hasData={!!linked.data} onRetry={linked.reload} rows={2}>
+      <LoadState
+        loading={linked.loading}
+        error={linked.error}
+        hasData={!!linked.data}
+        onRetry={linked.reload}
+        rows={2}
+      >
         {linked.data && linked.data.items.length === 0 ? (
-          <EmptyState icon={<FileText aria-hidden />} title="No documents linked" description="Link contracts, statements of work or correspondence from your document library so they are one click away." />
+          <EmptyState
+            icon={<FileText aria-hidden />}
+            title="No documents linked"
+            description="Link contracts, statements of work or correspondence from your document library so they are one click away."
+          />
         ) : linked.data ? (
           <Table label="Linked documents">
             <TableHeader>
@@ -100,7 +124,10 @@ export function LinkedDocuments({
               {linked.data.items.map((d) => (
                 <TableRow key={d.id}>
                   <TableCell>
-                    <Link href={`/documents?doc=${d.id}`} className="font-medium underline-offset-4 hover:underline">
+                    <Link
+                      href={`/documents?doc=${d.id}`}
+                      className="font-medium underline-offset-4 hover:underline"
+                    >
                       {d.fileName}
                     </Link>
                   </TableCell>
@@ -108,7 +135,13 @@ export function LinkedDocuments({
                   <TableCell>{formatDate(d.createdAt.slice(0, 10))}</TableCell>
                   <TableCell className="text-right">
                     {canLink ? (
-                      <Button size="sm" variant="outline" onClick={() => unlink(d.id)} disabled={action.busy} aria-label={`Unlink ${d.fileName}`}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => unlink(d.id)}
+                        disabled={action.busy}
+                        aria-label={`Unlink ${d.fileName}`}
+                      >
                         <Unlink aria-hidden /> Unlink
                       </Button>
                     ) : null}

@@ -30,7 +30,8 @@ export function useApi<T>(path: string | null): ApiState<T> {
         if (!cancelled)
           setRes({
             key,
-            error: e instanceof ApiRequestError ? e.message : 'Could not load this. Please try again.',
+            error:
+              e instanceof ApiRequestError ? e.message : 'Could not load this. Please try again.',
           });
       });
     return () => {
@@ -59,7 +60,7 @@ export function useAction(): ActionState {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [fields, setFields] = React.useState<Record<string, string>>({});
-  const run = React.useCallback(async <R,>(fn: () => Promise<R>) => {
+  const run = React.useCallback(async <R>(fn: () => Promise<R>) => {
     setBusy(true);
     setError(null);
     setFields({});

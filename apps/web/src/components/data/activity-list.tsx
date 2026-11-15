@@ -23,7 +23,12 @@ interface ActivityPage {
 }
 
 const humanField = (f: string) => f.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
-const show = (v: unknown) => (v === null || v === undefined || v === '' ? 'empty' : typeof v === 'object' ? JSON.stringify(v) : String(v));
+const show = (v: unknown) =>
+  v === null || v === undefined || v === ''
+    ? 'empty'
+    : typeof v === 'object'
+      ? JSON.stringify(v)
+      : String(v);
 
 /** Who changed what, from the audit log. Shown only to roles that may read the audit log (the API refuses everyone else). */
 export function ActivityList({ path }: { path: string }) {
@@ -40,7 +45,10 @@ export function ActivityList({ path }: { path: string }) {
     setLoadingMore(true);
     setMoreError(null);
     try {
-      const page = await apiFetch<ActivityPage>('GET', `${path}${path.includes('?') ? '&' : '?'}before=${encodeURIComponent(cursor)}`);
+      const page = await apiFetch<ActivityPage>(
+        'GET',
+        `${path}${path.includes('?') ? '&' : '?'}before=${encodeURIComponent(cursor)}`,
+      );
       setMore((m) => [...m, ...page.items]);
       setNext(page.next);
     } catch (e) {
@@ -51,9 +59,18 @@ export function ActivityList({ path }: { path: string }) {
   }
 
   return (
-    <LoadState loading={first.loading} error={first.error} hasData={!!first.data} onRetry={first.reload}>
+    <LoadState
+      loading={first.loading}
+      error={first.error}
+      hasData={!!first.data}
+      onRetry={first.reload}
+    >
       {items.length === 0 ? (
-        <EmptyState icon={<History aria-hidden />} title="No activity yet" description="Changes to this record appear here with who made them and when." />
+        <EmptyState
+          icon={<History aria-hidden />}
+          title="No activity yet"
+          description="Changes to this record appear here with who made them and when."
+        />
       ) : (
         <ol className="flex flex-col divide-y divide-border rounded-md border border-border">
           {items.map((i) => (
@@ -69,7 +86,11 @@ export function ActivityList({ path }: { path: string }) {
                   {i.changes.slice(0, 6).map((c) => (
                     <li key={c.field}>
                       {humanField(c.field)}
-                      {i.action.endsWith('.created') ? `: ${show(c.after)}` : i.action.endsWith('.deleted') ? `: ${show(c.before)}` : `: ${show(c.before)} → ${show(c.after)}`}
+                      {i.action.endsWith('.created')
+                        ? `: ${show(c.after)}`
+                        : i.action.endsWith('.deleted')
+                          ? `: ${show(c.before)}`
+                          : `: ${show(c.before)} → ${show(c.after)}`}
                     </li>
                   ))}
                   {i.changes.length > 6 ? <li>and {i.changes.length - 6} more</li> : null}

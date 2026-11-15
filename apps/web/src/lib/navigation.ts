@@ -56,13 +56,25 @@ export function buildAppNavigation(access: NavAccess): NavGroup[] {
       items: [
         { label: 'Corporation', href: '/settings/corporation', icon: 'corporation' },
         ...(access.canReadShareholders
-          ? [{ label: 'Shareholders', href: '/settings/shareholders', icon: 'shareholders' as const }]
+          ? [
+              {
+                label: 'Shareholders',
+                href: '/settings/shareholders',
+                icon: 'shareholders' as const,
+              },
+            ]
           : []),
         ...(access.canReadBankAccounts
           ? [{ label: 'Bank accounts', href: '/settings/bank-accounts', icon: 'bank' as const }]
           : []),
         ...(access.canReadOpeningBalances
-          ? [{ label: 'Opening balances', href: '/settings/opening-balances', icon: 'balances' as const }]
+          ? [
+              {
+                label: 'Opening balances',
+                href: '/settings/opening-balances',
+                icon: 'balances' as const,
+              },
+            ]
           : []),
         ...(access.canManageTeam
           ? [{ label: 'Team', href: '/settings/team', icon: 'team' as const }]

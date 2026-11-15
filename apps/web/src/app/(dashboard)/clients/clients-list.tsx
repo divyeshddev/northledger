@@ -9,7 +9,14 @@ import { StatusBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input, inputClasses } from '@/components/ui/input';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { useApi } from '@/lib/use-api';
 import { useDebounced } from '@/lib/use-debounced';
 import { cn } from '@/lib/utils';
@@ -28,8 +35,15 @@ export function ClientsList() {
   const [offset, setOffset] = React.useState(0);
   const [creating, setCreating] = React.useState(false);
   const term = useDebounced(q.trim(), 300);
-  const query = new URLSearchParams({ status, limit: String(LIMIT), offset: String(offset), ...(term ? { q: term } : {}) });
-  const api = useApi<{ items: ClientRow[]; total: number }>(corp ? corp.path(`/clients?${query}`) : null);
+  const query = new URLSearchParams({
+    status,
+    limit: String(LIMIT),
+    offset: String(offset),
+    ...(term ? { q: term } : {}),
+  });
+  const api = useApi<{ items: ClientRow[]; total: number }>(
+    corp ? corp.path(`/clients?${query}`) : null,
+  );
   if (!corp) return null;
   const canWrite = corp.can('client.write');
   const filtered = term !== '' || status !== 'active';
@@ -49,7 +63,10 @@ export function ClientsList() {
       />
       <div className="flex flex-wrap gap-3">
         <div className="relative min-w-56 flex-1 sm:max-w-sm">
-          <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+          />
           <Input
             type="search"
             aria-label="Search clients"
@@ -109,24 +126,35 @@ export function ClientsList() {
                 {api.data.items.map((c) => (
                   <TableRow key={c.id}>
                     <TableCell>
-                      <Link href={`/clients/${c.id}`} className="font-medium underline-offset-4 hover:underline">
+                      <Link
+                        href={`/clients/${c.id}`}
+                        className="font-medium underline-offset-4 hover:underline"
+                      >
                         {c.name}
                       </Link>
-                      {c.companyName ? <div className="text-xs text-muted-foreground">{c.companyName}</div> : null}
+                      {c.companyName ? (
+                        <div className="text-xs text-muted-foreground">{c.companyName}</div>
+                      ) : null}
                     </TableCell>
                     <TableCell>
                       {c.primaryContact ? (
                         <>
                           <div>{c.primaryContact.name}</div>
-                          <div className="text-xs text-muted-foreground">{c.primaryContact.email ?? c.primaryContact.phone ?? ''}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {c.primaryContact.email ?? c.primaryContact.phone ?? ''}
+                          </div>
                         </>
                       ) : (
                         <span className="text-muted-foreground">{c.email ?? 'None'}</span>
                       )}
                     </TableCell>
-                    <TableCell>Net {c.paymentTermsDays} · {c.currency}</TableCell>
                     <TableCell>
-                      <StatusBadge tone={c.status === 'active' ? 'positive' : 'neutral'}>{c.status === 'active' ? 'Active' : 'Archived'}</StatusBadge>
+                      Net {c.paymentTermsDays} · {c.currency}
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge tone={c.status === 'active' ? 'positive' : 'neutral'}>
+                        {c.status === 'active' ? 'Active' : 'Archived'}
+                      </StatusBadge>
                     </TableCell>
                   </TableRow>
                 ))}

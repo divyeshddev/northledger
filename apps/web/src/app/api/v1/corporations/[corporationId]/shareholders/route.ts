@@ -11,7 +11,11 @@ import { parseJson } from '@/server/api/validate';
 export const GET = withTenant({ capability: 'shareholder.read' }, async (_request, ctx) => {
   const [people, holdings, corp] = await Promise.all([
     dbCall(
-      ctx.supabase.from('shareholders').select(SHAREHOLDER_COLUMNS).eq('corporation_id', ctx.corporationId).order('name'),
+      ctx.supabase
+        .from('shareholders')
+        .select(SHAREHOLDER_COLUMNS)
+        .eq('corporation_id', ctx.corporationId)
+        .order('name'),
     ),
     dbCall(
       ctx.supabase
@@ -20,9 +24,17 @@ export const GET = withTenant({ capability: 'shareholder.read' }, async (_reques
         .eq('corporation_id', ctx.corporationId)
         .order('effective_from', { ascending: false }),
     ),
-    dbCall(ctx.supabase.from('corporations').select('timezone').eq('id', ctx.corporationId).maybeSingle()),
+    dbCall(
+      ctx.supabase
+        .from('corporations')
+        .select('timezone')
+        .eq('id', ctx.corporationId)
+        .maybeSingle(),
+    ),
   ]);
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: corp?.timezone ?? 'America/Toronto' }).format(new Date());
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: corp?.timezone ?? 'America/Toronto',
+  }).format(new Date());
   const domainHoldings: Holding[] = holdings.map((h) => ({
     shareholderId: h.shareholder_id,
     shareClass: h.share_class,
@@ -34,7 +46,9 @@ export const GET = withTenant({ capability: 'shareholder.read' }, async (_reques
   return json({
     items: people.map((p) => ({
       ...toApi(p),
-      holdings: holdings.filter((h) => h.shareholder_id === p.id).map((h) => toApi(h, HOLDING_DECIMALS)),
+      holdings: holdings
+        .filter((h) => h.shareholder_id === p.id)
+        .map((h) => toApi(h, HOLDING_DECIMALS)),
     })),
     advisories: ownershipAdvisories(domainHoldings, today as never).map((a) => a.message),
     asOf: today,

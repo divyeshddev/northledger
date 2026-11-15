@@ -18,10 +18,20 @@ export const GET = withTenant({ capability: 'document.read' }, async (request, c
   if (q.clientId || q.contractId) {
     const links = q.clientId
       ? await dbCall(
-          ctx.supabase.from('client_documents').select('document_id').eq('corporation_id', ctx.corporationId).eq('client_id', q.clientId).limit(1000),
+          ctx.supabase
+            .from('client_documents')
+            .select('document_id')
+            .eq('corporation_id', ctx.corporationId)
+            .eq('client_id', q.clientId)
+            .limit(1000),
         )
       : await dbCall(
-          ctx.supabase.from('contract_documents').select('document_id').eq('corporation_id', ctx.corporationId).eq('contract_id', q.contractId!).limit(1000),
+          ctx.supabase
+            .from('contract_documents')
+            .select('document_id')
+            .eq('corporation_id', ctx.corporationId)
+            .eq('contract_id', q.contractId!)
+            .limit(1000),
         );
     ids = links.map((l) => l.document_id);
   }

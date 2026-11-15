@@ -1,4 +1,8 @@
-import { canTransitionContract, validateContractTerms, type ContractStatus } from '@northledger/domain/business';
+import {
+  canTransitionContract,
+  validateContractTerms,
+  type ContractStatus,
+} from '@northledger/domain/business';
 import { updateContractSchema } from '@northledger/validation';
 import { dbCall } from '@/server/api/db';
 import { withTenant } from '@/server/api/guards';
@@ -39,7 +43,9 @@ export const PATCH = withTenant({ capability: 'contract.write' }, async (request
   );
   if (!current) throw problems.notFound();
   const merged = { ...toApi(current, CONTRACT_DECIMALS), ...body } as Record<string, unknown>;
-  const issue = validateContractTerms(merged as unknown as Parameters<typeof validateContractTerms>[0])[0];
+  const issue = validateContractTerms(
+    merged as unknown as Parameters<typeof validateContractTerms>[0],
+  )[0];
   if (issue) throw problems.invalid(issue.message, { fields: { [issue.field]: issue.message } });
   if (body.status && body.status !== current.status) {
     if (!canTransitionContract(current.status as ContractStatus, body.status))

@@ -10,7 +10,10 @@ export const GET = withTenant({ capability: 'time.read' }, async (request, ctx) 
   const q = parseQuery(request, timeListQuery);
   let query = ctx.supabase
     .from('time_entries')
-    .select(`${TIME_COLUMNS}, contract:contracts(id, contract_number, title, billing_model, client_id)`, { count: 'exact' })
+    .select(
+      `${TIME_COLUMNS}, contract:contracts(id, contract_number, title, billing_model, client_id)`,
+      { count: 'exact' },
+    )
     .eq('corporation_id', ctx.corporationId);
   if (q.from) query = query.gte('entry_date', q.from);
   if (q.to) query = query.lte('entry_date', q.to);

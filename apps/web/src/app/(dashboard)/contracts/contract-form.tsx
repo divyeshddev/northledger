@@ -16,7 +16,14 @@ import {
   type ContractType,
   type RecurringCadence,
 } from '@northledger/domain/business';
-import { AreaField, FormActions, FormError, SelectField, TextField, formValues } from '@/components/data/forms';
+import {
+  AreaField,
+  FormActions,
+  FormError,
+  SelectField,
+  TextField,
+  formValues,
+} from '@/components/data/forms';
 import { apiFetch } from '@/lib/api-fetch';
 import { CURRENCIES } from '@/lib/constants';
 import { useAction, useApi } from '@/lib/use-api';
@@ -84,11 +91,17 @@ export function ContractForm({
 }) {
   const action = useAction();
   const f = action.fields;
-  const clients = useApi<{ items: { id: string; name: string }[] }>(corporationPath('/clients?limit=100&status=active'));
-  const next = useApi<{ contractNumber: string }>(initial ? null : corporationPath('/contracts/next-number'));
+  const clients = useApi<{ items: { id: string; name: string }[] }>(
+    corporationPath('/clients?limit=100&status=active'),
+  );
+  const next = useApi<{ contractNumber: string }>(
+    initial ? null : corporationPath('/contracts/next-number'),
+  );
   const [type, setType] = React.useState<ContractType>(initial?.contractType ?? 'hourly');
   const [model, setModel] = React.useState<BillingModel>(initial?.billingModel ?? 'time_hours');
-  const [cadence, setCadence] = React.useState<RecurringCadence | ''>(initial?.recurringCadence ?? '');
+  const [cadence, setCadence] = React.useState<RecurringCadence | ''>(
+    initial?.recurringCadence ?? '',
+  );
   const models = allowedBillingModels(type);
   const rate = requiredRateField(model);
 
@@ -137,14 +150,61 @@ export function ContractForm({
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
       <div className="grid gap-4 sm:grid-cols-2">
-        <SelectField name="clientId" label="Client *" defaultValue={initial?.clientId ?? defaultClientId ?? ''} placeholder="Choose a client" options={clientOptions} error={f.clientId} required />
-        <TextField name="contractNumber" label="Contract number *" key={initial?.id ?? next.data?.contractNumber ?? 'n'} defaultValue={initial?.contractNumber ?? next.data?.contractNumber ?? ''} required maxLength={40} error={f.contractNumber} />
+        <SelectField
+          name="clientId"
+          label="Client *"
+          defaultValue={initial?.clientId ?? defaultClientId ?? ''}
+          placeholder="Choose a client"
+          options={clientOptions}
+          error={f.clientId}
+          required
+        />
+        <TextField
+          name="contractNumber"
+          label="Contract number *"
+          key={initial?.id ?? next.data?.contractNumber ?? 'n'}
+          defaultValue={initial?.contractNumber ?? next.data?.contractNumber ?? ''}
+          required
+          maxLength={40}
+          error={f.contractNumber}
+        />
       </div>
-      <TextField name="title" label="Title *" defaultValue={initial?.title} required maxLength={200} error={f.title} autoFocus />
-      <AreaField name="description" label="Description" defaultValue={initial?.description ?? ''} maxLength={4000} error={f.description} />
+      <TextField
+        name="title"
+        label="Title *"
+        defaultValue={initial?.title}
+        required
+        maxLength={200}
+        error={f.title}
+        autoFocus
+      />
+      <AreaField
+        name="description"
+        label="Description"
+        defaultValue={initial?.description ?? ''}
+        maxLength={4000}
+        error={f.description}
+      />
       <div className="grid gap-4 sm:grid-cols-2">
-        <SelectField name="contractType" label="Contract type *" value={type} onChange={(e) => changeType(e.target.value as ContractType)} options={CONTRACT_TYPES.map((t) => ({ value: t, label: CONTRACT_TYPE_LABEL[t] }))} error={f.contractType} />
-        <SelectField name="billingModel" label="How it is billed *" value={model} onChange={(e) => setModel(e.target.value as BillingModel)} options={(type === 'custom' ? BILLING_MODELS : models).map((m) => ({ value: m, label: BILLING_MODEL_LABEL[m] }))} error={f.billingModel} />
+        <SelectField
+          name="contractType"
+          label="Contract type *"
+          value={type}
+          onChange={(e) => changeType(e.target.value as ContractType)}
+          options={CONTRACT_TYPES.map((t) => ({ value: t, label: CONTRACT_TYPE_LABEL[t] }))}
+          error={f.contractType}
+        />
+        <SelectField
+          name="billingModel"
+          label="How it is billed *"
+          value={model}
+          onChange={(e) => setModel(e.target.value as BillingModel)}
+          options={(type === 'custom' ? BILLING_MODELS : models).map((m) => ({
+            value: m,
+            label: BILLING_MODEL_LABEL[m],
+          }))}
+          error={f.billingModel}
+        />
         {rate ? (
           <TextField
             name={RATE_LABEL[rate][0]}
@@ -158,30 +218,128 @@ export function ContractForm({
           />
         ) : null}
         {model === 'milestone' ? (
-          <TextField name="fixedAmount" label="Total value (optional)" defaultValue={initial?.fixedAmount ?? ''} inputMode="decimal" placeholder="0.00" error={f.fixedAmount} />
+          <TextField
+            name="fixedAmount"
+            label="Total value (optional)"
+            defaultValue={initial?.fixedAmount ?? ''}
+            inputMode="decimal"
+            placeholder="0.00"
+            error={f.fixedAmount}
+          />
         ) : null}
-        <TextField name="expectedHours" label="Expected hours" defaultValue={initial?.expectedHours ?? ''} inputMode="decimal" error={f.expectedHours} />
-        <SelectField name="currency" label="Currency" defaultValue={initial?.currency ?? 'CAD'} options={CURRENCIES} error={f.currency} />
-        <TextField name="startDate" label="Start date" type="date" defaultValue={initial?.startDate ?? ''} error={f.startDate} />
-        <TextField name="endDate" label="End date" type="date" defaultValue={initial?.endDate ?? ''} error={f.endDate} />
-        <SelectField name="billingFrequency" label="Billing frequency" defaultValue={initial?.billingFrequency ?? ''} placeholder="Not set" options={BILLING_FREQUENCIES.map((x) => ({ value: x, label: FREQUENCY_LABEL[x] }))} error={f.billingFrequency} />
-        <TextField name="paymentTermsDays" label="Payment terms (days)" type="number" min={0} max={365} defaultValue={initial?.paymentTermsDays ?? ''} hint="Leave empty to use the client's terms." error={f.paymentTermsDays} />
-        <TextField name="renewalReminderDays" label="Renewal reminder (days before end)" type="number" min={0} max={365} defaultValue={initial?.renewalReminderDays ?? ''} hint="Needs an end date. Reminders themselves arrive with tasks." error={f.renewalReminderDays} />
+        <TextField
+          name="expectedHours"
+          label="Expected hours"
+          defaultValue={initial?.expectedHours ?? ''}
+          inputMode="decimal"
+          error={f.expectedHours}
+        />
+        <SelectField
+          name="currency"
+          label="Currency"
+          defaultValue={initial?.currency ?? 'CAD'}
+          options={CURRENCIES}
+          error={f.currency}
+        />
+        <TextField
+          name="startDate"
+          label="Start date"
+          type="date"
+          defaultValue={initial?.startDate ?? ''}
+          error={f.startDate}
+        />
+        <TextField
+          name="endDate"
+          label="End date"
+          type="date"
+          defaultValue={initial?.endDate ?? ''}
+          error={f.endDate}
+        />
+        <SelectField
+          name="billingFrequency"
+          label="Billing frequency"
+          defaultValue={initial?.billingFrequency ?? ''}
+          placeholder="Not set"
+          options={BILLING_FREQUENCIES.map((x) => ({ value: x, label: FREQUENCY_LABEL[x] }))}
+          error={f.billingFrequency}
+        />
+        <TextField
+          name="paymentTermsDays"
+          label="Payment terms (days)"
+          type="number"
+          min={0}
+          max={365}
+          defaultValue={initial?.paymentTermsDays ?? ''}
+          hint="Leave empty to use the client's terms."
+          error={f.paymentTermsDays}
+        />
+        <TextField
+          name="renewalReminderDays"
+          label="Renewal reminder (days before end)"
+          type="number"
+          min={0}
+          max={365}
+          defaultValue={initial?.renewalReminderDays ?? ''}
+          hint="Needs an end date. Reminders themselves arrive with tasks."
+          error={f.renewalReminderDays}
+        />
         {!initial ? (
-          <SelectField name="status" label="Status" defaultValue="draft" options={[{ value: 'draft', label: 'Draft' }, { value: 'active', label: 'Active' }]} error={f.status} />
+          <SelectField
+            name="status"
+            label="Status"
+            defaultValue="draft"
+            options={[
+              { value: 'draft', label: 'Draft' },
+              { value: 'active', label: 'Active' },
+            ]}
+            error={f.status}
+          />
         ) : null}
       </div>
       <fieldset className="flex flex-col gap-4">
         <legend className="t-table-head pb-1">Recurring schedule (optional)</legend>
-        <p className="t-meta">Recurring contracts get draft invoices on this schedule once invoicing exists. Nothing is ever sent automatically.</p>
+        <p className="t-meta">
+          Recurring contracts get draft invoices on this schedule once invoicing exists. Nothing is
+          ever sent automatically.
+        </p>
         <div className="grid gap-4 sm:grid-cols-2">
-          <SelectField name="recurringCadence" label="Repeats" value={cadence} onChange={(e) => setCadence(e.target.value as RecurringCadence | '')} placeholder="Does not repeat" options={RECURRING_CADENCES.map((x) => ({ value: x, label: CADENCE_LABEL[x] }))} error={f.recurringCadence} />
-          {cadence === 'custom' ? <TextField name="recurringIntervalDays" label="Every N days *" type="number" min={1} max={366} defaultValue={initial?.recurringIntervalDays ?? ''} error={f.recurringIntervalDays} /> : null}
-          {cadence !== '' ? <TextField name="recurringNextDate" label="Next date" type="date" defaultValue={initial?.recurringNextDate ?? ''} error={f.recurringNextDate} /> : null}
+          <SelectField
+            name="recurringCadence"
+            label="Repeats"
+            value={cadence}
+            onChange={(e) => setCadence(e.target.value as RecurringCadence | '')}
+            placeholder="Does not repeat"
+            options={RECURRING_CADENCES.map((x) => ({ value: x, label: CADENCE_LABEL[x] }))}
+            error={f.recurringCadence}
+          />
+          {cadence === 'custom' ? (
+            <TextField
+              name="recurringIntervalDays"
+              label="Every N days *"
+              type="number"
+              min={1}
+              max={366}
+              defaultValue={initial?.recurringIntervalDays ?? ''}
+              error={f.recurringIntervalDays}
+            />
+          ) : null}
+          {cadence !== '' ? (
+            <TextField
+              name="recurringNextDate"
+              label="Next date"
+              type="date"
+              defaultValue={initial?.recurringNextDate ?? ''}
+              error={f.recurringNextDate}
+            />
+          ) : null}
         </div>
       </fieldset>
       <FormError message={action.error} />
-      <FormActions busy={action.busy} submitLabel={initial ? 'Save changes' : 'Create contract'} onCancel={onCancel} />
+      <FormActions
+        busy={action.busy}
+        submitLabel={initial ? 'Save changes' : 'Create contract'}
+        onCancel={onCancel}
+      />
     </form>
   );
 }

@@ -3,7 +3,12 @@ import { dbCall } from '@/server/api/db';
 import { withTenant } from '@/server/api/guards';
 import { problems } from '@/server/api/problem';
 import { json } from '@/server/api/respond';
-import { CLIENT_COLUMNS, CONTACT_COLUMNS, CONTRACT_COLUMNS, CONTRACT_DECIMALS } from '@/server/api/resources';
+import {
+  CLIENT_COLUMNS,
+  CONTACT_COLUMNS,
+  CONTRACT_COLUMNS,
+  CONTRACT_DECIMALS,
+} from '@/server/api/resources';
 import { toApi, toColumns } from '@/server/api/rows';
 import { idParam, parseJson } from '@/server/api/validate';
 

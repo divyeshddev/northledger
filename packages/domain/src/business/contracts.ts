@@ -7,7 +7,14 @@ import { addDays, addMonths, type IsoDate } from '../dates';
  * `contractType` is the commercial arrangement; `billingModel` is how it is billed. The model decides which rate column is
  * required, which time unit applies and whether time on it can be billable.
  */
-export const CONTRACT_TYPES = ['hourly', 'daily', 'fixed', 'retainer', 'milestone', 'custom'] as const;
+export const CONTRACT_TYPES = [
+  'hourly',
+  'daily',
+  'fixed',
+  'retainer',
+  'milestone',
+  'custom',
+] as const;
 export type ContractType = (typeof CONTRACT_TYPES)[number];
 
 export const BILLING_MODELS = [
@@ -168,7 +175,10 @@ export function validateContractTerms(t: ContractTermsInput): TermsIssue[] {
     monthly_retainer: 'monthlyRetainer',
   };
   if (required && !provided[required]) {
-    issues.push({ field: fieldName[required], message: 'Enter the amount for this billing model.' });
+    issues.push({
+      field: fieldName[required],
+      message: 'Enter the amount for this billing model.',
+    });
   }
   const allowed = allowedRateFields(t.billingModel);
   for (const f of Object.keys(provided) as RateField[]) {
@@ -180,10 +190,16 @@ export function validateContractTerms(t: ContractTermsInput): TermsIssue[] {
     issues.push({ field: 'endDate', message: 'The end date cannot be before the start date.' });
   }
   if (t.recurringCadence === 'custom' && !t.recurringIntervalDays) {
-    issues.push({ field: 'recurringIntervalDays', message: 'Enter the number of days between invoices.' });
+    issues.push({
+      field: 'recurringIntervalDays',
+      message: 'Enter the number of days between invoices.',
+    });
   }
   if (t.recurringIntervalDays && t.recurringCadence !== 'custom') {
-    issues.push({ field: 'recurringIntervalDays', message: 'Only a custom schedule has an interval in days.' });
+    issues.push({
+      field: 'recurringIntervalDays',
+      message: 'Only a custom schedule has an interval in days.',
+    });
   }
   if (t.recurringNextDate && !t.recurringCadence) {
     issues.push({ field: 'recurringNextDate', message: 'Choose a recurring schedule first.' });
@@ -210,7 +226,8 @@ export function nextRecurringDate(
     case 'quarterly':
       return addMonths(from, 3);
     case 'custom':
-      if (!intervalDays || intervalDays < 1) throw new Error('A custom schedule needs an interval in days.');
+      if (!intervalDays || intervalDays < 1)
+        throw new Error('A custom schedule needs an interval in days.');
       return addDays(from, intervalDays);
   }
 }

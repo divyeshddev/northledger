@@ -89,7 +89,12 @@ export const updateCorporationSettingsSchema = z
     city: z.string().trim().max(100).nullable(),
     postalCode: z.string().trim().max(12).nullable(),
     industry: z.string().trim().max(120).nullable(),
-    website: z.string().trim().max(200).regex(/^https?:\/\//i, 'A website starts with http:// or https://.').nullable(),
+    website: z
+      .string()
+      .trim()
+      .max(200)
+      .regex(/^https?:\/\//i, 'A website starts with http:// or https://.')
+      .nullable(),
     reportingPreference: z.enum(['accrual', 'cash']),
     invoicesOtherCurrencies: z.boolean(),
   })

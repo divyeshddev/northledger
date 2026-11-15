@@ -87,7 +87,10 @@ export function CheckField({
   label,
   hint,
   ...input
-}: { name: string; label: string; hint?: string } & Omit<React.ComponentProps<'input'>, 'name' | 'type'>) {
+}: { name: string; label: string; hint?: string } & Omit<
+  React.ComponentProps<'input'>,
+  'name' | 'type'
+>) {
   const id = `f-${name}`;
   return (
     <div className="flex flex-col gap-1">
@@ -137,7 +140,9 @@ export function FormError({ message }: { message: string | null }) {
 }
 
 /** Empty string → undefined, so an optional field the user left blank is simply not sent. */
-export const blankToUndefined = (v: string | undefined) => (v === undefined || v === '' ? undefined : v);
+export const blankToUndefined = (v: string | undefined) =>
+  v === undefined || v === '' ? undefined : v;
 /** Empty string → null, so clearing a field on an edit clears it in the record. */
 export const blankToNull = (v: string | undefined) => (v === undefined || v === '' ? null : v);
-export const toInt = (v: string | undefined): number | null => (v === undefined || v === '' ? null : Number(v));
+export const toInt = (v: string | undefined): number | null =>
+  v === undefined || v === '' ? null : Number(v);

@@ -17,7 +17,9 @@ export const GET = withTenant({ capability: 'client.read' }, async (request, ctx
   const pattern = searchPattern(q.q);
   if (pattern)
     query = query.or(`name.ilike.${pattern},company_name.ilike.${pattern},email.ilike.${pattern}`);
-  const page = await dbPage(query.order('name', { ascending: true }).range(q.offset, q.offset + q.limit - 1));
+  const page = await dbPage(
+    query.order('name', { ascending: true }).range(q.offset, q.offset + q.limit - 1),
+  );
   return json({
     items: page.data.map(({ primary, ...c }) => ({
       ...toApi(c),
@@ -38,9 +40,11 @@ export const POST = withTenant({ capability: 'client.write' }, async (request, c
   );
   if (contact) {
     await dbCall(
-      ctx.supabase
-        .from('client_contacts')
-        .insert({ corporation_id: ctx.corporationId, client_id: row.id, ...toColumns(contact) } as never),
+      ctx.supabase.from('client_contacts').insert({
+        corporation_id: ctx.corporationId,
+        client_id: row.id,
+        ...toColumns(contact),
+      } as never),
     );
   }
   return json(toApi(row), { status: 201 });

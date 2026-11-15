@@ -13,7 +13,10 @@ export function OpeningBalancesPage() {
   if (!corp) return null;
   return (
     <div className="flex flex-col gap-6">
-      <PageIntro title="Opening balances" lead="Where the corporation stood on the day you start keeping its books here: bank balances, money owed to you, GST/HST, and any shareholder loan. Your accountant can enter these for you." />
+      <PageIntro
+        title="Opening balances"
+        lead="Where the corporation stood on the day you start keeping its books here: bank balances, money owed to you, GST/HST, and any shareholder loan. Your accountant can enter these for you."
+      />
       {corp.can('report.read') ? (
         <OpeningBalancesForm
           corporationPath={corp.path}
@@ -23,7 +26,9 @@ export function OpeningBalancesPage() {
           today={todayIn(info.data?.timezone ?? 'America/Toronto')}
         />
       ) : (
-        <Alert tone="info">Opening balances are visible to Owners, Admins, Bookkeepers and Accountants.</Alert>
+        <Alert tone="info">
+          Opening balances are visible to Owners, Admins, Bookkeepers and Accountants.
+        </Alert>
       )}
     </div>
   );

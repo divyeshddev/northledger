@@ -73,7 +73,13 @@ const FACT_FOR: Record<OnboardingStepKey, keyof OnboardingFacts> = {
 };
 
 export interface OnboardingProgress {
-  steps: { key: OnboardingStepKey; title: string; description: string; href: string; status: OnboardingStepStatus }[];
+  steps: {
+    key: OnboardingStepKey;
+    title: string;
+    description: string;
+    href: string;
+    status: OnboardingStepStatus;
+  }[];
   doneCount: number;
   total: number;
   /** The first step still open, or null when nothing is open. */

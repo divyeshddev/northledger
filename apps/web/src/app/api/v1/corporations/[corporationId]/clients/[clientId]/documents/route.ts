@@ -6,7 +6,14 @@ import { json } from '@/server/api/respond';
 import { idParam, parseJson } from '@/server/api/validate';
 
 export const GET = withTenant({ capability: 'client.read' }, async (_request, ctx, params) =>
-  json({ items: await linkedDocuments(ctx.supabase, ctx.corporationId, 'client', idParam(params, 'clientId')) }),
+  json({
+    items: await linkedDocuments(
+      ctx.supabase,
+      ctx.corporationId,
+      'client',
+      idParam(params, 'clientId'),
+    ),
+  }),
 );
 
 export const POST = withTenant({ capability: 'document.write' }, async (request, ctx, params) => {

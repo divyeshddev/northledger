@@ -104,4 +104,18 @@ describe('permission matrix', () => {
     ]);
     expect(MEMBER_ROLES).toHaveLength(5);
   });
+
+  it('every role that can write time or contracts or documents can also read what the write rules consult (Phase 3 triggers)', () => {
+    // private.time_entries_rules reads the contract under the caller's own row-level security; a role that may log time but not
+    // read contracts would be refused by the database. Pinned here because the rule lives in SQL, not in this file.
+    for (const role of MEMBER_ROLES) {
+      if (roleHas(role, 'time.write'))
+        expect(roleHas(role, 'contract.read'), `${role}: time.write needs contract.read`).toBe(
+          true,
+        );
+      if (roleHas(role, 'client.write')) expect(roleHas(role, 'client.read'), role).toBe(true);
+      if (roleHas(role, 'document.write'))
+        expect(roleHas(role, 'document.read_sensitive'), role).toBe(true);
+    }
+  });
 });

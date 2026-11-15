@@ -12,7 +12,9 @@ export function formatDate(iso: string | null | undefined): string {
 /** An instant (audit rows, upload times) in the viewer's locale. */
 export function formatTimestamp(ts: string | null | undefined): string {
   if (!ts) return '';
-  return new Intl.DateTimeFormat('en-CA', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(ts));
+  return new Intl.DateTimeFormat('en-CA', { dateStyle: 'medium', timeStyle: 'short' }).format(
+    new Date(ts),
+  );
 }
 
 export function formatFileSize(bytes: number): string {
