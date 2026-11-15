@@ -3806,6 +3806,15 @@ export type Database = {
         };
         Returns: undefined;
       };
+      bulk_categorize_expenses: {
+        Args: {
+          p_actor_user_id: string;
+          p_category_id: string;
+          p_corporation_id: string;
+          p_expense_ids: string[];
+        };
+        Returns: Json;
+      };
       close_fiscal_year: {
         Args: {
           p_actor_user_id: string;

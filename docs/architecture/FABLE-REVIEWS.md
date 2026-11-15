@@ -802,3 +802,6 @@ Rejected findings: none.
 | Draft tax notice | Added to the draft editor. |
 
 *Note on Reviews 15 to 17: the advisor replies above were copied from the session transcript; the Markdown layout was tidied and a few words in Review 15 item 'Process' were joined from the reply's last two bullets, so they are verbatim in content but not byte-for-byte.*
+
+## Review 18 — NOT HELD (2026-11-15)
+Final review of the post-D-99 round (accounting setup page, adjusting entry page, opening-balance posting button, bulk categorization, D-100) was requested before declaring the round done. The advisor call returned "temporarily overloaded". **No Fable review of this round exists.** D-99 (mileage, recurring drafts) and D-100 are therefore both unreviewed; both are listed as such in STATUS. This is not a Fable review and must not be cited as one.
