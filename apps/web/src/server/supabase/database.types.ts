@@ -1862,6 +1862,87 @@ export type Database = {
           },
         ];
       };
+      invoice_write_offs: {
+        Row: {
+          amount: number;
+          client_request_id: string;
+          corporation_id: string;
+          created_at: string;
+          created_by: string | null;
+          entry_id: string | null;
+          id: string;
+          invoice_id: string;
+          reason: string;
+          review_status: string;
+          reviewed_at: string | null;
+          reviewed_by: string | null;
+          workspace_id: string;
+          written_off_on: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          client_request_id: string;
+          corporation_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          entry_id?: string | null;
+          id?: string;
+          invoice_id: string;
+          reason: string;
+          review_status?: string;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+          workspace_id: string;
+          written_off_on: string;
+        };
+        Update: {
+          amount?: number;
+          client_request_id?: string;
+          corporation_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          entry_id?: string | null;
+          id?: string;
+          invoice_id?: string;
+          reason?: string;
+          review_status?: string;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+          workspace_id?: string;
+          written_off_on?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'invoice_write_offs_corporation_id_invoice_id_fkey';
+            columns: ['corporation_id', 'invoice_id'];
+            isOneToOne: false;
+            referencedRelation: 'invoice_balances';
+            referencedColumns: ['corporation_id', 'invoice_id'];
+          },
+          {
+            foreignKeyName: 'invoice_write_offs_corporation_id_invoice_id_fkey';
+            columns: ['corporation_id', 'invoice_id'];
+            isOneToOne: false;
+            referencedRelation: 'invoice_overview';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'invoice_write_offs_corporation_id_invoice_id_fkey';
+            columns: ['corporation_id', 'invoice_id'];
+            isOneToOne: false;
+            referencedRelation: 'invoices';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'invoice_write_offs_workspace_id_corporation_id_fkey';
+            columns: ['workspace_id', 'corporation_id'];
+            isOneToOne: false;
+            referencedRelation: 'corporations';
+            referencedColumns: ['workspace_id', 'id'];
+          },
+        ];
+      };
       invoices: {
         Row: {
           client_id: string;
@@ -2574,6 +2655,9 @@ export type Database = {
           notes: string | null;
           payment_date: string;
           reference: string | null;
+          void_entry_id: string | null;
+          void_reason: string | null;
+          voided_at: string | null;
           workspace_id: string;
         };
         ComputedFields: never;
@@ -2591,6 +2675,9 @@ export type Database = {
           notes?: string | null;
           payment_date: string;
           reference?: string | null;
+          void_entry_id?: string | null;
+          void_reason?: string | null;
+          voided_at?: string | null;
           workspace_id: string;
         };
         Update: {
@@ -2607,6 +2694,9 @@ export type Database = {
           notes?: string | null;
           payment_date?: string;
           reference?: string | null;
+          void_entry_id?: string | null;
+          void_reason?: string | null;
+          voided_at?: string | null;
           workspace_id?: string;
         };
         Relationships: [
@@ -2663,6 +2753,114 @@ export type Database = {
           updated_at?: string;
         };
         Relationships: [];
+      };
+      refunds: {
+        Row: {
+          amount: number;
+          bank_account_id: string;
+          client_id: string;
+          client_request_id: string;
+          corporation_id: string;
+          created_at: string;
+          created_by: string | null;
+          credit_note_id: string | null;
+          entry_id: string | null;
+          id: string;
+          method: string;
+          notes: string | null;
+          payment_id: string | null;
+          reference: string | null;
+          refund_date: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          bank_account_id: string;
+          client_id: string;
+          client_request_id: string;
+          corporation_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          credit_note_id?: string | null;
+          entry_id?: string | null;
+          id?: string;
+          method: string;
+          notes?: string | null;
+          payment_id?: string | null;
+          reference?: string | null;
+          refund_date: string;
+          workspace_id: string;
+        };
+        Update: {
+          amount?: number;
+          bank_account_id?: string;
+          client_id?: string;
+          client_request_id?: string;
+          corporation_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          credit_note_id?: string | null;
+          entry_id?: string | null;
+          id?: string;
+          method?: string;
+          notes?: string | null;
+          payment_id?: string | null;
+          reference?: string | null;
+          refund_date?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'refunds_corporation_id_bank_account_id_fkey';
+            columns: ['corporation_id', 'bank_account_id'];
+            isOneToOne: false;
+            referencedRelation: 'bank_accounts';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'refunds_corporation_id_client_id_fkey';
+            columns: ['corporation_id', 'client_id'];
+            isOneToOne: false;
+            referencedRelation: 'clients';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'refunds_corporation_id_credit_note_id_fkey';
+            columns: ['corporation_id', 'credit_note_id'];
+            isOneToOne: false;
+            referencedRelation: 'credit_note_unapplied';
+            referencedColumns: ['corporation_id', 'credit_note_id'];
+          },
+          {
+            foreignKeyName: 'refunds_corporation_id_credit_note_id_fkey';
+            columns: ['corporation_id', 'credit_note_id'];
+            isOneToOne: false;
+            referencedRelation: 'credit_notes';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'refunds_corporation_id_payment_id_fkey';
+            columns: ['corporation_id', 'payment_id'];
+            isOneToOne: false;
+            referencedRelation: 'payment_unapplied';
+            referencedColumns: ['corporation_id', 'payment_id'];
+          },
+          {
+            foreignKeyName: 'refunds_corporation_id_payment_id_fkey';
+            columns: ['corporation_id', 'payment_id'];
+            isOneToOne: false;
+            referencedRelation: 'payments';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'refunds_workspace_id_corporation_id_fkey';
+            columns: ['workspace_id', 'corporation_id'];
+            isOneToOne: false;
+            referencedRelation: 'corporations';
+            referencedColumns: ['workspace_id', 'id'];
+          },
+        ];
       };
       shareholder_loan_transactions: {
         Row: {
@@ -3409,6 +3607,7 @@ export type Database = {
           paid: number | null;
           status: string;
           total: number;
+          written_off: number | null;
         };
         ComputedFields: never;
         Relationships: [];
@@ -3459,6 +3658,67 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: 'contracts';
             referencedColumns: ['corporation_id', 'id'];
+          },
+        ];
+      };
+      live_payment_allocations: {
+        Row: {
+          allocated_on: string;
+          amount: number;
+          at_receipt: boolean;
+          client_request_id: string;
+          corporation_id: string;
+          created_at: string;
+          created_by: string | null;
+          entry_id: string | null;
+          id: string;
+          invoice_id: string;
+          payment_id: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: 'payment_allocations_corporation_id_invoice_id_fkey';
+            columns: ['corporation_id', 'invoice_id'];
+            isOneToOne: false;
+            referencedRelation: 'invoice_balances';
+            referencedColumns: ['corporation_id', 'invoice_id'];
+          },
+          {
+            foreignKeyName: 'payment_allocations_corporation_id_invoice_id_fkey';
+            columns: ['corporation_id', 'invoice_id'];
+            isOneToOne: false;
+            referencedRelation: 'invoice_overview';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'payment_allocations_corporation_id_invoice_id_fkey';
+            columns: ['corporation_id', 'invoice_id'];
+            isOneToOne: false;
+            referencedRelation: 'invoices';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'payment_allocations_corporation_id_payment_id_fkey';
+            columns: ['corporation_id', 'payment_id'];
+            isOneToOne: false;
+            referencedRelation: 'payment_unapplied';
+            referencedColumns: ['corporation_id', 'payment_id'];
+          },
+          {
+            foreignKeyName: 'payment_allocations_corporation_id_payment_id_fkey';
+            columns: ['corporation_id', 'payment_id'];
+            isOneToOne: false;
+            referencedRelation: 'payments';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'payment_allocations_workspace_id_corporation_id_fkey';
+            columns: ['workspace_id', 'corporation_id'];
+            isOneToOne: false;
+            referencedRelation: 'corporations';
+            referencedColumns: ['workspace_id', 'id'];
           },
         ];
       };
@@ -3975,6 +4235,10 @@ export type Database = {
         Args: { p_actor_user_id: string; p_corporation_id: string; p_lines: Json; p_payload: Json };
         Returns: string;
       };
+      refund_unapplied: {
+        Args: { p_actor_user_id: string; p_corporation_id: string; p_lines: Json; p_payload: Json };
+        Returns: string;
+      };
       reimburse_mileage: {
         Args: {
           p_actor_user_id: string;
@@ -4018,6 +4282,10 @@ export type Database = {
           p_expense_id: string;
           p_review_status: string;
         };
+        Returns: undefined;
+      };
+      review_write_off: {
+        Args: { p_actor_user_id: string; p_corporation_id: string; p_write_off_id: string };
         Returns: undefined;
       };
       save_credit_note_draft: {
@@ -4131,6 +4399,29 @@ export type Database = {
           p_invoice_id: string;
           p_reason: string;
           p_void_date: string;
+        };
+        Returns: string;
+      };
+      void_payment: {
+        Args: {
+          p_actor_user_id: string;
+          p_corporation_id: string;
+          p_payment_id: string;
+          p_reason: string;
+          p_void_date: string;
+        };
+        Returns: string;
+      };
+      write_off_invoice: {
+        Args: {
+          p_actor_user_id: string;
+          p_amount: number;
+          p_client_request_id: string;
+          p_corporation_id: string;
+          p_date: string;
+          p_invoice_id: string;
+          p_lines: Json;
+          p_reason: string;
         };
         Returns: string;
       };

@@ -6,6 +6,8 @@ import {
   buildInvoiceIssue,
   buildOpeningBalances,
   buildOtherIncome,
+  buildRefund,
+  buildWriteOff,
   buildPaymentReceive,
   buildShareholderLoanAction,
   buildTransfer,
@@ -192,5 +194,25 @@ describe('posting rule builders (golden)', () => {
     expect(toWireLines([{ systemKey: 'ar', debit: '1.00' }])).toEqual([
       { system_key: 'ar', debit: '1.00' },
     ]);
+  });
+  it('R5 write-off: Dr bad debts, Cr receivable, balanced', () => {
+    const l = buildWriteOff('250.00');
+    expect(l).toEqual([
+      { systemKey: 'bad_debt', debit: '250.00' },
+      { systemKey: 'ar', credit: '250.00' },
+    ]);
+    balanced(l);
+  });
+  it('R3r / R4r refund: Dr unapplied receipts or customer credits, Cr the bank', () => {
+    const r = buildRefund({ source: 'payment', bankAccountId: 'b', amount: '40.00' });
+    expect(r).toEqual([
+      { systemKey: 'unapplied_receipts', debit: '40.00' },
+      { systemKey: 'bank:b', credit: '40.00' },
+    ]);
+    balanced(r);
+    expect(buildRefund({ source: 'credit_note', bankAccountId: 'b', amount: '5.00' })[0]).toEqual({
+      systemKey: 'customer_credits',
+      debit: '5.00',
+    });
   });
 });

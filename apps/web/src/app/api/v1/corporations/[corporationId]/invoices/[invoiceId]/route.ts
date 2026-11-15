@@ -38,7 +38,7 @@ export const GET = withTenant({ capability: 'invoice.read' }, async (_r, ctx, pa
   );
   const allocations = await dbCall(
     ctx.supabase
-      .from('payment_allocations')
+      .from('live_payment_allocations')
       .select('id, payment_id, amount::text, allocated_on')
       .eq('corporation_id', ctx.corporationId)
       .eq('invoice_id', id)

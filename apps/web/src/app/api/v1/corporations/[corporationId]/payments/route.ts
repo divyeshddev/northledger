@@ -14,7 +14,7 @@ export const GET = withTenant({ capability: 'invoice.read' }, async (_r, ctx) =>
     ctx.supabase
       .from('payments')
       .select(
-        'id, client_id, bank_account_id, payment_date, amount::text, method, reference, notes, created_at',
+        'id, client_id, bank_account_id, payment_date, amount::text, method, reference, notes, voided_at, void_reason, created_at',
       )
       .eq('corporation_id', ctx.corporationId)
       .order('payment_date', { ascending: false })

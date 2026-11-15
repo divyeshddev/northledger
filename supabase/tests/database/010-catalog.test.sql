@@ -118,12 +118,12 @@ select results_eq($$select fn collate "default" from callable where svc order by
   'workflow.issue_credit_note', 'workflow.issue_invoice', 'workflow.lock_period',
   'workflow.log_auth_event', 'workflow.mark_invoice_sent', 'workflow.pay_expense',
   'workflow.post_adjustment', 'workflow.post_expense', 'workflow.post_opening_balances', 'workflow.rate_limit_hit', 'workflow.record_bank_transfer',
-  'workflow.record_other_income', 'workflow.record_payment', 'workflow.reimburse_mileage', 'workflow.relock_period',
-  'workflow.reopen_fiscal_year', 'workflow.review_expense', 'workflow.save_credit_note_draft',
+  'workflow.record_other_income', 'workflow.record_payment', 'workflow.refund_unapplied', 'workflow.reimburse_mileage', 'workflow.relock_period',
+  'workflow.reopen_fiscal_year', 'workflow.review_expense', 'workflow.review_write_off', 'workflow.save_credit_note_draft',
   'workflow.save_expense_category', 'workflow.save_expense_draft', 'workflow.save_invoice_draft', 'workflow.save_mileage_log', 'workflow.save_vehicle',
   'workflow.shareholder_loan_action', 'workflow.unlock_period', 'workflow.update_account',
-  'workflow.void_expense', 'workflow.void_invoice'
-], 'the functions callable by service_role are exactly the allowlisted workflow functions (2a: 3, 2b: 6, Phase 4: 31)');
+  'workflow.void_expense', 'workflow.void_invoice', 'workflow.void_payment', 'workflow.write_off_invoice'
+], 'the functions callable by service_role are exactly the allowlisted workflow functions (2a: 3, 2b: 6, Phase 4: 35)');
 select is_empty($$
   select c.fn from callable c join pg_proc p on p.oid = c.oid
   where c.auth and exists (select 1 from unnest(p.proargnames) a where a ilike '%actor%')
@@ -278,7 +278,7 @@ select is_empty($$
      or has_function_privilege('service_role', s.verifier::oid, 'execute')
 $$, 'every registered source_type has a verifier with the agreed signature that no API role can execute');
 select results_eq($$select source_type::text collate "default" from ledger.posting_sources order by 1$$,
-  array['bank_transfer','credit_note','credit_note_application','expense','expense_payment','fiscal_year_closing','invoice','mileage_reimbursement','opening_balance_set','other_income','payment','payment_allocation','shareholder_loan_transaction'], 'the registry holds exactly the sources registered by migrations (2b: the year-end close; Phase 4: invoices, credit notes, payments, expenses, bill payments, other income, transfers, shareholder loan)');
+  array['bank_transfer','credit_note','credit_note_application','expense','expense_payment','fiscal_year_closing','invoice','invoice_write_off','mileage_reimbursement','opening_balance_set','other_income','payment','payment_allocation','refund','shareholder_loan_transaction'], 'the registry holds exactly the sources registered by migrations (2b: the year-end close; Phase 4: invoices, credit notes, payments, expenses, bill payments, other income, transfers, shareholder loan)');
 -- the only columns nl_workflow may update on the structural ledger tables (status moves; never dates or identity)
 select results_eq($$
   select (c.relname::text || '.' || a.attname::text) collate "default"

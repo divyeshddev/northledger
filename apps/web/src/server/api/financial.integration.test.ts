@@ -90,6 +90,14 @@ import { DELETE as deleteTrip } from '@/app/api/v1/corporations/[corporationId]/
 import { POST as reimburse } from '@/app/api/v1/corporations/[corporationId]/mileage/reimburse/route';
 import { POST as bulkCategorize } from '@/app/api/v1/corporations/[corporationId]/expenses/categorize/route';
 import { POST as recurringDrafts } from '@/app/api/v1/corporations/[corporationId]/invoices/recurring/route';
+import { POST as voidPayment } from '@/app/api/v1/corporations/[corporationId]/payments/[paymentId]/void/route';
+import { POST as writeOff } from '@/app/api/v1/corporations/[corporationId]/invoices/[invoiceId]/write-off/route';
+import { GET as listWriteOffs } from '@/app/api/v1/corporations/[corporationId]/write-offs/route';
+import { POST as reviewWriteOff } from '@/app/api/v1/corporations/[corporationId]/write-offs/[writeOffId]/review/route';
+import {
+  GET as listRefunds,
+  POST as createRefund,
+} from '@/app/api/v1/corporations/[corporationId]/refunds/route';
 
 let alice: TestUser, bob: TestUser, bookkeeper: TestUser, viewer: TestUser, accountant: TestUser;
 let wsA: string, corpA: string, corpB: string;
@@ -1269,6 +1277,188 @@ describe('bulk categorization', () => {
   });
 });
 
+describe('payment void, write-off and refund', () => {
+  const newInvoice = async (unitPrice: string) => {
+    const r = await as(bookkeeper, createInvoice, C(), {
+      body: {
+        clientId,
+        issueDate: today,
+        lines: [{ description: 'Extra work', quantity: '1', unitPrice, taxCode: 'gst_hst' }],
+      },
+    });
+    expect(r.status).toBe(201);
+    expect(
+      (await as(bookkeeper, issueInvoice, { ...C(), invoiceId: r.json.id }, { body: {} })).status,
+    ).toBe(200);
+    return r.json.id as string;
+  };
+  const pay = async (amount: string, allocations: { invoiceId: string; amount: string }[]) => {
+    const r = await as(bookkeeper, createPayment, C(), {
+      body: {
+        clientId,
+        bankAccountId: bankId,
+        paymentDate: today,
+        amount,
+        method: 'etransfer',
+        clientRequestId: uuid(),
+        allocations,
+      },
+    });
+    expect(r.status).toBe(201);
+    return r.json.id as string;
+  };
+
+  it('voiding a payment puts the invoice balance back, and cannot be done by a bookkeeper', async () => {
+    const inv = await newInvoice('100.00'); // 113.00 with HST
+    const p = await pay('113.00', [{ invoiceId: inv, amount: '113.00' }]);
+    expect((await as(viewer, getInvoice, { ...C(), invoiceId: inv })).json.derivedStatus).toBe(
+      'paid',
+    );
+    const body = { voidDate: today, reason: 'Entered against the wrong client' };
+    expect((await as(bookkeeper, voidPayment, { ...C(), paymentId: p }, { body })).status).toBe(
+      403,
+    );
+    expect(
+      (
+        await as(
+          accountant,
+          voidPayment,
+          { ...C(), paymentId: p },
+          { body: { ...body, reason: 'x' } },
+        )
+      ).status,
+    ).toBe(400);
+    const v = await as(accountant, voidPayment, { ...C(), paymentId: p }, { body });
+    expect(v.status).toBe(200);
+    expect(
+      (await as(accountant, voidPayment, { ...C(), paymentId: p }, { body })).json.entryId,
+    ).toBe(v.json.entryId); // replay
+    expect((await as(viewer, getInvoice, { ...C(), invoiceId: inv })).json).toMatchObject({
+      balance: '113.00',
+      derivedStatus: 'unpaid',
+    });
+    const listed = (await as(viewer, listPayments, C())).json.items as {
+      id: string;
+      voidedAt: string | null;
+      unapplied: string;
+    }[];
+    const row = listed.find((x) => x.id === p)!;
+    expect(row.voidedAt).not.toBeNull();
+    expect(row.unapplied).toBe('0.00');
+  });
+
+  it('a write-off is review-required, never touches GST/HST, and the accountant clears it', async () => {
+    const inv = await newInvoice('200.00'); // 226.00
+    const body = {
+      amount: '100.00',
+      writtenOffOn: today,
+      reason: 'Client is not responding',
+      clientRequestId: uuid(),
+    };
+    expect((await as(bookkeeper, writeOff, { ...C(), invoiceId: inv }, { body })).status).toBe(403);
+    expect(
+      (
+        await as(
+          accountant,
+          writeOff,
+          { ...C(), invoiceId: inv },
+          { body: { ...body, amount: '226.01', clientRequestId: uuid() } },
+        )
+      ).status,
+    ).toBe(400);
+    const w = await as(accountant, writeOff, { ...C(), invoiceId: inv }, { body });
+    expect(w.status).toBe(201);
+    expect((await as(accountant, writeOff, { ...C(), invoiceId: inv }, { body })).json.id).toBe(
+      w.json.id,
+    ); // replay
+    expect((await as(viewer, getInvoice, { ...C(), invoiceId: inv })).json.balance).toBe('126.00');
+    const rest = await as(
+      accountant,
+      writeOff,
+      { ...C(), invoiceId: inv },
+      { body: { ...body, amount: '126.00', clientRequestId: uuid() } },
+    );
+    expect(rest.status).toBe(201);
+    expect((await as(viewer, getInvoice, { ...C(), invoiceId: inv })).json.derivedStatus).toBe(
+      'written_off',
+    );
+    const listed = (await as(viewer, listWriteOffs, C())).json.items as {
+      id: string;
+      reviewStatus: string;
+    }[];
+    expect(listed.find((x) => x.id === w.json.id)!.reviewStatus).toBe('review_required');
+    expect((await as(alice, reviewWriteOff, { ...C(), writeOffId: w.json.id })).status).toBe(403);
+    expect((await as(accountant, reviewWriteOff, { ...C(), writeOffId: w.json.id })).status).toBe(
+      200,
+    );
+    expect(
+      (
+        (await as(viewer, listWriteOffs, C())).json.items as { id: string; reviewStatus: string }[]
+      ).find((x) => x.id === w.json.id)!.reviewStatus,
+    ).toBe('reviewed');
+    expect(
+      (
+        await as(
+          accountant,
+          voidInvoice,
+          { ...C(), invoiceId: inv },
+          { body: { voidDate: today, reason: 'Void after a write-off' } },
+        )
+      ).status,
+    ).toBe(400);
+  });
+
+  it('a refund is capped at the unapplied amount, and a refunded payment cannot be voided', async () => {
+    const inv = await newInvoice('10.00'); // 11.30
+    const p = await pay('50.00', [{ invoiceId: inv, amount: '11.30' }]); // 38.70 unapplied
+    const body = {
+      paymentId: p,
+      bankAccountId: bankId,
+      refundDate: today,
+      amount: '38.70',
+      method: 'etransfer',
+      clientRequestId: uuid(),
+    };
+    expect((await as(bookkeeper, createRefund, C(), { body })).status).toBe(403);
+    expect(
+      (
+        await as(accountant, createRefund, C(), {
+          body: { ...body, amount: '38.71', clientRequestId: uuid() },
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await as(accountant, createRefund, C(), {
+          body: { ...body, creditNoteId: uuid(), clientRequestId: uuid() },
+        })
+      ).status,
+    ).toBe(400);
+    const r = await as(accountant, createRefund, C(), { body });
+    expect(r.status).toBe(201);
+    expect((await as(accountant, createRefund, C(), { body })).json.id).toBe(r.json.id); // replay
+    expect(
+      (await as(viewer, listPayments, C())).json.items.find((x: { id: string }) => x.id === p)
+        .unapplied,
+    ).toBe('0.00');
+    expect(
+      ((await as(viewer, listRefunds, C())).json.items as { id: string }[]).some(
+        (x) => x.id === r.json.id,
+      ),
+    ).toBe(true);
+    expect(
+      (
+        await as(
+          accountant,
+          voidPayment,
+          { ...C(), paymentId: p },
+          { body: { voidDate: today, reason: 'Refunded already' } },
+        )
+      ).status,
+    ).toBe(400);
+  });
+});
+
 describe('tenant isolation of every new resource', () => {
   it('another workspace gets 404 on every path, and an id of another corporation is 404 inside mine', async () => {
     const other = { corporationId: corpA };
@@ -1287,6 +1477,8 @@ describe('tenant isolation of every new resource', () => {
       [createOtherIncome, other, {}],
       [postAdjustment, other, {}],
       [bulkCategorize, other, {}],
+      [listRefunds, other],
+      [listWriteOffs, other],
       [taxRates, other],
     ];
     for (const [h, params, body] of checks)

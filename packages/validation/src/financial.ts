@@ -132,6 +132,32 @@ export const allocatePaymentSchema = z
   .strict();
 export const applyCreditSchema = allocatePaymentSchema.extend({}).strict();
 
+export const writeOffSchema = z
+  .object({
+    amount: positiveMoney,
+    writtenOffOn: isoDate,
+    reason: z.string().trim().min(5, 'Give a reason of at least 5 characters.').max(500),
+    clientRequestId: uuid,
+  })
+  .strict();
+export const refundSchema = z
+  .object({
+    paymentId: uuid.optional(),
+    creditNoteId: uuid.optional(),
+    bankAccountId: uuid,
+    refundDate: isoDate,
+    amount: positiveMoney,
+    method: z.enum(PAYMENT_METHODS),
+    reference: optText(100),
+    notes: optText(500),
+    clientRequestId: uuid,
+  })
+  .strict()
+  .refine((v) => !!v.paymentId !== !!v.creditNoteId, {
+    path: ['paymentId'],
+    message: 'Choose either a payment or a credit note to refund.',
+  });
+
 export const expenseSchema = z
   .object({
     supplierId: optUuid,

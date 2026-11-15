@@ -126,6 +126,32 @@ export function buildCreditApplication(amount: string): PostingLine[] {
   ];
 }
 
+/** R5 write-off: Dr bad debts, Cr receivable. Always flagged for review; no GST/HST adjustment is computed (accountant matter). */
+export function buildWriteOff(amount: string): PostingLine[] {
+  return [
+    { systemKey: 'bad_debt', debit: amount },
+    { systemKey: 'ar', credit: amount },
+  ];
+}
+
+/**
+ * R3r / R4r refund of money that was never applied to an invoice: Dr unapplied receipts (a receipt) or customer credits
+ * (a credit note), Cr the bank account the refund is paid from.
+ */
+export function buildRefund(i: {
+  source: 'payment' | 'credit_note';
+  bankAccountId: string;
+  amount: string;
+}): PostingLine[] {
+  return [
+    {
+      systemKey: i.source === 'payment' ? 'unapplied_receipts' : 'customer_credits',
+      debit: i.amount,
+    },
+    { systemKey: `bank:${i.bankAccountId}`, credit: i.amount },
+  ];
+}
+
 export interface ExpensePosting {
   taxCode: string;
   expenseAmount: string;
