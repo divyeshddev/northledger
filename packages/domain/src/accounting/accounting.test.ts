@@ -46,10 +46,16 @@ describe('computeDocument (TAX_GROUP then TAX_ALLOCATION)', () => {
   });
   it('refuses to silently charge nothing when a taxable line has no rate', () => {
     expect(() =>
-      computeDocument([{ description: 'a', quantity: '1', unitPrice: '1.00', taxCode: 'gst_hst' }], null),
+      computeDocument(
+        [{ description: 'a', quantity: '1', unitPrice: '1.00', taxCode: 'gst_hst' }],
+        null,
+      ),
     ).toThrow(RangeError);
     expect(
-      computeDocument([{ description: 'a', quantity: '1', unitPrice: '1.00', taxCode: 'none' }], null).total,
+      computeDocument(
+        [{ description: 'a', quantity: '1', unitPrice: '1.00', taxCode: 'none' }],
+        null,
+      ).total,
     ).toBe('1.00');
   });
   it('never produces floating point drift on large amounts', () => {
@@ -70,33 +76,52 @@ describe('invoice helpers', () => {
 });
 
 describe('splitExpense (ACCOUNTING-MODEL §3.2)', () => {
-  const base = { totalAmount: '113.00', taxAmount: '13.00', itcEligiblePercent: '100', itcAllowed: true };
+  const base = {
+    totalAmount: '113.00',
+    taxAmount: '13.00',
+    itcEligiblePercent: '100',
+    itcAllowed: true,
+  };
   it('100% business: tax is an ITC, not an expense', () => {
     expect(splitExpense({ ...base, businessUsePercent: '100' })).toEqual({
-      expenseAmount: '100.00', itcAmount: '13.00', personalAmount: '0.00',
+      expenseAmount: '100.00',
+      itcAmount: '13.00',
+      personalAmount: '0.00',
     });
   });
   it('50% business: only the business share reaches the expense and the ITC', () => {
     expect(splitExpense({ ...base, businessUsePercent: '50' })).toEqual({
-      expenseAmount: '50.00', itcAmount: '6.50', personalAmount: '56.50',
+      expenseAmount: '50.00',
+      itcAmount: '6.50',
+      personalAmount: '56.50',
     });
   });
   it('the three parts always add up to the total, for every percentage', () => {
     for (let p = 0; p <= 100; p += 7) {
-      const s = splitExpense({ ...base, totalAmount: '99.99', taxAmount: '11.50', businessUsePercent: String(p) });
-      const sum = Number(s.expenseAmount) * 100 + Number(s.itcAmount) * 100 + Number(s.personalAmount) * 100;
+      const s = splitExpense({
+        ...base,
+        totalAmount: '99.99',
+        taxAmount: '11.50',
+        businessUsePercent: String(p),
+      });
+      const sum =
+        Number(s.expenseAmount) * 100 + Number(s.itcAmount) * 100 + Number(s.personalAmount) * 100;
       expect(Math.round(sum)).toBe(9999);
     }
   });
   it('no ITC when not allowed (unregistered, Quick Method operating expense)', () => {
     expect(splitExpense({ ...base, businessUsePercent: '100', itcAllowed: false })).toEqual({
-      expenseAmount: '113.00', itcAmount: '0.00', personalAmount: '0.00',
+      expenseAmount: '113.00',
+      itcAmount: '0.00',
+      personalAmount: '0.00',
     });
   });
   it('meals: restricted percentage from the rule', () => {
     expect(restrictedItcPercent('100', '50')).toBe('50');
     expect(restrictedItcPercent('25', '50')).toBe('25');
     expect(restrictedItcPercent('100', null)).toBe('100');
-    expect(splitExpense({ ...base, businessUsePercent: '100', itcEligiblePercent: '50' }).itcAmount).toBe('6.50');
+    expect(
+      splitExpense({ ...base, businessUsePercent: '100', itcEligiblePercent: '50' }).itcAmount,
+    ).toBe('6.50');
   });
 });

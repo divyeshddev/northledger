@@ -12,7 +12,10 @@ export type NavIconName =
   | 'shareholders'
   | 'bank'
   | 'balances'
-  | 'setup';
+  | 'setup'
+  | 'invoices'
+  | 'expenses'
+  | 'loan';
 
 export interface NavItem {
   label: string;
@@ -35,6 +38,7 @@ export interface NavAccess {
   canReadShareholders: boolean;
   canReadBankAccounts: boolean;
   canReadOpeningBalances: boolean;
+  canReadShareholderLoan: boolean;
 }
 
 export function buildAppNavigation(access: NavAccess): NavGroup[] {
@@ -56,6 +60,16 @@ export function buildAppNavigation(access: NavAccess): NavGroup[] {
         { label: 'Time', href: '/time', icon: 'time' },
         { label: 'Suppliers', href: '/suppliers', icon: 'suppliers' },
         { label: 'Documents', href: '/documents', icon: 'documents' },
+      ],
+    },
+    {
+      label: 'Finances',
+      items: [
+        { label: 'Invoices', href: '/invoices', icon: 'invoices' },
+        { label: 'Expenses', href: '/expenses', icon: 'expenses' },
+        ...(access.canReadShareholderLoan
+          ? [{ label: 'Shareholder loan', href: '/shareholder-loan', icon: 'loan' as const }]
+          : []),
       ],
     },
     {

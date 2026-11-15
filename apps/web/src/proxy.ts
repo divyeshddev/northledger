@@ -17,6 +17,9 @@ const PROTECTED = [
   '/time',
   '/suppliers',
   '/documents',
+  '/invoices',
+  '/expenses',
+  '/shareholder-loan',
   '/settings',
   '/invite',
 ];

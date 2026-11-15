@@ -6,6 +6,9 @@ import {
   Briefcase,
   Building2,
   Clock,
+  HandCoins,
+  Receipt,
+  ReceiptText,
   FileText,
   FolderOpen,
   Landmark,
@@ -35,6 +38,9 @@ const ICONS: Record<NavIconName, LucideIcon> = {
   bank: Landmark,
   balances: Scale,
   setup: ListChecks,
+  invoices: ReceiptText,
+  expenses: Receipt,
+  loan: HandCoins,
 };
 
 export function NavLink({

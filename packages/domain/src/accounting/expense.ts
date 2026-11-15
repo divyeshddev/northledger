@@ -27,10 +27,18 @@ export interface ExpenseSplit {
 export function splitExpense(i: ExpenseSplitInput): ExpenseSplit {
   const total = Money.parse(i.totalAmount);
   const tax = Money.parse(i.taxAmount);
-  const businessTotal = total.times(i.businessUsePercent).dividedBy('100').round(RoundingPolicy.HALF_UP_CENTS);
+  const businessTotal = total
+    .times(i.businessUsePercent)
+    .dividedBy('100')
+    .round(RoundingPolicy.HALF_UP_CENTS);
   const personal = total.sub(businessTotal);
   let itc = i.itcAllowed
-    ? tax.times(i.itcEligiblePercent).dividedBy('100').times(i.businessUsePercent).dividedBy('100').round(RoundingPolicy.HALF_UP_CENTS)
+    ? tax
+        .times(i.itcEligiblePercent)
+        .dividedBy('100')
+        .times(i.businessUsePercent)
+        .dividedBy('100')
+        .round(RoundingPolicy.HALF_UP_CENTS)
     : Money.zero();
   if (itc.compare(businessTotal) > 0) itc = businessTotal;
   return {

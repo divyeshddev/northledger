@@ -56,7 +56,10 @@ export function computeDocument(
   const taxes = lines.map(() => Money.zero());
   if (taxable.length > 0 && taxRatePercent !== null) {
     const base = Money.sum(taxable.map((i) => totals[i]!));
-    const groupTax = base.times(taxRatePercent).dividedBy('100').round(RoundingPolicy.HALF_UP_CENTS);
+    const groupTax = base
+      .times(taxRatePercent)
+      .dividedBy('100')
+      .round(RoundingPolicy.HALF_UP_CENTS);
     if (!base.isZero()) {
       const parts = allocate(
         groupTax,

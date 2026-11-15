@@ -69,9 +69,13 @@ export async function buildInvoicePayload(ctx: TenantContext, input: InvoiceDraf
   const wantsTax = lines.some((l) => l.taxCode === 'gst_hst');
   const { registered, rate } = await taxContext(ctx, client.province_for_tax, input.issueDate);
   if (wantsTax && !registered)
-    throw problems.invalid('The corporation is not registered for GST/HST on that date, so it cannot charge it.');
+    throw problems.invalid(
+      'The corporation is not registered for GST/HST on that date, so it cannot charge it.',
+    );
   if (wantsTax && !client.province_for_tax)
-    throw problems.invalid('Choose the client’s province (place of supply) before charging GST/HST.');
+    throw problems.invalid(
+      'Choose the client’s province (place of supply) before charging GST/HST.',
+    );
   if (wantsTax && rate === null)
     throw problems.invalid(
       'No GST/HST rate is on file for that province and date. Enter the lines as zero-rated or exempt, or ask your accountant.',
@@ -86,7 +90,9 @@ export async function buildInvoicePayload(ctx: TenantContext, input: InvoiceDraf
     service_period_start: input.servicePeriodStart ?? null,
     service_period_end: input.servicePeriodEnd ?? null,
     payment_terms_days: terms,
-    place_of_supply_province: wantsTax ? client.province_for_tax : (client.province_for_tax ?? null),
+    place_of_supply_province: wantsTax
+      ? client.province_for_tax
+      : (client.province_for_tax ?? null),
     notes: input.notes ?? null,
     subtotal: doc.subtotal,
     tax_total: doc.taxTotal,
@@ -99,7 +105,14 @@ export async function buildInvoicePayload(ctx: TenantContext, input: InvoiceDraf
 
 export async function buildCreditNotePayload(
   ctx: TenantContext,
-  input: { invoiceId: string; issueDate: string; reason: string; lines: DocumentLineInput[]; clientRequestId?: string; expectedRowVersion?: number },
+  input: {
+    invoiceId: string;
+    issueDate: string;
+    reason: string;
+    lines: DocumentLineInput[];
+    clientRequestId?: string;
+    expectedRowVersion?: number;
+  },
 ) {
   const inv = await dbCall(
     ctx.supabase
@@ -167,7 +180,8 @@ export async function buildExpensePayload(ctx: TenantContext, input: ExpenseInpu
   const taxAmount = input.taxCode === 'gst_hst' ? input.taxAmount : '0.00';
   const totalStr = Money.parse(input.amountBeforeTax).add(Money.parse(taxAmount)).toString();
   const itcPct = restrictedItcPercent(input.itcEligiblePercentage ?? '100', rulePct);
-  const itcAllowed = registered && input.taxCode === 'gst_hst' && !(quick && input.classification === 'operating');
+  const itcAllowed =
+    registered && input.taxCode === 'gst_hst' && !(quick && input.classification === 'operating');
   const split = splitExpense({
     totalAmount: totalStr,
     taxAmount,
@@ -177,7 +191,9 @@ export async function buildExpensePayload(ctx: TenantContext, input: ExpenseInpu
   });
   const reviewRequired =
     cat.is_meal ||
-    (Number(split.personalAmount) > 0 && input.paidByType !== 'shareholder' && input.personalShareTreatment === 'corporation_bears_review');
+    (Number(split.personalAmount) > 0 &&
+      input.paidByType !== 'shareholder' &&
+      input.personalShareTreatment === 'corporation_bears_review');
   return {
     supplier_id: input.supplierId ?? null,
     supplier_reference: input.supplierReference ?? null,

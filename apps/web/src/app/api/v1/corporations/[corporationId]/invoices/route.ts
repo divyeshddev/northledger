@@ -1,8 +1,7 @@
 import { withTenant } from '@/server/api/guards';
 import { json } from '@/server/api/respond';
-import { dbCall, dbPage } from '@/server/api/db';
-import { idParam, parseJson, parseQuery } from '@/server/api/validate';
-import { problems } from '@/server/api/problem';
+import { dbPage } from '@/server/api/db';
+import { parseJson, parseQuery } from '@/server/api/validate';
 import { toApi } from '@/server/api/rows';
 import { workflow } from '@/server/services/workflows';
 import { z } from 'zod';
@@ -18,18 +17,31 @@ const listQuery = z.object({
 
 export const GET = withTenant({ capability: 'invoice.read' }, async (request, ctx) => {
   const q = parseQuery(request, listQuery);
-  let query = ctx.supabase.from('invoice_overview' as never).select('*', { count: 'exact' }).eq('corporation_id', ctx.corporationId);
+  let query = ctx.supabase
+    .from('invoice_overview' as never)
+    .select('*', { count: 'exact' })
+    .eq('corporation_id', ctx.corporationId);
   if (q.status) query = query.eq('status', q.status);
   if (q.clientId) query = query.eq('client_id', q.clientId);
-  const { data, count } = await dbPage(query.order('issue_date', { ascending: false }).range(q.offset, q.offset + q.limit - 1) as never);
-  return json({ items: (data as unknown as Record<string, unknown>[]).map((r) => toApi(r)), total: count });
+  const { data, count } = await dbPage(
+    query
+      .order('issue_date', { ascending: false })
+      .range(q.offset, q.offset + q.limit - 1) as never,
+  );
+  return json({
+    items: (data as unknown as Record<string, unknown>[]).map((r) => toApi(r)),
+    total: count,
+  });
 });
 
 export const POST = withTenant({ capability: 'invoice.write' }, async (request, ctx) => {
   const body = await parseJson(request, invoiceDraftSchema);
   const payload = await buildInvoicePayload(ctx, body);
   const id = await workflow<string>('save_invoice_draft', {
-    p_actor_user_id: ctx.userId, p_corporation_id: ctx.corporationId, p_invoice_id: null, p_payload: payload,
+    p_actor_user_id: ctx.userId,
+    p_corporation_id: ctx.corporationId,
+    p_invoice_id: null,
+    p_payload: payload,
   });
   return json({ id }, { status: 201 });
 });

@@ -16,7 +16,10 @@ const isoDate = z
     const dt = new Date(Date.UTC(y, m - 1, d));
     return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
   }, 'That is not a real date.');
-const positiveMoney = moneyAmount.refine((v) => Number(v) > 0, 'Enter an amount greater than zero.');
+const positiveMoney = moneyAmount.refine(
+  (v) => Number(v) > 0,
+  'Enter an amount greater than zero.',
+);
 const quantity = z
   .string()
   .trim()
@@ -37,10 +40,21 @@ const optText = (max: number) =>
     .optional();
 const text = (what: string, max: number) =>
   z.string().trim().min(1, `Enter the ${what}.`).max(max, `The ${what} is too long.`);
-const optUuid = z.union([uuid, z.literal('')]).transform((v) => (v === '' ? null : v)).nullable().optional();
+const optUuid = z
+  .union([uuid, z.literal('')])
+  .transform((v) => (v === '' ? null : v))
+  .nullable()
+  .optional();
 
 export const TAX_CODES = ['gst_hst', 'zero_rated', 'exempt', 'none'] as const;
-export const PAYMENT_METHODS = ['etransfer', 'cheque', 'cash', 'card', 'direct_deposit', 'other'] as const;
+export const PAYMENT_METHODS = [
+  'etransfer',
+  'cheque',
+  'cash',
+  'card',
+  'direct_deposit',
+  'other',
+] as const;
 export const PAID_BY_TYPES = ['bank_account', 'shareholder', 'unpaid'] as const;
 export const LOAN_ACTIONS = ['put_in', 'took_out', 'personal_spend'] as const;
 
@@ -87,9 +101,14 @@ export const creditNoteDraftSchema = z
   })
   .strict();
 
-export const issueSchema = z.object({ expectedRowVersion: z.number().int().min(1).optional() }).strict();
+export const issueSchema = z
+  .object({ expectedRowVersion: z.number().int().min(1).optional() })
+  .strict();
 export const voidSchema = z
-  .object({ voidDate: isoDate, reason: z.string().trim().min(5, 'Give a reason of at least 5 characters.').max(500) })
+  .object({
+    voidDate: isoDate,
+    reason: z.string().trim().min(5, 'Give a reason of at least 5 characters.').max(500),
+  })
   .strict();
 
 export const paymentSchema = z
@@ -102,7 +121,10 @@ export const paymentSchema = z
     reference: optText(100),
     notes: optText(500),
     clientRequestId: uuid,
-    allocations: z.array(z.object({ invoiceId: uuid, amount: positiveMoney }).strict()).max(100).default([]),
+    allocations: z
+      .array(z.object({ invoiceId: uuid, amount: positiveMoney }).strict())
+      .max(100)
+      .default([]),
   })
   .strict();
 export const allocatePaymentSchema = z
@@ -124,7 +146,9 @@ export const expenseSchema = z
     businessUsePercentage: percent.default('100'),
     deductiblePercentage: percent.optional(),
     classification: z.enum(['operating', 'capital']).default('operating'),
-    personalShareTreatment: z.enum(['charge_shareholder', 'corporation_bears_review']).default('charge_shareholder'),
+    personalShareTreatment: z
+      .enum(['charge_shareholder', 'corporation_bears_review'])
+      .default('charge_shareholder'),
     paidByType: z.enum(PAID_BY_TYPES),
     paidByBankAccountId: optUuid,
     paidByShareholderId: optUuid,
@@ -138,16 +162,32 @@ export const expenseSchema = z
   .strict()
   .superRefine((v, ctx) => {
     if (v.paidByType === 'bank_account' && !v.paidByBankAccountId)
-      ctx.addIssue({ code: 'custom', path: ['paidByBankAccountId'], message: 'Choose the bank or card account.' });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['paidByBankAccountId'],
+        message: 'Choose the bank or card account.',
+      });
     if (v.paidByType === 'shareholder' && !v.paidByShareholderId)
-      ctx.addIssue({ code: 'custom', path: ['paidByShareholderId'], message: 'Choose the shareholder who paid.' });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['paidByShareholderId'],
+        message: 'Choose the shareholder who paid.',
+      });
   });
 export type ExpenseInput = z.infer<typeof expenseSchema>;
 
 export const payExpenseSchema = z
-  .object({ bankAccountId: uuid, paymentDate: isoDate, amount: positiveMoney, reference: optText(100), clientRequestId: uuid })
+  .object({
+    bankAccountId: uuid,
+    paymentDate: isoDate,
+    amount: positiveMoney,
+    reference: optText(100),
+    clientRequestId: uuid,
+  })
   .strict();
-export const reviewExpenseSchema = z.object({ reviewStatus: z.enum(['reviewed', 'review_required']) }).strict();
+export const reviewExpenseSchema = z
+  .object({ reviewStatus: z.enum(['reviewed', 'review_required']) })
+  .strict();
 
 export const loanActionSchema = z
   .object({
@@ -161,7 +201,14 @@ export const loanActionSchema = z
   })
   .strict();
 export const transferSchema = z
-  .object({ transferDate: isoDate, fromAccountId: uuid, toAccountId: uuid, amount: positiveMoney, memo: optText(200), clientRequestId: uuid })
+  .object({
+    transferDate: isoDate,
+    fromAccountId: uuid,
+    toAccountId: uuid,
+    amount: positiveMoney,
+    memo: optText(200),
+    clientRequestId: uuid,
+  })
   .strict();
 export const otherIncomeSchema = z
   .object({
@@ -176,14 +223,31 @@ export const otherIncomeSchema = z
 
 export const accountCreateSchema = z
   .object({
-    code: z.string().trim().regex(/^\d{4,6}$/, 'Use a 4 to 6 digit account number.'),
+    code: z
+      .string()
+      .trim()
+      .regex(/^\d{4,6}$/, 'Use a 4 to 6 digit account number.'),
     name: text('account name', 120),
     accountType: z.enum(['asset', 'liability', 'equity', 'revenue', 'expense']),
-    gifiCode: z.string().trim().regex(/^\d{4}$/, 'A GIFI code has four digits.').nullable().optional(),
+    gifiCode: z
+      .string()
+      .trim()
+      .regex(/^\d{4}$/, 'A GIFI code has four digits.')
+      .nullable()
+      .optional(),
   })
   .strict();
 export const accountUpdateSchema = z
-  .object({ name: text('account name', 120), isActive: z.boolean(), gifiCode: z.string().trim().regex(/^\d{4}$/).nullable().optional() })
+  .object({
+    name: text('account name', 120),
+    isActive: z.boolean(),
+    gifiCode: z
+      .string()
+      .trim()
+      .regex(/^\d{4}$/)
+      .nullable()
+      .optional(),
+  })
   .strict();
 export const categorySchema = z
   .object({
@@ -199,7 +263,11 @@ export const adjustmentSchema = z
   .object({
     requestId: uuid,
     entryDate: isoDate,
-    description: z.string().trim().min(5, 'Describe the adjustment (at least 5 characters).').max(500),
+    description: z
+      .string()
+      .trim()
+      .min(5, 'Describe the adjustment (at least 5 characters).')
+      .max(500),
     lines: z
       .array(
         z
@@ -219,9 +287,14 @@ export const adjustmentSchema = z
 export const numberingSchema = z
   .object({
     kind: z.enum(['invoice', 'credit_note']),
-    prefix: z.string().trim().regex(/^[A-Za-z0-9_-]{0,12}$/, 'Use letters, digits, - or _ (at most 12).'),
+    prefix: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9_-]{0,12}$/, 'Use letters, digits, - or _ (at most 12).'),
     padding: z.number().int().min(1).max(10),
     includeYear: z.boolean(),
   })
   .strict();
-export const taxRateQuerySchema = z.object({ province: z.string().regex(/^[A-Z]{2}$/), date: isoDate }).strict();
+export const taxRateQuerySchema = z
+  .object({ province: z.string().regex(/^[A-Z]{2}$/), date: isoDate })
+  .strict();

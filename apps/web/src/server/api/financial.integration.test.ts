@@ -14,27 +14,51 @@ import { POST as createTime } from '@/app/api/v1/corporations/[corporationId]/ti
 import { POST as createBank } from '@/app/api/v1/corporations/[corporationId]/bank-accounts/route';
 import { POST as createShareholder } from '@/app/api/v1/corporations/[corporationId]/shareholders/route';
 import { POST as setGstReg } from '@/app/api/v1/corporations/[corporationId]/gst-registrations/route';
-import { GET as listInvoices, POST as createInvoice } from '@/app/api/v1/corporations/[corporationId]/invoices/route';
-import { GET as getInvoice, PUT as putInvoice, DELETE as deleteInvoice } from '@/app/api/v1/corporations/[corporationId]/invoices/[invoiceId]/route';
+import {
+  GET as listInvoices,
+  POST as createInvoice,
+} from '@/app/api/v1/corporations/[corporationId]/invoices/route';
+import {
+  GET as getInvoice,
+  PUT as putInvoice,
+  DELETE as deleteInvoice,
+} from '@/app/api/v1/corporations/[corporationId]/invoices/[invoiceId]/route';
 import { POST as addTime } from '@/app/api/v1/corporations/[corporationId]/invoices/[invoiceId]/unbilled-time/route';
 import { POST as issueInvoice } from '@/app/api/v1/corporations/[corporationId]/invoices/[invoiceId]/issue/route';
 import { POST as sendInvoice } from '@/app/api/v1/corporations/[corporationId]/invoices/[invoiceId]/send/route';
 import { POST as voidInvoice } from '@/app/api/v1/corporations/[corporationId]/invoices/[invoiceId]/void/route';
 import { GET as invoicePdf } from '@/app/api/v1/corporations/[corporationId]/invoices/[invoiceId]/pdf/route';
 import { POST as duplicateInvoice } from '@/app/api/v1/corporations/[corporationId]/invoices/[invoiceId]/duplicate/route';
-import { GET as listPayments, POST as createPayment } from '@/app/api/v1/corporations/[corporationId]/payments/route';
-import { POST as allocate } from '@/app/api/v1/corporations/[corporationId]/payments/[paymentId]/allocations/route';
-import { GET as listCreditNotes, POST as createCreditNote } from '@/app/api/v1/corporations/[corporationId]/credit-notes/route';
+import {
+  GET as listPayments,
+  POST as createPayment,
+} from '@/app/api/v1/corporations/[corporationId]/payments/route';
+import {
+  GET as listCreditNotes,
+  POST as createCreditNote,
+} from '@/app/api/v1/corporations/[corporationId]/credit-notes/route';
 import { POST as issueCreditNote } from '@/app/api/v1/corporations/[corporationId]/credit-notes/[creditNoteId]/issue/route';
-import { GET as listExpenses, POST as createExpense } from '@/app/api/v1/corporations/[corporationId]/expenses/route';
-import { GET as getExpense, DELETE as deleteExpense } from '@/app/api/v1/corporations/[corporationId]/expenses/[expenseId]/route';
+import {
+  GET as listExpenses,
+  POST as createExpense,
+} from '@/app/api/v1/corporations/[corporationId]/expenses/route';
+import { GET as getExpense } from '@/app/api/v1/corporations/[corporationId]/expenses/[expenseId]/route';
 import { POST as postExpense } from '@/app/api/v1/corporations/[corporationId]/expenses/[expenseId]/post/route';
 import { POST as voidExpense } from '@/app/api/v1/corporations/[corporationId]/expenses/[expenseId]/void/route';
 import { POST as reviewExpense } from '@/app/api/v1/corporations/[corporationId]/expenses/[expenseId]/review/route';
 import { POST as payExpense } from '@/app/api/v1/corporations/[corporationId]/expenses/[expenseId]/pay/route';
-import { GET as listCategories, POST as createCategory } from '@/app/api/v1/corporations/[corporationId]/expense-categories/route';
-import { GET as listAccounts, POST as createAccount } from '@/app/api/v1/corporations/[corporationId]/accounts/route';
-import { GET as loanStatement, POST as loanAction } from '@/app/api/v1/corporations/[corporationId]/shareholder-loan/route';
+import {
+  GET as listCategories,
+  POST as createCategory,
+} from '@/app/api/v1/corporations/[corporationId]/expense-categories/route';
+import {
+  GET as listAccounts,
+  POST as createAccount,
+} from '@/app/api/v1/corporations/[corporationId]/accounts/route';
+import {
+  GET as loanStatement,
+  POST as loanAction,
+} from '@/app/api/v1/corporations/[corporationId]/shareholder-loan/route';
 import { POST as createTransfer } from '@/app/api/v1/corporations/[corporationId]/bank-transfers/route';
 import { POST as createOtherIncome } from '@/app/api/v1/corporations/[corporationId]/other-income/route';
 import { POST as postAdjustment } from '@/app/api/v1/corporations/[corporationId]/adjustments/route';
@@ -44,50 +68,126 @@ import { PUT as putNumbering } from '@/app/api/v1/corporations/[corporationId]/n
 let alice: TestUser, bob: TestUser, bookkeeper: TestUser, viewer: TestUser, accountant: TestUser;
 let wsA: string, corpA: string, corpB: string;
 const C = () => ({ corporationId: corpA });
-const routeModules = import.meta.glob('../../app/api/v1/**/route.ts', { eager: true }) as Record<string, Record<string, unknown>>;
+const routeModules = import.meta.glob('../../app/api/v1/**/route.ts', { eager: true }) as Record<
+  string,
+  Record<string, unknown>
+>;
 const METHOD_OF = new Map<unknown, string>();
-for (const mod of Object.values(routeModules)) for (const [name, fn] of Object.entries(mod)) METHOD_OF.set(fn, name);
-const as = (u: TestUser, h: RouteHandler, params: Record<string, string>, extra: Partial<CallOptions> = {}) =>
-  call(h, METHOD_OF.get(h)!, '/', { token: u.token, params, ...extra });
+for (const mod of Object.values(routeModules))
+  for (const [name, fn] of Object.entries(mod)) METHOD_OF.set(fn, name);
+const as = (
+  u: TestUser,
+  h: RouteHandler,
+  params: Record<string, string>,
+  extra: Partial<CallOptions> = {},
+) => call(h, METHOD_OF.get(h)!, '/', { token: u.token, params, ...extra });
 const uuid = () => crypto.randomUUID();
 const today = new Date().toISOString().slice(0, 10);
 const month = today.slice(0, 7);
 
 async function setup() {
-  [alice, bob, bookkeeper, viewer, accountant] = (await Promise.all(['alice', 'bob', 'bookkeeper', 'viewer', 'accountant'].map(createUser))) as [TestUser, TestUser, TestUser, TestUser, TestUser];
+  [alice, bob, bookkeeper, viewer, accountant] = (await Promise.all(
+    ['alice', 'bob', 'bookkeeper', 'viewer', 'accountant'].map(createUser),
+  )) as [TestUser, TestUser, TestUser, TestUser, TestUser];
   const mk = async (u: TestUser, name: string) => {
-    const w = await call(createWorkspace, 'POST', '/workspaces', { token: u.token, body: { name } });
-    const c = await call(createCorporation, 'POST', '/x', { token: u.token, params: { workspaceId: w.json.id }, body: { legalName: `${name} Corp`, fiscalYearEndMonth: 12, fiscalYearEndDay: 31 } });
+    const w = await call(createWorkspace, 'POST', '/workspaces', {
+      token: u.token,
+      body: { name },
+    });
+    const c = await call(createCorporation, 'POST', '/x', {
+      token: u.token,
+      params: { workspaceId: w.json.id },
+      body: { legalName: `${name} Corp`, fiscalYearEndMonth: 12, fiscalYearEndDay: 31 },
+    });
     expect(c.status).toBe(201);
     return [w.json.id as string, c.json.id as string] as const;
   };
   [wsA, corpA] = await mk(alice, 'Phase4 A');
   [, corpB] = await mk(bob, 'Phase4 B');
-  for (const [u, role] of [[bookkeeper, 'bookkeeper'], [viewer, 'viewer'], [accountant, 'accountant']] as const) {
-    const inv = await call(invite, 'POST', '/x', { token: alice.token, params: { workspaceId: wsA }, body: { email: u.email, role } });
+  for (const [u, role] of [
+    [bookkeeper, 'bookkeeper'],
+    [viewer, 'viewer'],
+    [accountant, 'accountant'],
+  ] as const) {
+    const inv = await call(invite, 'POST', '/x', {
+      token: alice.token,
+      params: { workspaceId: wsA },
+      body: { email: u.email, role },
+    });
     expect(inv.status).toBe(201);
-    expect((await call(acceptInvitation, 'POST', '/x', { token: u.token, body: { token: inv.json.token } })).status).toBe(200);
+    expect(
+      (
+        await call(acceptInvitation, 'POST', '/x', {
+          token: u.token,
+          body: { token: inv.json.token },
+        })
+      ).status,
+    ).toBe(200);
   }
 }
 beforeAll(setup, 180_000);
 
-let clientId: string, bankId: string, bank2Id: string, holderId: string, contractId: string, invoiceId: string, categoryId: string, mealId: string;
+let clientId: string,
+  bankId: string,
+  bank2Id: string,
+  holderId: string,
+  contractId: string,
+  invoiceId: string,
+  categoryId: string,
+  mealId: string;
 
 describe('setup and tax context', () => {
   it('registers for GST/HST, creates a client in Ontario, accounts, a shareholder and a contract with time', async () => {
-    expect((await as(alice, setGstReg, C(), { body: { registered: true, gstHstNumber: '123456789RT0001', filingFrequency: 'quarterly', effectiveFrom: '2026-01-01' } })).status).toBe(201);
-    clientId = (await as(bookkeeper, createClient, C(), { body: { name: 'Acme Ltd', provinceForTax: 'ON' } })).json.id;
-    bankId = (await as(alice, createBank, C(), { body: { name: 'Chequing', accountType: 'chequing' } })).json.id;
-    bank2Id = (await as(alice, createBank, C(), { body: { name: 'Savings', accountType: 'savings' } })).json.id;
+    expect(
+      (
+        await as(alice, setGstReg, C(), {
+          body: {
+            registered: true,
+            gstHstNumber: '123456789RT0001',
+            filingFrequency: 'quarterly',
+            effectiveFrom: '2026-01-01',
+          },
+        })
+      ).status,
+    ).toBe(201);
+    clientId = (
+      await as(bookkeeper, createClient, C(), { body: { name: 'Acme Ltd', provinceForTax: 'ON' } })
+    ).json.id;
+    bankId = (
+      await as(alice, createBank, C(), { body: { name: 'Chequing', accountType: 'chequing' } })
+    ).json.id;
+    bank2Id = (
+      await as(alice, createBank, C(), { body: { name: 'Savings', accountType: 'savings' } })
+    ).json.id;
     holderId = (await as(alice, createShareholder, C(), { body: { name: 'Owner One' } })).json.id;
-    contractId = (await as(alice, createContract, C(), { body: { clientId, contractNumber: 'C-1', title: 'Platform', contractType: 'hourly', billingModel: 'time_hours', hourlyRate: '100.00' } })).json.id;
+    contractId = (
+      await as(alice, createContract, C(), {
+        body: {
+          clientId,
+          contractNumber: 'C-1',
+          title: 'Platform',
+          contractType: 'hourly',
+          billingModel: 'time_hours',
+          hourlyRate: '100.00',
+        },
+      })
+    ).json.id;
     for (const d of [`${month}-02`, `${month}-03`]) {
-      expect((await as(bookkeeper, createTime, C(), { body: { contractId, date: d, quantity: '8', unit: 'hours' } })).status).toBe(201);
+      expect(
+        (
+          await as(bookkeeper, createTime, C(), {
+            body: { contractId, date: d, quantity: '8', unit: 'hours' },
+          })
+        ).status,
+      ).toBe(201);
     }
   });
 
   it('the rate lookup names its source and says it is an estimate', async () => {
-    const r = await call(taxRates, 'GET', `/?province=ON&date=${today}`, { token: viewer.token, params: C() });
+    const r = await call(taxRates, 'GET', `/?province=ON&date=${today}`, {
+      token: viewer.token,
+      params: C(),
+    });
     expect(r.status).toBe(200);
     expect(r.json).toMatchObject({ registered: true, rate: '13' });
     expect(r.json.source.verificationStatus).toBe('model_extracted');
@@ -97,14 +197,26 @@ describe('setup and tax context', () => {
 
 describe('invoice: draft, unbilled time, issue, PDF', () => {
   it('a draft computes the totals on the server (a client-supplied total is a 400)', async () => {
-    const body = { clientId, issueDate: today, lines: [{ description: 'Workshop', quantity: '2', unitPrice: '75.00', taxCode: 'gst_hst' }] };
+    const body = {
+      clientId,
+      issueDate: today,
+      lines: [{ description: 'Workshop', quantity: '2', unitPrice: '75.00', taxCode: 'gst_hst' }],
+    };
     expect((await as(viewer, createInvoice, C(), { body })).status).toBe(403);
-    expect((await as(bookkeeper, createInvoice, C(), { body: { ...body, total: '1.00' } })).status).toBe(400);
+    expect(
+      (await as(bookkeeper, createInvoice, C(), { body: { ...body, total: '1.00' } })).status,
+    ).toBe(400);
     const r = await as(bookkeeper, createInvoice, C(), { body });
     expect(r.status).toBe(201);
     invoiceId = r.json.id;
     const g = await as(viewer, getInvoice, { ...C(), invoiceId });
-    expect(g.json).toMatchObject({ status: 'draft', subtotal: '150.00', taxTotal: '19.50', total: '169.50', invoiceNumber: null });
+    expect(g.json).toMatchObject({
+      status: 'draft',
+      subtotal: '150.00',
+      taxTotal: '19.50',
+      total: '169.50',
+      invoiceNumber: null,
+    });
   });
 
   it("adds the client's unbilled time; the entries cannot be billed twice", async () => {
@@ -120,46 +232,169 @@ describe('invoice: draft, unbilled time, issue, PDF', () => {
 
   it('issues with a gapless number, freezes, renders a PDF from the snapshot, and can be marked sent and duplicated', async () => {
     expect((await as(viewer, issueInvoice, { ...C(), invoiceId }, { body: {} })).status).toBe(403);
-    expect((await as(bookkeeper, issueInvoice, { ...C(), invoiceId }, { body: {} })).status).toBe(200);
+    expect((await as(bookkeeper, issueInvoice, { ...C(), invoiceId }, { body: {} })).status).toBe(
+      200,
+    );
     const g = await as(viewer, getInvoice, { ...C(), invoiceId });
-    expect(g.json).toMatchObject({ status: 'issued', invoiceNumber: expect.stringMatching(/^INV-\d{4}$/), balance: '1977.50', derivedStatus: 'unpaid' });
-    expect((await as(bookkeeper, putInvoice, { ...C(), invoiceId }, { body: { clientId, issueDate: today, lines: [] } })).status).toBe(403);
+    expect(g.json).toMatchObject({
+      status: 'issued',
+      invoiceNumber: expect.stringMatching(/^INV-\d{4}$/),
+      balance: '1977.50',
+      derivedStatus: 'unpaid',
+    });
+    expect(
+      (
+        await as(
+          bookkeeper,
+          putInvoice,
+          { ...C(), invoiceId },
+          { body: { clientId, issueDate: today, lines: [] } },
+        )
+      ).status,
+    ).toBe(403);
     expect((await as(bookkeeper, deleteInvoice, { ...C(), invoiceId })).status).toBe(403);
     expect((await as(bookkeeper, sendInvoice, { ...C(), invoiceId })).status).toBe(200);
     const pdf = await as(viewer, invoicePdf, { ...C(), invoiceId });
     expect(pdf.status).toBe(200);
     const dup = await as(bookkeeper, duplicateInvoice, { ...C(), invoiceId });
     expect(dup.status).toBe(201);
-    expect((await as(bookkeeper, deleteInvoice, { ...C(), invoiceId: dup.json.id })).status).toBe(200);
+    expect((await as(bookkeeper, deleteInvoice, { ...C(), invoiceId: dup.json.id })).status).toBe(
+      200,
+    );
   });
 });
 
 describe('payments, credit note, void', () => {
   it('a partial payment, then a payment with an overpayment held as unapplied', async () => {
-    const p1 = await as(bookkeeper, createPayment, C(), { body: { clientId, bankAccountId: bankId, paymentDate: today, amount: '500.00', method: 'etransfer', clientRequestId: uuid(), allocations: [{ invoiceId, amount: '500.00' }] } });
+    const p1 = await as(bookkeeper, createPayment, C(), {
+      body: {
+        clientId,
+        bankAccountId: bankId,
+        paymentDate: today,
+        amount: '500.00',
+        method: 'etransfer',
+        clientRequestId: uuid(),
+        allocations: [{ invoiceId, amount: '500.00' }],
+      },
+    });
     expect(p1.status).toBe(201);
     let g = await as(viewer, getInvoice, { ...C(), invoiceId });
     expect(g.json).toMatchObject({ balance: '1477.50', derivedStatus: 'partially_paid' });
     const rid = uuid();
-    const p2 = await as(bookkeeper, createPayment, C(), { body: { clientId, bankAccountId: bankId, paymentDate: today, amount: '1500.00', method: 'cheque', clientRequestId: rid, allocations: [{ invoiceId, amount: '1477.50' }] } });
+    const p2 = await as(bookkeeper, createPayment, C(), {
+      body: {
+        clientId,
+        bankAccountId: bankId,
+        paymentDate: today,
+        amount: '1500.00',
+        method: 'cheque',
+        clientRequestId: rid,
+        allocations: [{ invoiceId, amount: '1477.50' }],
+      },
+    });
     expect(p2.status).toBe(201);
-    expect((await as(bookkeeper, createPayment, C(), { body: { clientId, bankAccountId: bankId, paymentDate: today, amount: '1500.00', method: 'cheque', clientRequestId: rid, allocations: [] } })).json.id).toBe(p2.json.id); // idempotent
+    expect(
+      (
+        await as(bookkeeper, createPayment, C(), {
+          body: {
+            clientId,
+            bankAccountId: bankId,
+            paymentDate: today,
+            amount: '1500.00',
+            method: 'cheque',
+            clientRequestId: rid,
+            allocations: [],
+          },
+        })
+      ).json.id,
+    ).toBe(p2.json.id); // idempotent
     g = await as(viewer, getInvoice, { ...C(), invoiceId });
     expect(g.json.derivedStatus).toBe('paid');
     const list = await as(viewer, listPayments, C());
-    expect(list.json.items.find((p: { id: string }) => p.id === p2.json.id).unapplied).toBe('22.50');
-    expect((await as(bookkeeper, createPayment, C(), { body: { clientId, bankAccountId: bankId, paymentDate: today, amount: '10.00', method: 'cash', clientRequestId: uuid(), allocations: [{ invoiceId, amount: '10.00' }] } })).status).toBe(400);
-    expect((await as(viewer, createPayment, C(), { body: { clientId, bankAccountId: bankId, paymentDate: today, amount: '1.00', method: 'cash', clientRequestId: uuid() } })).status).toBe(403);
+    expect(list.json.items.find((p: { id: string }) => p.id === p2.json.id).unapplied).toBe(
+      '22.50',
+    );
+    expect(
+      (
+        await as(bookkeeper, createPayment, C(), {
+          body: {
+            clientId,
+            bankAccountId: bankId,
+            paymentDate: today,
+            amount: '10.00',
+            method: 'cash',
+            clientRequestId: uuid(),
+            allocations: [{ invoiceId, amount: '10.00' }],
+          },
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await as(viewer, createPayment, C(), {
+          body: {
+            clientId,
+            bankAccountId: bankId,
+            paymentDate: today,
+            amount: '1.00',
+            method: 'cash',
+            clientRequestId: uuid(),
+          },
+        })
+      ).status,
+    ).toBe(403);
   });
 
   it('a credit note against a paid invoice is held as a customer credit; void is refused with money against the invoice', async () => {
-    expect((await as(bookkeeper, createCreditNote, C(), { body: { invoiceId, issueDate: today, reason: 'x', lines: [{ description: 'c', quantity: '1', unitPrice: '10.00', taxCode: 'gst_hst' }] } })).status).toBe(403);
-    const cn = await as(accountant, createCreditNote, C(), { body: { invoiceId, issueDate: today, reason: 'Scope reduced', lines: [{ description: 'Credit', quantity: '1', unitPrice: '100.00', taxCode: 'gst_hst' }] } });
+    expect(
+      (
+        await as(bookkeeper, createCreditNote, C(), {
+          body: {
+            invoiceId,
+            issueDate: today,
+            reason: 'x',
+            lines: [{ description: 'c', quantity: '1', unitPrice: '10.00', taxCode: 'gst_hst' }],
+          },
+        })
+      ).status,
+    ).toBe(403);
+    const cn = await as(accountant, createCreditNote, C(), {
+      body: {
+        invoiceId,
+        issueDate: today,
+        reason: 'Scope reduced',
+        lines: [{ description: 'Credit', quantity: '1', unitPrice: '100.00', taxCode: 'gst_hst' }],
+      },
+    });
     expect(cn.status).toBe(201);
-    expect((await as(accountant, issueCreditNote, { ...C(), creditNoteId: cn.json.id }, { body: {} })).status).toBe(200);
-    expect((await as(viewer, listCreditNotes, C())).json.items[0]).toMatchObject({ status: 'issued', total: '113.00' });
-    expect((await as(accountant, voidInvoice, { ...C(), invoiceId }, { body: { voidDate: today, reason: 'Trying to void' } })).status).toBe(400);
-    expect((await as(bookkeeper, voidInvoice, { ...C(), invoiceId }, { body: { voidDate: today, reason: 'Trying to void' } })).status).toBe(403);
+    expect(
+      (await as(accountant, issueCreditNote, { ...C(), creditNoteId: cn.json.id }, { body: {} }))
+        .status,
+    ).toBe(200);
+    expect((await as(viewer, listCreditNotes, C())).json.items[0]).toMatchObject({
+      status: 'issued',
+      total: '113.00',
+    });
+    expect(
+      (
+        await as(
+          accountant,
+          voidInvoice,
+          { ...C(), invoiceId },
+          { body: { voidDate: today, reason: 'Trying to void' } },
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await as(
+          bookkeeper,
+          voidInvoice,
+          { ...C(), invoiceId },
+          { body: { voidDate: today, reason: 'Trying to void' } },
+        )
+      ).status,
+    ).toBe(403);
   });
 });
 
@@ -169,69 +404,311 @@ describe('expenses, shareholder loan, accounts', () => {
     expect(cats.json.items.length).toBeGreaterThanOrEqual(40);
     categoryId = cats.json.items.find((c: { name: string }) => c.name === 'Office supplies').id;
     mealId = cats.json.items.find((c: { name: string }) => c.name === 'Business meals').id;
-    expect((await as(bookkeeper, createAccount, C(), { body: { code: '6990', name: 'X', accountType: 'expense' } })).status).toBe(403);
-    const a = await as(alice, createAccount, C(), { body: { code: '6990', name: 'Team gifts', accountType: 'expense' } });
+    expect(
+      (
+        await as(bookkeeper, createAccount, C(), {
+          body: { code: '6990', name: 'X', accountType: 'expense' },
+        })
+      ).status,
+    ).toBe(403);
+    const a = await as(alice, createAccount, C(), {
+      body: { code: '6990', name: 'Team gifts', accountType: 'expense' },
+    });
     expect(a.status).toBe(201);
-    expect((await as(alice, createAccount, C(), { body: { code: '6990', name: 'Dup', accountType: 'expense' } })).status).toBe(409);
-    expect((await as(accountant, listAccounts, C())).json.items.some((x: { code: string }) => x.code === '6990')).toBe(true);
+    expect(
+      (
+        await as(alice, createAccount, C(), {
+          body: { code: '6990', name: 'Dup', accountType: 'expense' },
+        })
+      ).status,
+    ).toBe(409);
+    expect(
+      (await as(accountant, listAccounts, C())).json.items.some(
+        (x: { code: string }) => x.code === '6990',
+      ),
+    ).toBe(true);
     expect((await as(viewer, listAccounts, C())).status).toBe(403);
-    const c = await as(bookkeeper, createCategory, C(), { body: { name: 'Gifts', groupName: 'Other', ledgerAccountId: a.json.id } });
+    const c = await as(bookkeeper, createCategory, C(), {
+      body: { name: 'Gifts', groupName: 'Other', ledgerAccountId: a.json.id },
+    });
     expect(c.status).toBe(201);
   });
 
   it('an expense paid personally by the shareholder is split server-side and lands in the shareholder loan statement', async () => {
-    const body = { expenseDate: today, description: 'Printer paper', categoryId, amountBeforeTax: '100.00', taxAmount: '13.00', taxCode: 'gst_hst', businessUsePercentage: '50', paidByType: 'shareholder', paidByShareholderId: holderId };
+    const body = {
+      expenseDate: today,
+      description: 'Printer paper',
+      categoryId,
+      amountBeforeTax: '100.00',
+      taxAmount: '13.00',
+      taxCode: 'gst_hst',
+      businessUsePercentage: '50',
+      paidByType: 'shareholder',
+      paidByShareholderId: holderId,
+    };
     expect((await as(viewer, createExpense, C(), { body })).status).toBe(403);
-    expect((await as(bookkeeper, createExpense, C(), { body: { ...body, itcAmount: '13.00' } })).status).toBe(400);
+    expect(
+      (await as(bookkeeper, createExpense, C(), { body: { ...body, itcAmount: '13.00' } })).status,
+    ).toBe(400);
     const r = await as(bookkeeper, createExpense, C(), { body });
     expect(r.status).toBe(201);
     const id = r.json.id;
-    expect((await as(bookkeeper, postExpense, { ...C(), expenseId: id }, { body: {} })).status).toBe(200);
+    expect(
+      (await as(bookkeeper, postExpense, { ...C(), expenseId: id }, { body: {} })).status,
+    ).toBe(200);
     const g = await as(viewer, getExpense, { ...C(), expenseId: id });
-    expect(g.json).toMatchObject({ status: 'posted', expenseAmount: '50.00', itcAmount: '6.50', personalAmount: '56.50', totalAmount: '113.00' });
+    expect(g.json).toMatchObject({
+      status: 'posted',
+      expenseAmount: '50.00',
+      itcAmount: '6.50',
+      personalAmount: '56.50',
+      totalAmount: '113.00',
+    });
     const st = await as(accountant, loanStatement, C(), {});
     expect(st.status).toBe(400); // shareholderId is required
-    const stmt = await call(loanStatement, 'GET', `/?shareholderId=${holderId}`, { token: accountant.token, params: C() });
+    const stmt = await call(loanStatement, 'GET', `/?shareholderId=${holderId}`, {
+      token: accountant.token,
+      params: C(),
+    });
     expect(stmt.json.closingBalance).toBe('56.50');
     expect(stmt.json.shareholderOwesCorporation).toBe(false);
-    expect((await call(loanStatement, 'GET', `/?shareholderId=${holderId}`, { token: viewer.token, params: C() })).status).toBe(403);
-    expect((await as(bookkeeper, voidExpense, { ...C(), expenseId: id }, { body: { voidDate: today, reason: 'Entered by mistake' } })).status).toBe(200);
+    expect(
+      (
+        await call(loanStatement, 'GET', `/?shareholderId=${holderId}`, {
+          token: viewer.token,
+          params: C(),
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await as(
+          bookkeeper,
+          voidExpense,
+          { ...C(), expenseId: id },
+          { body: { voidDate: today, reason: 'Entered by mistake' } },
+        )
+      ).status,
+    ).toBe(200);
   });
 
   it('meals are limited and flagged; an unpaid bill is paid in parts; the owner draws money out and the statement warns', async () => {
-    const meal = await as(bookkeeper, createExpense, C(), { body: { expenseDate: today, description: 'Team lunch', categoryId: mealId, amountBeforeTax: '100.00', taxAmount: '13.00', taxCode: 'gst_hst', itcEligiblePercentage: '100', paidByType: 'bank_account', paidByBankAccountId: bankId } });
+    const meal = await as(bookkeeper, createExpense, C(), {
+      body: {
+        expenseDate: today,
+        description: 'Team lunch',
+        categoryId: mealId,
+        amountBeforeTax: '100.00',
+        taxAmount: '13.00',
+        taxCode: 'gst_hst',
+        itcEligiblePercentage: '100',
+        paidByType: 'bank_account',
+        paidByBankAccountId: bankId,
+      },
+    });
     expect(meal.status).toBe(201);
-    expect((await as(bookkeeper, postExpense, { ...C(), expenseId: meal.json.id }, { body: {} })).status).toBe(200);
+    expect(
+      (await as(bookkeeper, postExpense, { ...C(), expenseId: meal.json.id }, { body: {} })).status,
+    ).toBe(200);
     const mg = await as(viewer, getExpense, { ...C(), expenseId: meal.json.id });
-    expect(mg.json).toMatchObject({ itcAmount: '6.50', expenseAmount: '106.50', reviewStatus: 'review_required' });
-    expect((await as(bookkeeper, reviewExpense, { ...C(), expenseId: meal.json.id }, { body: { reviewStatus: 'reviewed' } })).status).toBe(403);
-    expect((await as(accountant, reviewExpense, { ...C(), expenseId: meal.json.id }, { body: { reviewStatus: 'reviewed' } })).status).toBe(200);
-    const bill = await as(bookkeeper, createExpense, C(), { body: { expenseDate: today, description: 'Hosting bill', categoryId, amountBeforeTax: '200.00', taxAmount: '26.00', taxCode: 'gst_hst', paidByType: 'unpaid' } });
+    expect(mg.json).toMatchObject({
+      itcAmount: '6.50',
+      expenseAmount: '106.50',
+      reviewStatus: 'review_required',
+    });
+    expect(
+      (
+        await as(
+          bookkeeper,
+          reviewExpense,
+          { ...C(), expenseId: meal.json.id },
+          { body: { reviewStatus: 'reviewed' } },
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await as(
+          accountant,
+          reviewExpense,
+          { ...C(), expenseId: meal.json.id },
+          { body: { reviewStatus: 'reviewed' } },
+        )
+      ).status,
+    ).toBe(200);
+    const bill = await as(bookkeeper, createExpense, C(), {
+      body: {
+        expenseDate: today,
+        description: 'Hosting bill',
+        categoryId,
+        amountBeforeTax: '200.00',
+        taxAmount: '26.00',
+        taxCode: 'gst_hst',
+        paidByType: 'unpaid',
+      },
+    });
     await as(bookkeeper, postExpense, { ...C(), expenseId: bill.json.id }, { body: {} });
-    expect((await as(bookkeeper, payExpense, { ...C(), expenseId: bill.json.id }, { body: { bankAccountId: bankId, paymentDate: today, amount: '100.00', clientRequestId: uuid() } })).status).toBe(201);
-    expect((await as(bookkeeper, payExpense, { ...C(), expenseId: bill.json.id }, { body: { bankAccountId: bankId, paymentDate: today, amount: '500.00', clientRequestId: uuid() } })).status).toBe(400);
-    expect((await as(viewer, getExpense, { ...C(), expenseId: bill.json.id })).json.unpaidBalance).toBe('126.00');
-    expect((await as(bookkeeper, loanAction, C(), { body: { shareholderId: holderId, action: 'personal_spend', transactionDate: today, bankAccountId: bankId, amount: '1000.00', clientRequestId: uuid() } })).status).toBe(201);
-    const stmt = await call(loanStatement, 'GET', `/?shareholderId=${holderId}`, { token: accountant.token, params: C() });
+    expect(
+      (
+        await as(
+          bookkeeper,
+          payExpense,
+          { ...C(), expenseId: bill.json.id },
+          {
+            body: {
+              bankAccountId: bankId,
+              paymentDate: today,
+              amount: '100.00',
+              clientRequestId: uuid(),
+            },
+          },
+        )
+      ).status,
+    ).toBe(201);
+    expect(
+      (
+        await as(
+          bookkeeper,
+          payExpense,
+          { ...C(), expenseId: bill.json.id },
+          {
+            body: {
+              bankAccountId: bankId,
+              paymentDate: today,
+              amount: '500.00',
+              clientRequestId: uuid(),
+            },
+          },
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (await as(viewer, getExpense, { ...C(), expenseId: bill.json.id })).json.unpaidBalance,
+    ).toBe('126.00');
+    expect(
+      (
+        await as(bookkeeper, loanAction, C(), {
+          body: {
+            shareholderId: holderId,
+            action: 'personal_spend',
+            transactionDate: today,
+            bankAccountId: bankId,
+            amount: '1000.00',
+            clientRequestId: uuid(),
+          },
+        })
+      ).status,
+    ).toBe(201);
+    const stmt = await call(loanStatement, 'GET', `/?shareholderId=${holderId}`, {
+      token: accountant.token,
+      params: C(),
+    });
     expect(stmt.json.shareholderOwesCorporation).toBe(true);
     expect(stmt.json.advisory).toMatch(/accountant/);
   });
 
   it('transfers, other income, adjustments and numbering; the control accounts are protected', async () => {
-    expect((await as(bookkeeper, createTransfer, C(), { body: { transferDate: today, fromAccountId: bankId, toAccountId: bank2Id, amount: '50.00', clientRequestId: uuid() } })).status).toBe(403);
-    expect((await as(alice, createTransfer, C(), { body: { transferDate: today, fromAccountId: bankId, toAccountId: bank2Id, amount: '50.00', clientRequestId: uuid() } })).status).toBe(201);
-    expect((await as(alice, createTransfer, C(), { body: { transferDate: today, fromAccountId: bankId, toAccountId: bankId, amount: '50.00', clientRequestId: uuid() } })).status).toBe(400);
-    expect((await as(bookkeeper, createOtherIncome, C(), { body: { receivedDate: today, bankAccountId: bank2Id, description: 'Refund', amount: '20.00', clientRequestId: uuid() } })).status).toBe(201);
-    const accts = (await as(accountant, listAccounts, C())).json.items as { id: string; systemKey: string | null; code: string }[];
+    expect(
+      (
+        await as(bookkeeper, createTransfer, C(), {
+          body: {
+            transferDate: today,
+            fromAccountId: bankId,
+            toAccountId: bank2Id,
+            amount: '50.00',
+            clientRequestId: uuid(),
+          },
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await as(alice, createTransfer, C(), {
+          body: {
+            transferDate: today,
+            fromAccountId: bankId,
+            toAccountId: bank2Id,
+            amount: '50.00',
+            clientRequestId: uuid(),
+          },
+        })
+      ).status,
+    ).toBe(201);
+    expect(
+      (
+        await as(alice, createTransfer, C(), {
+          body: {
+            transferDate: today,
+            fromAccountId: bankId,
+            toAccountId: bankId,
+            amount: '50.00',
+            clientRequestId: uuid(),
+          },
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await as(bookkeeper, createOtherIncome, C(), {
+          body: {
+            receivedDate: today,
+            bankAccountId: bank2Id,
+            description: 'Refund',
+            amount: '20.00',
+            clientRequestId: uuid(),
+          },
+        })
+      ).status,
+    ).toBe(201);
+    const accts = (await as(accountant, listAccounts, C())).json.items as {
+      id: string;
+      systemKey: string | null;
+      code: string;
+    }[];
     const ar = accts.find((a) => a.systemKey === 'ar')!;
     const rev = accts.find((a) => a.systemKey === 'revenue_services')!;
     const sup = accts.find((a) => a.code === '6220')!;
-    const adj = (lines: unknown) => ({ requestId: uuid(), entryDate: today, description: 'Reclassify office costs', lines });
+    const adj = (lines: unknown) => ({
+      requestId: uuid(),
+      entryDate: today,
+      description: 'Reclassify office costs',
+      lines,
+    });
     expect((await as(bookkeeper, postAdjustment, C(), { body: adj([]) })).status).toBe(403);
-    expect((await as(accountant, postAdjustment, C(), { body: adj([{ accountId: ar.id, debit: '5.00' }, { accountId: rev.id, credit: '5.00' }]) })).status).toBe(403);
-    expect((await as(accountant, postAdjustment, C(), { body: adj([{ accountId: sup.id, debit: '5.00' }, { accountId: rev.id, credit: '5.00' }]) })).status).toBe(201);
-    expect((await as(alice, putNumbering, C(), { body: { kind: 'invoice', prefix: 'NL-', padding: 5, includeYear: true } })).status).toBe(200);
-    expect((await as(bookkeeper, putNumbering, C(), { body: { kind: 'invoice', prefix: 'X', padding: 4, includeYear: false } })).status).toBe(403);
+    expect(
+      (
+        await as(accountant, postAdjustment, C(), {
+          body: adj([
+            { accountId: ar.id, debit: '5.00' },
+            { accountId: rev.id, credit: '5.00' },
+          ]),
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await as(accountant, postAdjustment, C(), {
+          body: adj([
+            { accountId: sup.id, debit: '5.00' },
+            { accountId: rev.id, credit: '5.00' },
+          ]),
+        })
+      ).status,
+    ).toBe(201);
+    expect(
+      (
+        await as(alice, putNumbering, C(), {
+          body: { kind: 'invoice', prefix: 'NL-', padding: 5, includeYear: true },
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await as(bookkeeper, putNumbering, C(), {
+          body: { kind: 'invoice', prefix: 'X', padding: 4, includeYear: false },
+        })
+      ).status,
+    ).toBe(403);
   });
 });
 
@@ -239,12 +716,23 @@ describe('tenant isolation of every new resource', () => {
   it('another workspace gets 404 on every path, and an id of another corporation is 404 inside mine', async () => {
     const other = { corporationId: corpA };
     const checks: [RouteHandler, Record<string, string>, unknown?][] = [
-      [listInvoices, other], [createInvoice, other, { clientId, issueDate: today, lines: [] }], [getInvoice, { ...other, invoiceId }],
-      [issueInvoice, { ...other, invoiceId }, {}], [invoicePdf, { ...other, invoiceId }], [listPayments, other], [listCreditNotes, other],
-      [listExpenses, other], [listCategories, other], [listAccounts, other], [createTransfer, other, {}], [createOtherIncome, other, {}],
-      [postAdjustment, other, {}], [taxRates, other],
+      [listInvoices, other],
+      [createInvoice, other, { clientId, issueDate: today, lines: [] }],
+      [getInvoice, { ...other, invoiceId }],
+      [issueInvoice, { ...other, invoiceId }, {}],
+      [invoicePdf, { ...other, invoiceId }],
+      [listPayments, other],
+      [listCreditNotes, other],
+      [listExpenses, other],
+      [listCategories, other],
+      [listAccounts, other],
+      [createTransfer, other, {}],
+      [createOtherIncome, other, {}],
+      [postAdjustment, other, {}],
+      [taxRates, other],
     ];
-    for (const [h, params, body] of checks) expect((await as(bob, h, params, body ? { body } : {})).status, METHOD_OF.get(h)).toBe(404);
+    for (const [h, params, body] of checks)
+      expect((await as(bob, h, params, body ? { body } : {})).status, METHOD_OF.get(h)).toBe(404);
     expect((await as(bob, getInvoice, { corporationId: corpB, invoiceId })).status).toBe(404);
     expect((await as(alice, getInvoice, { ...C(), invoiceId: uuid() })).status).toBe(404);
     expect((await as(alice, listInvoices, C())).json.total).toBeGreaterThan(0);
@@ -254,16 +742,26 @@ describe('tenant isolation of every new resource', () => {
 
 describe('concurrency (real parallel requests, separate transactions)', () => {
   const draft = async (desc: string) => {
-    const r = await as(bookkeeper, createInvoice, C(), { body: { clientId, issueDate: today, lines: [{ description: desc, quantity: '1', unitPrice: '10.00', taxCode: 'gst_hst' }] } });
+    const r = await as(bookkeeper, createInvoice, C(), {
+      body: {
+        clientId,
+        issueDate: today,
+        lines: [{ description: desc, quantity: '1', unitPrice: '10.00', taxCode: 'gst_hst' }],
+      },
+    });
     expect(r.status).toBe(201);
     return r.json.id as string;
   };
 
   it('eight invoices issued at the same moment get eight different, consecutive numbers', async () => {
     const ids = await Promise.all(Array.from({ length: 8 }, (_v, i) => draft(`Concurrent ${i}`)));
-    const res = await Promise.all(ids.map((id) => as(bookkeeper, issueInvoice, { ...C(), invoiceId: id }, { body: {} })));
+    const res = await Promise.all(
+      ids.map((id) => as(bookkeeper, issueInvoice, { ...C(), invoiceId: id }, { body: {} })),
+    );
     expect(res.map((r) => r.status)).toEqual(Array(8).fill(200));
-    const numbers = (await Promise.all(ids.map((id) => as(viewer, getInvoice, { ...C(), invoiceId: id })))).map((r) => Number(String(r.json.invoiceNumber).replace(/\D/g, '')));
+    const numbers = (
+      await Promise.all(ids.map((id) => as(viewer, getInvoice, { ...C(), invoiceId: id })))
+    ).map((r) => Number(String(r.json.invoiceNumber).replace(/\D/g, '')));
     expect(new Set(numbers).size).toBe(8);
     const sorted = [...numbers].sort((a, b) => a - b);
     expect(sorted[7]! - sorted[0]!).toBe(7); // gapless: nothing skipped
@@ -271,23 +769,58 @@ describe('concurrency (real parallel requests, separate transactions)', () => {
 
   it('the same draft issued twice at once posts once', async () => {
     const id = await draft('Twice');
-    const res = await Promise.all([1, 2, 3].map(() => as(bookkeeper, issueInvoice, { ...C(), invoiceId: id }, { body: {} })));
+    const res = await Promise.all(
+      [1, 2, 3].map(() => as(bookkeeper, issueInvoice, { ...C(), invoiceId: id }, { body: {} })),
+    );
     expect(res.every((r) => r.status === 200)).toBe(true);
     expect(new Set(res.map((r) => r.json.entryId)).size).toBe(1);
   });
 
   it('one unbilled time entry cannot land on two drafts', async () => {
-    expect((await as(bookkeeper, createTime, C(), { body: { contractId, date: `${month}-04`, quantity: '1', unit: 'hours' } })).status).toBe(201);
+    expect(
+      (
+        await as(bookkeeper, createTime, C(), {
+          body: { contractId, date: `${month}-04`, quantity: '1', unit: 'hours' },
+        })
+      ).status,
+    ).toBe(201);
     const [a, b] = await Promise.all([draft('Race A'), draft('Race B')]);
-    const res = await Promise.all([a, b].map((id) => as(bookkeeper, addTime, { ...C(), invoiceId: id }, { body: {} })));
+    const res = await Promise.all(
+      [a, b].map((id) => as(bookkeeper, addTime, { ...C(), invoiceId: id }, { body: {} })),
+    );
     expect(res.map((r) => r.status).sort()).toEqual([200, 400]);
   });
 
   it('two first postings on two new bank accounts at once choose different account numbers', async () => {
-    const [b1, b2, b3] = await Promise.all(['Race Bank 1', 'Race Bank 2', 'Race Bank 3'].map(async (n) => (await as(alice, createBank, C(), { body: { name: n, accountType: 'chequing' } })).json.id as string));
-    const res = await Promise.all([b1, b2, b3].map((b) => as(bookkeeper, createOtherIncome, C(), { body: { receivedDate: today, bankAccountId: b, description: 'First posting', amount: '1.00', clientRequestId: uuid() } })));
+    const [b1, b2, b3] = await Promise.all(
+      ['Race Bank 1', 'Race Bank 2', 'Race Bank 3'].map(
+        async (n) =>
+          (await as(alice, createBank, C(), { body: { name: n, accountType: 'chequing' } })).json
+            .id as string,
+      ),
+    );
+    const res = await Promise.all(
+      [b1, b2, b3].map((b) =>
+        as(bookkeeper, createOtherIncome, C(), {
+          body: {
+            receivedDate: today,
+            bankAccountId: b,
+            description: 'First posting',
+            amount: '1.00',
+            clientRequestId: uuid(),
+          },
+        }),
+      ),
+    );
     expect(res.map((r) => r.status)).toEqual([201, 201, 201]);
-    const codes = ((await as(accountant, listAccounts, C())).json.items as { code: string; systemKey: string | null }[]).filter((a) => a.systemKey?.startsWith('bank:')).map((a) => a.code);
+    const codes = (
+      (await as(accountant, listAccounts, C())).json.items as {
+        code: string;
+        systemKey: string | null;
+      }[]
+    )
+      .filter((a) => a.systemKey?.startsWith('bank:'))
+      .map((a) => a.code);
     expect(new Set(codes).size).toBe(codes.length);
   });
 });

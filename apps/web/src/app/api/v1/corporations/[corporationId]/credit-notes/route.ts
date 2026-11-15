@@ -1,8 +1,7 @@
 import { withTenant } from '@/server/api/guards';
 import { json } from '@/server/api/respond';
-import { dbCall, dbPage } from '@/server/api/db';
-import { idParam, parseJson, parseQuery } from '@/server/api/validate';
-import { problems } from '@/server/api/problem';
+import { dbCall } from '@/server/api/db';
+import { parseJson, parseQuery } from '@/server/api/validate';
 import { toApi } from '@/server/api/rows';
 import { workflow } from '@/server/services/workflows';
 import { z } from 'zod';
@@ -11,7 +10,12 @@ import { buildCreditNotePayload } from '@/server/api/financial';
 
 export const GET = withTenant({ capability: 'invoice.read' }, async (request, ctx) => {
   const q = parseQuery(request, z.object({ invoiceId: z.uuid().optional() }));
-  let query = ctx.supabase.from('credit_notes').select('id, invoice_id, client_id, credit_note_number, status, issue_date, reason, subtotal::text, tax_total::text, total::text, row_version, created_at').eq('corporation_id', ctx.corporationId);
+  let query = ctx.supabase
+    .from('credit_notes')
+    .select(
+      'id, invoice_id, client_id, credit_note_number, status, issue_date, reason, subtotal::text, tax_total::text, total::text, row_version, created_at',
+    )
+    .eq('corporation_id', ctx.corporationId);
   if (q.invoiceId) query = query.eq('invoice_id', q.invoiceId);
   const rows = await dbCall(query.order('created_at', { ascending: false }).limit(200));
   return json({ items: (rows ?? []).map((r) => toApi(r)) });
@@ -19,6 +23,11 @@ export const GET = withTenant({ capability: 'invoice.read' }, async (request, ct
 export const POST = withTenant({ capability: 'invoice.void' }, async (request, ctx) => {
   const body = await parseJson(request, creditNoteDraftSchema);
   const payload = await buildCreditNotePayload(ctx, body as never);
-  const id = await workflow<string>('save_credit_note_draft', { p_actor_user_id: ctx.userId, p_corporation_id: ctx.corporationId, p_credit_note_id: null, p_payload: payload });
+  const id = await workflow<string>('save_credit_note_draft', {
+    p_actor_user_id: ctx.userId,
+    p_corporation_id: ctx.corporationId,
+    p_credit_note_id: null,
+    p_payload: payload,
+  });
   return json({ id }, { status: 201 });
 });

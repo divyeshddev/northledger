@@ -107,7 +107,9 @@ export function fromDbError(error: DbErrorLike): ApiProblem {
         'The figures on this document do not add up, so it was not posted. Reload it and try again.',
       );
     case '40001':
-      return problems.conflict(message || 'This record was changed by someone else. Reload it and try again.');
+      return problems.conflict(
+        message || 'This record was changed by someone else. Reload it and try again.',
+      );
     case 'NL002':
       return new ApiProblem(400, 'invalid_invitation', 'This invitation is not valid.');
     case '23505':
