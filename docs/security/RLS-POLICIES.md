@@ -126,5 +126,5 @@ Single write path: `ledger.post_entry` (owner `nl_workflow`, executable by nobod
 
 New user-callable functions (all `SECURITY DEFINER`, owner `nl_definer`, no actor parameter): `set_onboarding_step`, `set_gst_registration`, `set_gst_method`, `set_payroll_settings`, `set_shareholding`, `update_document`, `save_opening_balances`; `update_corporation_settings` gains the profile keys. No new `workflow.*` function and no new `service_role` privilege.
 
-Tests: `090-business.test.sql` (217 assertions: cross-corporation parents, role matrix, tenants, mass assignment, archive, primary contact, time rules, contract rules, read-only workspaces, history, shareholdings, opening balances, documents, settings, audit), `010-catalog.test.sql` extended (49 assertions), `apps/web/src/server/api/business.integration.test.ts` (every handler against another workspace, every resource's roles and validation).
+Tests: `090-business.test.sql` (225 assertions: cross-corporation parents, role matrix, tenants, mass assignment, archive, primary contact, time rules, contract rules, read-only workspaces, history, shareholdings, opening balances, documents, settings, audit), `010-catalog.test.sql` extended (49 assertions), `apps/web/src/server/api/business.integration.test.ts` (every handler against another workspace, every resource's roles and validation).
 
