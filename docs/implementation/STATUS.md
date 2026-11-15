@@ -2,6 +2,8 @@
 
 **Phase 1 accepted by the owner on 2026-11-14** and merged to `main` (PR #1, `9c7b45e`). **Phase 2a accepted by the owner on 2026-11-14** (gate 2 passed). The owner then answered every decision one by one (D-63): keep one role per member; team management all-corporation only; MFA gate = already-enrolled authenticator (built as a 24-hour factor-age rule, D-62, ninth migration); keep the conservative Viewer default; keep the storage read policy; the owner will create a staging Supabase project in `ca-central-1`; Google OAuth later with the real domain. **Phase 2a was merged to `main` (PR #2, `c2c6748`).**
 
+**Phase 2b accepted by the owner on 2026-11-14** (gate passed) with one change, applied: an earlier closed fiscal year can be reopened with an explicit flag (default stays closed); the other six confirmations stand. The 2b branch is not yet merged to `main`.
+
 **Last updated:** 2026-11-14 · **Phase:** 2b (Ledger primitives, database only; owner change applied: reopen of earlier closed years) · **Branch:** `phase-2b-ledger-primitives` (cut from `main` at the merge of Phase 2a, `c2c6748`) · **State:** built and verified locally; **OWNER STOP GATE (end of 2b)**: invariant, isolation and concurrency evidence below. No Phase 3 work started. **GitHub Actions run 43653637360 on the pushed branch (commit before this note): `verify`, `database` (pgTAP, types drift, all integration tests incl. the concurrency file) and `e2e` (53 tests) all success.** Branch pushed for CI only; no PR; nothing merged.
 
 ## Owner decisions in force (carried from Phase 0; still true)
