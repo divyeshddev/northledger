@@ -145,6 +145,26 @@ select is(pg_temp.bal(tests.corp('A1'), 'ar'), 113.00, 'receivable is the sum of
 select is((select sum(balance) from public.invoice_balances where corporation_id = tests.corp('A1')), 113.00, 'RECONCILIATION: ledger receivable = sum of open invoice balances');
 select is((select sum(debit) - sum(credit) from ledger.trial_balance where corporation_id = tests.corp('A1')), 0.00, 'the trial balance still sums to zero');
 
+-- ── 4b. later allocation of an unapplied receipt and of an unapplied credit; combined reconciliation ─────────────────────
+select tests.login_as_service();
+select workflow.allocate_payment(tests.u('alice'), tests.corp('A1'), (select id from pay2), (select id from inv2), 100.00, pg_temp.d(0) + 9, md5('alloc1')::uuid);
+select throws_ok($$select workflow.allocate_payment(tests.u('alice'), tests.corp('A1'), (select id from pay2), (select id from inv2), 100.00, pg_temp.d(0) + 9, md5('alloc2')::uuid)$$, '22023', null,
+  'allocating more than the payment has left unapplied (or the invoice owes) is refused');
+select lives_ok($$select workflow.allocate_payment(tests.u('alice'), tests.corp('A1'), (select id from pay2), (select id from inv2), 100.00, pg_temp.d(0) + 9, md5('alloc1')::uuid)$$, 'the same allocation request is an idempotent replay');
+create temp table cn2 as select workflow.save_credit_note_draft(tests.u('alice'), tests.corp('A1'), null, jsonb_build_object(
+  'invoice_id', (select id from inv1), 'issue_date', pg_temp.d(0) + 10, 'reason', 'Goodwill credit', 'subtotal', '50.00', 'tax_total', '6.50', 'total', '56.50',
+  'lines', jsonb_build_array(jsonb_build_object('description', 'Goodwill', 'quantity', '1', 'unit_price', '50.00', 'line_total', '50.00', 'tax_code', 'gst_hst', 'tax_rate', '13', 'tax_amount', '6.50')))) as id;
+select workflow.issue_credit_note(tests.u('alice'), tests.corp('A1'), (select id from cn2));
+select workflow.apply_credit_note(tests.u('alice'), tests.corp('A1'), (select id from cn2), (select id from inv2), 13.00, pg_temp.d(0) + 11, md5('apply1')::uuid);
+select tests.logout();
+select is(pg_temp.bal(tests.corp('A1'), 'unapplied_receipts'), -(select sum(unapplied) from public.payment_unapplied where corporation_id = tests.corp('A1')), 'RECONCILIATION: unapplied receipts (ledger) = sum of unapplied payment amounts');
+select is(pg_temp.bal(tests.corp('A1'), 'customer_credits'), -(select sum(unapplied) from public.credit_note_unapplied where corporation_id = tests.corp('A1')), 'RECONCILIATION: customer credits (ledger) = sum of unapplied credit note amounts');
+select is(pg_temp.bal(tests.corp('A1'), 'ar'), (select sum(balance) from public.invoice_balances where corporation_id = tests.corp('A1')), 'RECONCILIATION: receivable (ledger) = sum of open invoice balances, after allocations and credits');
+select is(-pg_temp.bal(tests.corp('A1'), 'gst_collected'),
+  (select coalesce(sum(tax_total), 0) from public.invoices where corporation_id = tests.corp('A1') and status = 'issued') - (select coalesce(sum(tax_total), 0) from public.credit_notes where corporation_id = tests.corp('A1') and status = 'issued'),
+  'RECONCILIATION: GST/HST collected (ledger) = tax on issued invoices minus tax on credit notes');
+select is((select sum(debit) - sum(credit) from ledger.trial_balance where corporation_id = tests.corp('A1')), 0.00, 'the trial balance sums to zero after every workflow');
+
 -- ── 5. roles, tenants, periods ────────────────────────────────────────────────────────────────────────────────────────────
 select tests.login_as_service();
 select throws_ok($$select workflow.save_invoice_draft(tests.u('erin'), tests.corp('A1'), null, jsonb_build_object('client_id', md5('c1')::uuid,
