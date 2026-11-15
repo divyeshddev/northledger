@@ -4,7 +4,7 @@
 
 **Phase 2b accepted by the owner on 2026-11-14** (gate passed) with one change, applied: an earlier closed fiscal year can be reopened with an explicit flag (default stays closed); the other six confirmations stand. The 2b branch is not yet merged to `main`.
 
-**Last updated:** 2026-11-14 · **Phase:** 3 (Core business management) · **Branch:** `phase-3-core-business`, cut from `phase-2b-ledger-primitives` (`b2b342a`). **Phase 3 sits on top of the Phase 2b branch, which the owner accepted but which is NOT merged to `main`; nothing was merged, no PR was opened.** · **State:** built and verified locally; pushed for CI (the CI result for the final commit is recorded below once it exists). Not started: Phase 4 (invoices, payments, expenses, posting). Stop here for the owner's review.
+**Last updated:** 2026-11-14 · **Phase:** 3 (Core business management) · **Branch:** `phase-3-core-business`, cut from `phase-2b-ledger-primitives` (`b2b342a`). **Phase 3 sits on top of the Phase 2b branch, which the owner accepted but which is NOT merged to `main`; nothing was merged, no PR was opened.** · **State:** built and verified locally; pushed for CI: **GitHub Actions run 43673533863 on `d327a00` (the final code commit; later commits are docs only): `verify`, `database` and `e2e` all success.** Not started: Phase 4 (invoices, payments, expenses, posting). Stop here for the owner's review.
 
 ## Phase 3 — what exists
 
