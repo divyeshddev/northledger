@@ -352,7 +352,7 @@ begin
 end $$;
 
 -- ── issue (R1) ───────────────────────────────────────────────────────────────────────────────────────────────────────
-create function workflow.issue_invoice(p_actor_user_id uuid, p_corporation_id uuid, p_invoice_id uuid, p_expected_row_version bigint default null)
+create function workflow.issue_invoice(p_actor_user_id uuid, p_corporation_id uuid, p_invoice_id uuid, p_lines jsonb, p_expected_row_version bigint default null)
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare
   v_ws uuid; v_inv public.invoices; v_corp public.corporations; v_cl public.clients; v_number text; v_lines jsonb; v_entry uuid; v_reg public.corporation_gst_registrations;
@@ -373,19 +373,8 @@ begin
      and v_inv.issue_date between g.effective_from and coalesce(g.effective_to, date '9999-12-31');
   v_number := private.allocate_number(p_corporation_id, v_ws, 'invoice', v_inv.issue_date);
 
-  select pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object('system_key', 'ar', 'debit', v_inv.total)) ||
-         coalesce((select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('account_id', g.acct, 'credit', g.amt, 'tax_code', g.code) order by g.acct, g.code)
-                     from (select l.revenue_account_id as acct, private.ledger_tax_code(l.tax_code, v_inv.place_of_supply_province, l.tax_rate) as code, sum(l.line_total) as amt
-                             from public.invoice_lines l where l.corporation_id = p_corporation_id and l.invoice_id = p_invoice_id
-                            group by 1, 2 having sum(l.line_total) > 0) g), '[]'::jsonb) ||
-         coalesce((select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('system_key', 'gst_collected', 'credit', g.amt, 'tax_code', g.code) order by g.code)
-                     from (select private.ledger_tax_code(l.tax_code, v_inv.place_of_supply_province, l.tax_rate) as code, sum(l.tax_amount) as amt
-                             from public.invoice_lines l where l.corporation_id = p_corporation_id and l.invoice_id = p_invoice_id
-                            group by 1 having sum(l.tax_amount) > 0) g), '[]'::jsonb)
-    into v_lines;
-
   v_entry := ledger.post_entry(p_corporation_id, v_inv.issue_date, 'standard', 'invoice', p_invoice_id, 'issue',
-    p_corporation_id::text || ':invoice:' || p_invoice_id::text || ':issue', v_lines, 'Invoice ' || v_number, 'R1', 1);
+    p_corporation_id::text || ':invoice:' || p_invoice_id::text || ':issue', p_lines, 'Invoice ' || v_number, 'R1', 1);
 
   update public.invoices set status = 'issued', invoice_number = v_number, issued_at = pg_catalog.now(), issued_by = p_actor_user_id,
     issue_entry_id = v_entry,
@@ -452,7 +441,7 @@ end $$;
 
 -- ── payments (R3) ────────────────────────────────────────────────────────────────────────────────────────────────────
 -- allocations at receipt: [{invoice_id, amount}]. The unallocated remainder is an unapplied receipt (never forced onto an invoice).
-create function workflow.record_payment(p_actor_user_id uuid, p_corporation_id uuid, p_payload jsonb)
+create function workflow.record_payment(p_actor_user_id uuid, p_corporation_id uuid, p_payload jsonb, p_lines jsonb)
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare
   v_ws uuid; v_id uuid; v_amount numeric; v_alloc numeric := 0; v_client uuid; v_bank uuid; v_bank_acct uuid; v_type text; v_req uuid;
@@ -506,13 +495,8 @@ begin
     values (v_ws, p_corporation_id, v_id, a.invoice_id, a.amount, v_date, true, pg_catalog.gen_random_uuid());
   end loop;
   if v_alloc > v_amount then raise exception 'The allocations add up to more than the payment.' using errcode = '22023'; end if;
-  v_lines := pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object('account_id', v_bank_acct, 'debit', v_amount));
-  if v_alloc > 0 then v_lines := v_lines || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object('system_key', 'ar', 'credit', v_alloc)); end if;
-  if v_amount > v_alloc then
-    v_lines := v_lines || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object('system_key', 'unapplied_receipts', 'credit', v_amount - v_alloc));
-  end if;
   v_entry := ledger.post_entry(p_corporation_id, v_date, 'standard', 'payment', v_id, 'receive',
-    p_corporation_id::text || ':payment:' || v_id::text || ':receive', v_lines, 'Payment received', 'R3', 1);
+    p_corporation_id::text || ':payment:' || v_id::text || ':receive', p_lines, 'Payment received', 'R3', 1);
   update public.payments set entry_id = v_entry where corporation_id = p_corporation_id and id = v_id;
   update public.payment_allocations set entry_id = v_entry where corporation_id = p_corporation_id and payment_id = v_id and at_receipt;
   perform audit.write(p_actor_user_id, 'user', v_ws, p_corporation_id, 'payment.recorded', 'payment', v_id::text, null,
@@ -521,7 +505,7 @@ begin
 end $$;
 
 create function workflow.allocate_payment(p_actor_user_id uuid, p_corporation_id uuid, p_payment_id uuid, p_invoice_id uuid, p_amount numeric,
-  p_allocated_on date, p_client_request_id uuid)
+  p_allocated_on date, p_client_request_id uuid, p_lines jsonb)
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare v_ws uuid; v_p public.payments; v_inv public.invoices; v_id uuid; v_unapplied numeric; v_entry uuid;
 begin
@@ -546,8 +530,7 @@ begin
   values (v_ws, p_corporation_id, p_payment_id, p_invoice_id, p_amount, p_allocated_on, false, p_client_request_id) returning id into v_id;
   v_entry := ledger.post_entry(p_corporation_id, p_allocated_on, 'standard', 'payment_allocation', v_id, 'allocate',
     p_corporation_id::text || ':payment_allocation:' || v_id::text || ':allocate',
-    pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object('system_key', 'unapplied_receipts', 'debit', p_amount),
-                                 pg_catalog.jsonb_build_object('system_key', 'ar', 'credit', p_amount)), 'Apply unapplied receipt', 'R3', 1);
+    p_lines, 'Apply unapplied receipt', 'R3', 1);
   update public.payment_allocations set entry_id = v_entry where corporation_id = p_corporation_id and id = v_id;
   perform audit.write(p_actor_user_id, 'user', v_ws, p_corporation_id, 'payment.allocated', 'payment', p_payment_id::text, null,
     pg_catalog.jsonb_build_object('invoice_id', p_invoice_id, 'amount', p_amount));
@@ -618,7 +601,7 @@ begin
   return v_id;
 end $$;
 
-create function workflow.issue_credit_note(p_actor_user_id uuid, p_corporation_id uuid, p_credit_note_id uuid, p_expected_row_version bigint default null)
+create function workflow.issue_credit_note(p_actor_user_id uuid, p_corporation_id uuid, p_credit_note_id uuid, p_lines jsonb, p_expected_row_version bigint default null)
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare
   v_ws uuid; v_cn public.credit_notes; v_inv public.invoices; v_number text; v_balance numeric; v_applied numeric; v_entry uuid; v_lines jsonb; v_prior numeric;
@@ -646,21 +629,8 @@ begin
     insert into public.credit_note_applications (workspace_id, corporation_id, credit_note_id, invoice_id, amount, applied_on, at_issue, client_request_id)
     values (v_ws, p_corporation_id, p_credit_note_id, v_inv.id, v_applied, v_cn.issue_date, true, pg_catalog.gen_random_uuid());
   end if;
-  select coalesce((select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('account_id', g.acct, 'debit', g.amt, 'tax_code', g.code) order by g.acct, g.code)
-                     from (select l.revenue_account_id as acct, private.ledger_tax_code(l.tax_code, v_inv.place_of_supply_province, l.tax_rate) as code, sum(l.line_total) as amt
-                             from public.credit_note_lines l where l.corporation_id = p_corporation_id and l.credit_note_id = p_credit_note_id
-                            group by 1, 2 having sum(l.line_total) > 0) g), '[]'::jsonb) ||
-         coalesce((select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('system_key', 'gst_collected', 'debit', g.amt, 'tax_code', g.code) order by g.code)
-                     from (select private.ledger_tax_code(l.tax_code, v_inv.place_of_supply_province, l.tax_rate) as code, sum(l.tax_amount) as amt
-                             from public.credit_note_lines l where l.corporation_id = p_corporation_id and l.credit_note_id = p_credit_note_id
-                            group by 1 having sum(l.tax_amount) > 0) g), '[]'::jsonb)
-    into v_lines;
-  if v_applied > 0 then v_lines := v_lines || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object('system_key', 'ar', 'credit', v_applied)); end if;
-  if v_cn.total > v_applied then
-    v_lines := v_lines || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object('system_key', 'customer_credits', 'credit', v_cn.total - v_applied));
-  end if;
   v_entry := ledger.post_entry(p_corporation_id, v_cn.issue_date, 'standard', 'credit_note', p_credit_note_id, 'issue',
-    p_corporation_id::text || ':credit_note:' || p_credit_note_id::text || ':issue', v_lines, 'Credit note ' || v_number, 'R4', 1);
+    p_corporation_id::text || ':credit_note:' || p_credit_note_id::text || ':issue', p_lines, 'Credit note ' || v_number, 'R4', 1);
   update public.credit_notes set status = 'issued', credit_note_number = v_number, issued_at = pg_catalog.now(), issue_entry_id = v_entry
    where corporation_id = p_corporation_id and id = p_credit_note_id;
   update public.credit_note_applications set entry_id = v_entry where corporation_id = p_corporation_id and credit_note_id = p_credit_note_id and at_issue;
@@ -671,7 +641,7 @@ end $$;
 
 -- applying the unapplied part of a credit note to another invoice of the same client (Dr customer_credits, Cr ar)
 create function workflow.apply_credit_note(p_actor_user_id uuid, p_corporation_id uuid, p_credit_note_id uuid, p_invoice_id uuid, p_amount numeric,
-  p_applied_on date, p_client_request_id uuid)
+  p_applied_on date, p_client_request_id uuid, p_lines jsonb)
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare v_ws uuid; v_cn public.credit_notes; v_inv public.invoices; v_id uuid; v_unapplied numeric; v_entry uuid;
 begin
@@ -696,8 +666,7 @@ begin
   values (v_ws, p_corporation_id, p_credit_note_id, p_invoice_id, p_amount, p_applied_on, false, p_client_request_id) returning id into v_id;
   v_entry := ledger.post_entry(p_corporation_id, p_applied_on, 'standard', 'credit_note_application', v_id, 'apply',
     p_corporation_id::text || ':credit_note_application:' || v_id::text || ':apply',
-    pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object('system_key', 'customer_credits', 'debit', p_amount),
-                                 pg_catalog.jsonb_build_object('system_key', 'ar', 'credit', p_amount)), 'Apply credit note', 'R4', 1);
+    p_lines, 'Apply credit note', 'R4', 1);
   update public.credit_note_applications set entry_id = v_entry where corporation_id = p_corporation_id and id = v_id;
   return v_id;
 end $$;
@@ -705,11 +674,11 @@ end $$;
 -- ── grants and ownership ─────────────────────────────────────────────────────────────────────────────────────────────
 grant execute on function
   workflow.save_invoice_draft(uuid, uuid, uuid, jsonb), workflow.delete_invoice_draft(uuid, uuid, uuid),
-  workflow.issue_invoice(uuid, uuid, uuid, bigint), workflow.mark_invoice_sent(uuid, uuid, uuid),
-  workflow.void_invoice(uuid, uuid, uuid, date, text), workflow.record_payment(uuid, uuid, jsonb),
-  workflow.allocate_payment(uuid, uuid, uuid, uuid, numeric, date, uuid),
-  workflow.save_credit_note_draft(uuid, uuid, uuid, jsonb), workflow.issue_credit_note(uuid, uuid, uuid, bigint),
-  workflow.apply_credit_note(uuid, uuid, uuid, uuid, numeric, date, uuid)
+  workflow.issue_invoice(uuid, uuid, uuid, jsonb, bigint), workflow.mark_invoice_sent(uuid, uuid, uuid),
+  workflow.void_invoice(uuid, uuid, uuid, date, text), workflow.record_payment(uuid, uuid, jsonb, jsonb),
+  workflow.allocate_payment(uuid, uuid, uuid, uuid, numeric, date, uuid, jsonb),
+  workflow.save_credit_note_draft(uuid, uuid, uuid, jsonb), workflow.issue_credit_note(uuid, uuid, uuid, jsonb, bigint),
+  workflow.apply_credit_note(uuid, uuid, uuid, uuid, numeric, date, uuid, jsonb)
   to service_role;
 do $$
 declare r record;

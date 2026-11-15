@@ -1,3 +1,5 @@
+import { buildShareholderLoanAction } from '@northledger/domain/accounting';
+import { postingLines } from '@/server/api/financial';
 import { withTenant } from '@/server/api/guards';
 import { json } from '@/server/api/respond';
 import { dbCall } from '@/server/api/db';
@@ -46,6 +48,14 @@ export const POST = withTenant({ capability: 'shareholder_loan.write' }, async (
     p_amount: b.amount,
     p_memo: b.memo ?? null,
     p_client_request_id: b.clientRequestId,
+    p_lines: postingLines(() =>
+      buildShareholderLoanAction({
+        action: b.action,
+        shareholderId: b.shareholderId,
+        bankAccountId: b.bankAccountId,
+        amount: b.amount,
+      }),
+    ),
   });
   return json({ id }, { status: 201 });
 });

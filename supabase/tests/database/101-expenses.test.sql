@@ -29,21 +29,21 @@ select tests.login_as_service();
 
 -- 1. corporate-paid, with ITC: tax is not an expense
 create temp table e1 as select pg_temp.exp('e1', '{}') as id;
-select workflow.post_expense(tests.u('alice'), tests.corp('A1'), (select id from e1));
+select tests.post_expense(tests.u('alice'), tests.corp('A1'), (select id from e1));
 select tests.logout();
 select is(pg_temp.cat_bal(tests.corp('A1'), 'Office supplies'), 100.00, 'the expense account carries the net amount only');
 select is(pg_temp.bal(tests.corp('A1'), 'itc_receivable'), 13.00, 'recoverable GST/HST is an input tax credit receivable, not an expense');
 select is((select ledger_account_id is not null from public.bank_accounts where id = md5('b1')::uuid), true, 'the bank ledger account was created in the posting transaction');
 select is((select (select a.system_key from ledger.accounts a where a.id = b.ledger_account_id) from public.bank_accounts b where b.id = md5('b1')::uuid), 'bank:' || md5('b1')::uuid::text, 'its system key is bank:<id>');
 select tests.login_as_service();
-create temp table e1_again as select workflow.post_expense(tests.u('alice'), tests.corp('A1'), (select id from e1)) as entry;
+create temp table e1_again as select tests.post_expense(tests.u('alice'), tests.corp('A1'), (select id from e1)) as entry;
 select tests.logout();
 select is((select count(*)::int from ledger.journal_entries where source_type = 'expense' and source_id = (select id from e1)), 1, 'posting twice posts once (idempotent)');
 
 -- 2. paid personally by the shareholder: credits the shareholder loan with the business share
 select tests.login_as_service();
 create temp table e2 as select pg_temp.exp('e2', jsonb_build_object('paid_by_type', 'shareholder', 'paid_by_bank_account_id', null, 'paid_by_shareholder_id', md5('s1')::uuid)) as id;
-select workflow.post_expense(tests.u('alice'), tests.corp('A1'), (select id from e2));
+select tests.post_expense(tests.u('alice'), tests.corp('A1'), (select id from e2));
 select tests.logout();
 select is((select balance_owed_to_shareholder from public.shareholder_loan_statement where shareholder_id = md5('s1')::uuid order by entry_date, posted_at desc limit 1), 113.00, 'the shareholder loan statement shows the corporation owes the shareholder 113.00');
 select tests.login_as_service();
@@ -53,8 +53,8 @@ create temp table e3 as select pg_temp.exp('e3-corp', jsonb_build_object('busine
   'charged_shareholder_id', md5('s1')::uuid)) as id;
 create temp table e4 as select pg_temp.exp('e4-sh', jsonb_build_object('business_use_percentage', '50', 'expense_amount', '50.00', 'itc_amount', '6.50', 'personal_amount', '56.50',
   'paid_by_type', 'shareholder', 'paid_by_bank_account_id', null, 'paid_by_shareholder_id', md5('s1')::uuid)) as id;
-select workflow.post_expense(tests.u('alice'), tests.corp('A1'), (select id from e3));
-select workflow.post_expense(tests.u('alice'), tests.corp('A1'), (select id from e4));
+select tests.post_expense(tests.u('alice'), tests.corp('A1'), (select id from e3));
+select tests.post_expense(tests.u('alice'), tests.corp('A1'), (select id from e4));
 select tests.logout();
 select is((select sum(l.debit) from ledger.journal_lines l join ledger.journal_entries e on e.corporation_id = l.corporation_id and e.id = l.journal_entry_id
             join public.expense_categories c on c.corporation_id = l.corporation_id and c.ledger_account_id = l.account_id
@@ -66,11 +66,11 @@ select is((select sum(l.debit - l.credit) from ledger.journal_lines l join ledge
 
 -- 4. meals: limited ITC and a review flag
 select tests.login_as_service();
-select throws_ok($$select workflow.post_expense(tests.u('alice'), tests.corp('A1'), pg_temp.exp('meal-bad', jsonb_build_object('category_id', pg_temp.cat('Business meals'),
+select throws_ok($$select tests.post_expense(tests.u('alice'), tests.corp('A1'), pg_temp.exp('meal-bad', jsonb_build_object('category_id', pg_temp.cat('Business meals'),
   'itc_eligible_percentage', '100', 'review_status', 'review_required')))$$, '22023', null, 'meals: a 100 percent ITC is refused (limit from the versioned rule)');
-select throws_ok($$select workflow.post_expense(tests.u('alice'), tests.corp('A1'), pg_temp.exp('meal-noreview', jsonb_build_object('category_id', pg_temp.cat('Business meals'),
+select throws_ok($$select tests.post_expense(tests.u('alice'), tests.corp('A1'), pg_temp.exp('meal-noreview', jsonb_build_object('category_id', pg_temp.cat('Business meals'),
   'itc_eligible_percentage', '50', 'expense_amount', '106.50', 'itc_amount', '6.50')))$$, '22023', null, 'meals: must be flagged for review');
-select lives_ok($$select workflow.post_expense(tests.u('alice'), tests.corp('A1'), pg_temp.exp('meal-ok', jsonb_build_object('category_id', pg_temp.cat('Business meals'),
+select lives_ok($$select tests.post_expense(tests.u('alice'), tests.corp('A1'), pg_temp.exp('meal-ok', jsonb_build_object('category_id', pg_temp.cat('Business meals'),
   'itc_eligible_percentage', '50', 'expense_amount', '106.50', 'itc_amount', '6.50', 'review_status', 'review_required')))$$, 'meals: 50 percent ITC with review posts');
 select tests.logout();
 select is(pg_temp.cat_bal(tests.corp('A1'), 'Business meals'), 106.50, 'the ledger books the full cost less the restricted ITC (deductibility is a label)');
@@ -78,9 +78,9 @@ select is(pg_temp.cat_bal(tests.corp('A1'), 'Business meals'), 106.50, 'the ledg
 -- 5. unpaid bill: A/P, partial payments, no overpayment
 select tests.login_as_service();
 create temp table e5 as select pg_temp.exp('e5-ap', jsonb_build_object('paid_by_type', 'unpaid', 'paid_by_bank_account_id', null)) as id;
-select workflow.post_expense(tests.u('alice'), tests.corp('A1'), (select id from e5));
-select workflow.pay_expense(tests.u('alice'), tests.corp('A1'), (select id from e5), md5('b1')::uuid, pg_temp.d(0) + 1, 40.00, 'chq 1', md5('pay-a')::uuid);
-select throws_ok($$select workflow.pay_expense(tests.u('alice'), tests.corp('A1'), (select id from e5), md5('b1')::uuid, pg_temp.d(0) + 1, 100.00, null, md5('pay-b')::uuid)$$, '22023', null, 'paying more than the unpaid balance is refused');
+select tests.post_expense(tests.u('alice'), tests.corp('A1'), (select id from e5));
+select tests.pay_expense(tests.u('alice'), tests.corp('A1'), (select id from e5), md5('b1')::uuid, pg_temp.d(0) + 1, 40.00, 'chq 1', md5('pay-a')::uuid);
+select throws_ok($$select tests.pay_expense(tests.u('alice'), tests.corp('A1'), (select id from e5), md5('b1')::uuid, pg_temp.d(0) + 1, 100.00, null, md5('pay-b')::uuid)$$, '22023', null, 'paying more than the unpaid balance is refused');
 select tests.logout();
 select is(pg_temp.bal(tests.corp('A1'), 'ap'), -73.00, 'A/P (ledger) after a partial payment');
 select is((select sum(unpaid_balance) from public.expense_balances where corporation_id = tests.corp('A1')), 73.00, 'RECONCILIATION: A/P = sum of unpaid expense balances');
@@ -89,7 +89,7 @@ select is((select sum(unpaid_balance) from public.expense_balances where corpora
 select tests.login_as_service();
 create temp table e6 as select pg_temp.exp('e6-cap', jsonb_build_object('category_id', pg_temp.cat('Computer equipment'), 'classification', 'capital', 'amount_before_tax', '2000.00',
   'tax_amount', '260.00', 'total_amount', '2260.00', 'expense_amount', '2000.00', 'itc_amount', '260.00')) as id;
-select workflow.post_expense(tests.u('alice'), tests.corp('A1'), (select id from e6));
+select tests.post_expense(tests.u('alice'), tests.corp('A1'), (select id from e6));
 select tests.logout();
 select is(pg_temp.bal(tests.corp('A1'), 'capital_assets'), 2000.00, 'a capital purchase is an asset, not an operating expense');
 select is(pg_temp.cat_bal(tests.corp('A1'), 'Computer equipment'), 0.00, 'and the expense account is untouched');
@@ -107,10 +107,10 @@ reset role;
 
 -- 8. quick actions, transfer, other income
 select tests.login_as_service();
-select workflow.shareholder_loan_action(tests.u('alice'), tests.corp('A1'), md5('s1')::uuid, 'personal_spend', pg_temp.d(0) + 3, md5('b1')::uuid, 500.00, 'groceries', md5('q1')::uuid);
-select workflow.shareholder_loan_action(tests.u('alice'), tests.corp('A1'), md5('s1')::uuid, 'put_in', pg_temp.d(0) + 4, md5('b1')::uuid, 100.00, null, md5('q2')::uuid);
-select workflow.record_bank_transfer(tests.u('alice'), tests.corp('A1'), pg_temp.d(0) + 4, md5('b1')::uuid, md5('b2')::uuid, 250.00, null, md5('tr1')::uuid);
-select workflow.record_other_income(tests.u('alice'), tests.corp('A1'), jsonb_build_object('received_date', pg_temp.d(0) + 5, 'bank_account_id', md5('b2')::uuid, 'description', 'Refund', 'amount', '20.00', 'client_request_id', md5('oi1')::uuid));
+select tests.shareholder_loan_action(tests.u('alice'), tests.corp('A1'), md5('s1')::uuid, 'personal_spend', pg_temp.d(0) + 3, md5('b1')::uuid, 500.00, 'groceries', md5('q1')::uuid);
+select tests.shareholder_loan_action(tests.u('alice'), tests.corp('A1'), md5('s1')::uuid, 'put_in', pg_temp.d(0) + 4, md5('b1')::uuid, 100.00, null, md5('q2')::uuid);
+select tests.record_bank_transfer(tests.u('alice'), tests.corp('A1'), pg_temp.d(0) + 4, md5('b1')::uuid, md5('b2')::uuid, 250.00, null, md5('tr1')::uuid);
+select tests.record_other_income(tests.u('alice'), tests.corp('A1'), jsonb_build_object('received_date', pg_temp.d(0) + 5, 'bank_account_id', md5('b2')::uuid, 'description', 'Refund', 'amount', '20.00', 'client_request_id', md5('oi1')::uuid));
 select tests.logout();
 select is((select balance_owed_to_shareholder from public.shareholder_loan_statement where shareholder_id = md5('s1')::uuid order by entry_date desc, posted_at desc, line_no desc limit 1),
   (113.00 + 56.50 - 56.50 - 500.00 + 100.00), 'the statement balance equals the sum of every movement (the shareholder now owes the corporation)');
@@ -125,15 +125,15 @@ select tests.login_as_service();
 select throws_ok($$select workflow.save_expense_draft(tests.u('erin'), tests.corp('A1'), null, '{}'::jsonb)$$, '42501', null, 'a Viewer cannot enter an expense');
 select throws_ok($$select workflow.review_expense(tests.u('dave'), tests.corp('A1'), (select id from e1), 'reviewed')$$, '42501', null, 'only the Accountant clears the review flag');
 select lives_ok($$select workflow.review_expense(tests.u('frank'), tests.corp('A1'), (select id from e1), 'reviewed')$$, 'the Accountant can');
-select throws_ok($$select workflow.post_expense(tests.u('alice'), tests.corp('A2'), (select id from e1))$$, 'P0002', null, 'an expense of another corporation is not found');
-select throws_ok($$select workflow.post_expense(tests.u('heidi'), tests.corp('A1'), (select id from e1))$$, 'P0002', null, 'another workspace sees nothing');
+select throws_ok($$select tests.post_expense(tests.u('alice'), tests.corp('A2'), (select id from e1))$$, 'P0002', null, 'an expense of another corporation is not found');
+select throws_ok($$select tests.post_expense(tests.u('heidi'), tests.corp('A1'), (select id from e1))$$, 'P0002', null, 'another workspace sees nothing');
 select tests.logout();
 
 -- 10. verifiers refuse what the rules forbid (Review 15)
 select tests.login_as_service();
-select throws_ok($$select workflow.post_expense(tests.u('alice'), tests.corp('A1'), pg_temp.exp('itc-too-big', jsonb_build_object('itc_amount', '13.00', 'expense_amount', '100.00',
+select throws_ok($$select tests.post_expense(tests.u('alice'), tests.corp('A1'), pg_temp.exp('itc-too-big', jsonb_build_object('itc_amount', '13.00', 'expense_amount', '100.00',
   'business_use_percentage', '50')))$$, '22023', null, 'an ITC larger than tax x ITC percent x business use is refused');
-select throws_ok($$select workflow.post_expense(tests.u('alice'), tests.corp('A1'), pg_temp.exp('personal-wrong', jsonb_build_object('business_use_percentage', '50', 'expense_amount', '50.00',
+select throws_ok($$select tests.post_expense(tests.u('alice'), tests.corp('A1'), pg_temp.exp('personal-wrong', jsonb_build_object('business_use_percentage', '50', 'expense_amount', '50.00',
   'itc_amount', '6.50', 'personal_amount', '56.50', 'personal_share_treatment', 'corporation_bears_review')))$$, '22023', null, 'a personal share borne by the corporation needs a review flag');
 -- 11. opening balances and adjustments
 select tests.logout();
@@ -141,8 +141,8 @@ insert into public.opening_balance_sets (id, corporation_id, as_of_date) values 
 insert into public.opening_balance_lines (corporation_id, opening_balance_set_id, line_type, amount, bank_account_id) values (tests.corp('A1'), md5('ob1')::uuid, 'bank_balance', 1000.00, md5('b2')::uuid);
 insert into public.opening_balance_lines (corporation_id, opening_balance_set_id, line_type, amount, shareholder_id) values (tests.corp('A1'), md5('ob1')::uuid, 'shareholder_loan_owed_to_shareholder', 400.00, md5('s1')::uuid);
 select tests.login_as_service();
-select lives_ok($$select workflow.post_opening_balances(tests.u('alice'), tests.corp('A1'), md5('ob1')::uuid)$$, 'opening balances post');
-select lives_ok($$select workflow.post_opening_balances(tests.u('alice'), tests.corp('A1'), md5('ob1')::uuid)$$, 'and posting again is an idempotent replay');
+select lives_ok($$select tests.post_opening_balances(tests.u('alice'), tests.corp('A1'), md5('ob1')::uuid)$$, 'opening balances post');
+select lives_ok($$select tests.post_opening_balances(tests.u('alice'), tests.corp('A1'), md5('ob1')::uuid)$$, 'and posting again is an idempotent replay');
 select throws_ok($$select workflow.post_adjustment(tests.u('dave'), tests.corp('A1'), md5('adj0')::uuid, current_date, 'bookkeeper tries it', '[]'::jsonb)$$, '42501', null, 'a Bookkeeper cannot post an adjusting entry');
 select throws_ok($$select workflow.post_adjustment(tests.u('frank'), tests.corp('A1'), md5('adj1')::uuid, current_date, 'touching a control account', jsonb_build_array(
   jsonb_build_object('system_key', 'ar', 'debit', 10), jsonb_build_object('system_key', 'revenue_services', 'credit', 10)))$$, '42501', null, 'an adjustment cannot touch a control account');
@@ -156,8 +156,8 @@ select is((select sum(debit) - sum(credit) from ledger.trial_balance where corpo
 select tests.logout();
 insert into public.corporation_gst_methods (workspace_id, corporation_id, method, effective_from) values (tests.ws('A'), tests.corp('A1'), 'quick', date '2020-01-01');
 select tests.login_as_service();
-select throws_ok($$select workflow.post_expense(tests.u('alice'), tests.corp('A1'), pg_temp.exp('quick-itc', '{}'::jsonb))$$, '22023', null, 'under the Quick Method an operating expense cannot claim an input tax credit');
-select lives_ok($$select workflow.post_expense(tests.u('alice'), tests.corp('A1'), pg_temp.exp('quick-ok', jsonb_build_object('itc_amount', '0.00', 'expense_amount', '113.00')))$$, 'and posts with the tax kept in the expense');
+select throws_ok($$select tests.post_expense(tests.u('alice'), tests.corp('A1'), pg_temp.exp('quick-itc', '{}'::jsonb))$$, '22023', null, 'under the Quick Method an operating expense cannot claim an input tax credit');
+select lives_ok($$select tests.post_expense(tests.u('alice'), tests.corp('A1'), pg_temp.exp('quick-ok', jsonb_build_object('itc_amount', '0.00', 'expense_amount', '113.00')))$$, 'and posts with the tax kept in the expense');
 select tests.logout();
 
 create function pg_temp.cat2(p_name text) returns uuid language sql security definer as $$ select id from public.expense_categories where corporation_id = tests.corp('A2') and name = p_name $$;
@@ -169,8 +169,8 @@ create temp table e_unreg as select workflow.save_expense_draft(tests.u('alice')
   'description', 'Unregistered', 'category_id', pg_temp.cat2('Office supplies'),
   'amount_before_tax', '100.00', 'tax_amount', '13.00', 'total_amount', '113.00', 'tax_code', 'gst_hst', 'expense_amount', '113.00', 'itc_amount', '0.00', 'personal_amount', '0.00',
   'paid_by_type', 'bank_account', 'paid_by_bank_account_id', md5('b-a2')::uuid)) as id;
-select lives_ok($$select workflow.post_expense(tests.u('alice'), tests.corp('A2'), (select id from e_unreg))$$, 'an unregistered corporation posts an expense whose tax stays in the cost');
-select throws_ok($$select workflow.post_expense(tests.u('alice'), tests.corp('A2'), workflow.save_expense_draft(tests.u('alice'), tests.corp('A2'), null, jsonb_build_object('client_request_id', md5('unreg2')::uuid, 'expense_date', pg_temp.d(0),
+select lives_ok($$select tests.post_expense(tests.u('alice'), tests.corp('A2'), (select id from e_unreg))$$, 'an unregistered corporation posts an expense whose tax stays in the cost');
+select throws_ok($$select tests.post_expense(tests.u('alice'), tests.corp('A2'), workflow.save_expense_draft(tests.u('alice'), tests.corp('A2'), null, jsonb_build_object('client_request_id', md5('unreg2')::uuid, 'expense_date', pg_temp.d(0),
   'description', 'Unregistered claims ITC', 'category_id', pg_temp.cat2('Office supplies'),
   'amount_before_tax', '100.00', 'tax_amount', '13.00', 'total_amount', '113.00', 'tax_code', 'gst_hst', 'expense_amount', '100.00', 'itc_amount', '13.00', 'personal_amount', '0.00',
   'paid_by_type', 'bank_account', 'paid_by_bank_account_id', md5('b-a2')::uuid)))$$, '22023', null, 'and cannot claim an input tax credit');
@@ -182,8 +182,8 @@ select is((select coalesce(sum(l.debit - l.credit), 0) from ledger.journal_lines
 select is(pg_temp.bal(tests.corp('A1'), 'itc_receivable'), (select coalesce(sum(itc_amount), 0) from public.expenses where corporation_id = tests.corp('A1') and status = 'posted'),
   'RECONCILIATION: ITC receivable (ledger) = ITC on posted expenses');
 select tests.login_as_service();
-select throws_ok($$select workflow.record_bank_transfer(tests.u('dave'), tests.corp('A1'), pg_temp.d(0), md5('b1')::uuid, md5('b2')::uuid, 5.00, null, md5('tr-d')::uuid)$$, '42501', null, 'a Bookkeeper cannot record a transfer (bank_account.write)');
-select lives_ok($$select workflow.record_bank_transfer(tests.u('frank'), tests.corp('A1'), pg_temp.d(0), md5('b1')::uuid, md5('b2')::uuid, 5.00, null, md5('tr-f')::uuid)$$, 'the Accountant can');
+select throws_ok($$select tests.record_bank_transfer(tests.u('dave'), tests.corp('A1'), pg_temp.d(0), md5('b1')::uuid, md5('b2')::uuid, 5.00, null, md5('tr-d')::uuid)$$, '42501', null, 'a Bookkeeper cannot record a transfer (bank_account.write)');
+select lives_ok($$select tests.record_bank_transfer(tests.u('frank'), tests.corp('A1'), pg_temp.d(0), md5('b1')::uuid, md5('b2')::uuid, 5.00, null, md5('tr-f')::uuid)$$, 'the Accountant can');
 select tests.logout();
 select * from finish();
 rollback;

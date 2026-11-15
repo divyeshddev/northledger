@@ -13,8 +13,8 @@ select tests.login_as_service();
 create temp table inv as select workflow.save_invoice_draft(tests.u('alice'), tests.corp('A1'), null, jsonb_build_object('client_id', md5('c1')::uuid, 'issue_date', pg_temp.d(0), 'due_date', pg_temp.d(0) + 30,
   'place_of_supply_province', 'ON', 'subtotal', '100.00', 'tax_total', '13.00', 'total', '113.00', 'lines', jsonb_build_array(jsonb_build_object('description', 'x', 'quantity', '1', 'unit_price', '100.00',
   'line_total', '100.00', 'tax_code', 'gst_hst', 'tax_rate', '13', 'tax_amount', '13.00')))) as id;
-select workflow.issue_invoice(tests.u('alice'), tests.corp('A1'), (select id from inv));
-select workflow.shareholder_loan_action(tests.u('alice'), tests.corp('A1'), md5('s1')::uuid, 'put_in', pg_temp.d(0), md5('b1')::uuid, 250.00, null, md5('q1')::uuid);
+select tests.issue_invoice(tests.u('alice'), tests.corp('A1'), (select id from inv));
+select tests.shareholder_loan_action(tests.u('alice'), tests.corp('A1'), md5('s1')::uuid, 'put_in', pg_temp.d(0), md5('b1')::uuid, 250.00, null, md5('q1')::uuid);
 select tests.logout();
 
 -- tables and views that carry tenant data, with the capability each needs

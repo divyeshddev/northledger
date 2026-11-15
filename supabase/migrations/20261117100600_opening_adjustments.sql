@@ -23,7 +23,7 @@ insert into ledger.posting_sources (source_type, description, verifier, allowed_
 
 -- One entry per set; the difference goes to opening_balance_equity. Receivables are posted to the control account without invoices
 -- (a stated limit: aging by invoice needs opening invoices). "Other asset/liability" lines are refused: they need an accountant's entry.
-create function workflow.post_opening_balances(p_actor_user_id uuid, p_corporation_id uuid, p_set_id uuid)
+create function workflow.post_opening_balances(p_actor_user_id uuid, p_corporation_id uuid, p_set_id uuid, p_lines jsonb)
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare
   v_ws uuid; s public.opening_balance_sets; l record; v_lines jsonb := '[]'::jsonb; v_acct uuid; v_dr numeric := 0; v_cr numeric := 0; v_entry uuid;
@@ -33,40 +33,20 @@ begin
   if not found then raise exception 'Not found.' using errcode = 'P0002'; end if;
   if s.status = 'posted' then return s.posted_entry_id; end if;
   if s.status <> 'draft' or s.deferred_to_accountant then raise exception 'This opening balance set cannot be posted.' using errcode = '22023'; end if;
+  -- the lines come from packages/domain (buildOpeningBalances); here only the per-record accounts they name are created
   for l in select * from public.opening_balance_lines x where x.corporation_id = p_corporation_id and x.opening_balance_set_id = p_set_id and x.amount > 0 order by x.created_at, x.id loop
     if l.line_type in ('other_asset', 'other_liability') then
       raise exception 'Other assets and liabilities cannot be posted from here. Ask your accountant to enter them as an adjusting entry.' using errcode = '22023';
     end if;
-    if l.line_type = 'bank_balance' then
-      v_acct := private.ensure_record_account(p_corporation_id, 'bank', l.bank_account_id);
-      v_lines := v_lines || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object('account_id', v_acct, 'debit', l.amount)); v_dr := v_dr + l.amount;
-    elsif l.line_type = 'card_balance_owing' then
-      v_acct := private.ensure_record_account(p_corporation_id, 'bank', l.bank_account_id);
-      v_lines := v_lines || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object('account_id', v_acct, 'credit', l.amount)); v_cr := v_cr + l.amount;
-    elsif l.line_type = 'receivables' then
-      v_lines := v_lines || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object('system_key', 'ar', 'debit', l.amount)); v_dr := v_dr + l.amount;
-    elsif l.line_type = 'gst_hst_receivable' then
-      v_lines := v_lines || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object('system_key', 'itc_receivable', 'debit', l.amount)); v_dr := v_dr + l.amount;
-    elsif l.line_type = 'gst_hst_payable' then
-      v_lines := v_lines || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object('system_key', 'gst_net_payable', 'credit', l.amount)); v_cr := v_cr + l.amount;
-    elsif l.line_type = 'shareholder_loan_owed_to_shareholder' then
-      v_acct := private.ensure_record_account(p_corporation_id, 'shareholder', l.shareholder_id);
-      v_lines := v_lines || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object('account_id', v_acct, 'credit', l.amount, 'shareholder_id', l.shareholder_id)); v_cr := v_cr + l.amount;
-    elsif l.line_type = 'shareholder_loan_owed_by_shareholder' then
-      v_acct := private.ensure_record_account(p_corporation_id, 'shareholder', l.shareholder_id);
-      v_lines := v_lines || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object('account_id', v_acct, 'debit', l.amount, 'shareholder_id', l.shareholder_id)); v_dr := v_dr + l.amount;
+    if l.bank_account_id is not null then
+      perform private.ensure_record_account(p_corporation_id, 'bank', l.bank_account_id);
+    end if;
+    if l.shareholder_id is not null then
+      perform private.ensure_record_account(p_corporation_id, 'shareholder', l.shareholder_id);
     end if;
   end loop;
-  if pg_catalog.jsonb_array_length(v_lines) = 0 then raise exception 'There are no opening balances to post.' using errcode = '22023'; end if;
-  if v_dr > v_cr then
-    v_lines := v_lines || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object('system_key', 'opening_balance_equity', 'credit', v_dr - v_cr));
-  elsif v_cr > v_dr then
-    v_lines := v_lines || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object('system_key', 'opening_balance_equity', 'debit', v_cr - v_dr));
-  else
-    raise exception 'The opening balances net to zero, so there is nothing to post.' using errcode = '22023';
-  end if;
   v_entry := ledger.post_entry(p_corporation_id, s.as_of_date, 'opening', 'opening_balance_set', p_set_id, 'post',
-    p_corporation_id::text || ':opening_balance_set:' || p_set_id::text || ':post', v_lines, 'Opening balances', 'R14', 1);
+    p_corporation_id::text || ':opening_balance_set:' || p_set_id::text || ':post', p_lines, 'Opening balances', 'R14', 1);
   update public.opening_balance_sets set status = 'posted', posted_entry_id = v_entry where corporation_id = p_corporation_id and id = p_set_id;
   perform audit.write(p_actor_user_id, 'user', v_ws, p_corporation_id, 'opening_balances.posted', 'opening_balance_set', p_set_id::text, null, pg_catalog.jsonb_build_object('entry_id', v_entry));
   return v_entry;
@@ -85,8 +65,8 @@ begin
   return v_entry;
 end $$;
 
-grant execute on function workflow.post_opening_balances(uuid, uuid, uuid), workflow.post_adjustment(uuid, uuid, uuid, date, text, jsonb) to service_role;
+grant execute on function workflow.post_opening_balances(uuid, uuid, uuid, jsonb), workflow.post_adjustment(uuid, uuid, uuid, date, text, jsonb) to service_role;
 alter function ledger.verify_opening_balance_set(uuid, uuid, text, date, text, jsonb) owner to nl_workflow;
-alter function workflow.post_opening_balances(uuid, uuid, uuid) owner to nl_workflow;
+alter function workflow.post_opening_balances(uuid, uuid, uuid, jsonb) owner to nl_workflow;
 alter function workflow.post_adjustment(uuid, uuid, uuid, date, text, jsonb) owner to nl_workflow;
 revoke create on schema private, workflow, ledger from nl_workflow;

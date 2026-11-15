@@ -46,7 +46,7 @@ Known limits of the ledger as built. Each one is either a deliberate scope cut, 
 ## Added in Phase 4
 
 26. **Opening receivables have no invoices.** `post_opening_balances` debits `ar` for the stated amount; the invoice sub-ledger cannot reproduce it, so A/R (ledger) exceeds the sum of open invoice balances by exactly the opening receivable until it is cleared by an adjustment. Aging by invoice for opening receivables is not possible.
-27. **Lines are built in SQL** (D-85): a deviation from the TypeScript-builder design; the verifiers re-check control totals but not every line.
+27. **The verifiers re-check control totals, not every line**: the TypeScript builders (D-85) decide the lines; a wrong builder that still satisfies the control totals (for example swapping two revenue accounts) would post. The golden tests and the end-to-end API tests are the defence.
 28. **`gst_hst_period_id` stays null** on every journal line: no GST/HST period table exists, so the filing-period attribution rules of ACCOUNTING-MODEL §4 rule 3 are not implemented. The GST/HST report and filing (Phase 6) must backfill it or group by date.
 29. **Rates, meal limits, mileage rates and GIFI codes are `model_extracted`** (D-90): read from canada.ca through a summarising tool, never confirmed by a person; rates exist only from 2024-01-01 (Nova Scotia from 2016-10-01), so an invoice dated earlier cannot charge tax. `is_non_resident` on a client is ignored: the place of supply is the client's province.
 30. **Only Canadian-dollar accounts post.** Foreign-currency documents, realized FX and revaluation are not built.

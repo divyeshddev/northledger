@@ -3,6 +3,8 @@ import { dbCall } from './db';
 import { problems } from './problem';
 import {
   computeDocument,
+  toWireLines,
+  type PostingLine,
   dueDate as addDays,
   restrictedItcPercent,
   splitExpense,
@@ -223,4 +225,14 @@ export async function buildExpensePayload(ctx: TenantContext, input: ExpenseInpu
     ...(input.clientRequestId ? { client_request_id: input.clientRequestId } : {}),
     ...(input.expectedRowVersion ? { expected_row_version: input.expectedRowVersion } : {}),
   };
+}
+
+/** Runs a pure posting-rule builder; its refusals (a RangeError) are the user's problem, not a server error. */
+export function postingLines(build: () => PostingLine[]) {
+  try {
+    return toWireLines(build());
+  } catch (e) {
+    if (e instanceof RangeError) throw problems.invalid(e.message);
+    throw e;
+  }
 }

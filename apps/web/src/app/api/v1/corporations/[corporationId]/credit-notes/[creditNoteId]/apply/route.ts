@@ -1,8 +1,11 @@
 import { withTenant } from '@/server/api/guards';
 import { json } from '@/server/api/respond';
 import { idParam, parseJson } from '@/server/api/validate';
+import { postingLines } from '@/server/api/financial';
 import { workflow } from '@/server/services/workflows';
+import { buildCreditApplication } from '@northledger/domain/accounting';
 import { applyCreditSchema } from '@northledger/validation';
+
 export const POST = withTenant({ capability: 'invoice.void' }, async (request, ctx, params) => {
   const id = idParam(params, 'creditNoteId');
   const b = await parseJson(request, applyCreditSchema);
@@ -14,6 +17,7 @@ export const POST = withTenant({ capability: 'invoice.void' }, async (request, c
     p_amount: b.amount,
     p_applied_on: b.allocatedOn,
     p_client_request_id: b.clientRequestId,
+    p_lines: postingLines(() => buildCreditApplication(b.amount)),
   });
   return json({ id: appId }, { status: 201 });
 });
