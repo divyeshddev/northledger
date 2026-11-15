@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { EmptyState } from '@/components/ui/empty-state';
 import { StatusBadge } from '@/components/ui/badge';
 import { useAppContext } from '../app-context';
+import { SetupCard } from './setup-card';
 
 const ROLE_LABEL = {
   owner: 'Owner',
@@ -42,10 +43,11 @@ export function DashboardSummary() {
           description="Ask the workspace owner to give you access to a corporation."
         />
       )}
+      <SetupCard />
       <EmptyState
         icon={<LineChart aria-hidden />}
         title="Nothing to show yet"
-        description="The dashboard reads from your accounting records. There are none yet, and the features that create them (invoices, expenses and the ledger) are not built in this version. Figures will appear here once they exist; no sample numbers are shown."
+        description="The dashboard reads from your accounting records. There are none yet: clients, contracts, time and documents are in place, but the features that record money (invoices, expenses and the ledger) are not built in this version. Figures will appear here once they exist; no sample numbers are shown."
       />
     </>
   );

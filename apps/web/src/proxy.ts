@@ -8,7 +8,18 @@ import { safeNextPath } from '@/lib/safe-redirect';
  * and (3) redirects signed-out visitors away from app pages. It is NOT the security boundary: every API route and every
  * database query re-verifies the caller (docs/security/TENANT-ISOLATION.md §2), because proxies can be bypassed.
  */
-const PROTECTED = ['/dashboard', '/onboarding', '/settings', '/invite'];
+const PROTECTED = [
+  '/dashboard',
+  '/onboarding',
+  '/setup',
+  '/clients',
+  '/contracts',
+  '/time',
+  '/suppliers',
+  '/documents',
+  '/settings',
+  '/invite',
+];
 const AUTH_PAGES = ['/login', '/register', '/forgot-password'];
 
 const startsWith = (path: string, bases: string[]) =>
