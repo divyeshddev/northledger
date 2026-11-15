@@ -2,7 +2,7 @@
 
 ## Phase 4 — PARTLY BUILT (invoices, payments, expenses, shareholder loan), not complete
 
-**Updated:** 2026-11-14 · **Branch:** `phase-4-invoicing`, cut from `phase-3-core-business` (`0e1c9e4`). **It sits on top of the unmerged Phase 3 and Phase 2b branches (both owner-accepted, neither merged to `main`). Nothing was merged and no pull request was opened.** · **CI:** GitHub Actions run 43681458288 on `6891890` (the last code commit, after the TypeScript posting builders): `verify`, `database` and `e2e` all success.
+**Updated:** 2026-11-14 · **Branch:** `phase-4-invoicing`, cut from `phase-3-core-business` (`0e1c9e4`). **It sits on top of the unmerged Phase 3 and Phase 2b branches (both owner-accepted, neither merged to `main`). Nothing was merged and no pull request was opened.** · **CI:** GitHub Actions run 43683568432 on `c3d219c` (after vehicles, mileage and recurring drafts): `verify`, `database` and `e2e` all success.
 
 **D-85 resolved (owner, 2026-11-15): posting lines are now built in TypeScript** (`packages/domain/src/accounting/rules.ts`, 9 builders with golden tests, used by the API; the workflows take `p_lines` and the verifiers re-check). The pgTAP files use SQL mirror helpers (`tests.l_*`) because pgTAP cannot run TypeScript.
 
@@ -17,7 +17,7 @@
 ### Evidence (run on 2026-11-14, local stack, final code commit)
 | Check | Result |
 |---|---|
-| `pnpm exec supabase db reset` then `pnpm test:db` | 17 files, **973 assertions pass**; also passes on the database as the integration and e2e runs leave it (no reset) |
+| `pnpm exec supabase db reset` then `pnpm test:db` | 18 files, **993 assertions pass**; also passes on the database as the integration and e2e runs leave it (no reset) |
 | `pnpm verify` | format, typecheck, lint, unit (domain 116 incl. 12 new accounting tests, validation 23, web 20) and build pass |
 | `pnpm check:db-types`, `pnpm check:bundle` | match; no secret key material in 58 client files |
 | `pnpm test:integration` | 68 HTTP tests and **68 handler tests** (20 new, including concurrency: 8 invoices issued at once get 8 consecutive numbers; one time entry cannot reach two drafts; 3 first postings choose different account numbers) pass |
