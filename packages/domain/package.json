@@ -8,7 +8,8 @@
     ".": "./src/index.ts",
     "./money": "./src/money/index.ts",
     "./dates": "./src/dates/index.ts",
-    "./permissions": "./src/permissions/index.ts"
+    "./permissions": "./src/permissions/index.ts",
+    "./business": "./src/business/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

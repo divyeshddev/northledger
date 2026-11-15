@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MEMBER_ROLES } from '@northledger/domain/permissions';
+import { DOCUMENT_TYPES } from '@northledger/domain/business';
 
 /** Shared by the web forms, the /api/v1 handlers and the mobile app (ARCHITECTURE §A.2). */
 
@@ -83,6 +84,14 @@ export const updateCorporationSettingsSchema = z
     functionalCurrency: z.string().regex(/^[A-Za-z]{3}$/),
     operatingName: z.string().trim().max(200).nullable(),
     settings: z.record(z.string(), z.unknown()),
+    addressLine1: z.string().trim().max(200).nullable(),
+    addressLine2: z.string().trim().max(200).nullable(),
+    city: z.string().trim().max(100).nullable(),
+    postalCode: z.string().trim().max(12).nullable(),
+    industry: z.string().trim().max(120).nullable(),
+    website: z.string().trim().max(200).regex(/^https?:\/\//i, 'A website starts with http:// or https://.').nullable(),
+    reportingPreference: z.enum(['accrual', 'cash']),
+    invoicesOtherCurrencies: z.boolean(),
   })
   .partial()
   .strict()
@@ -152,7 +161,7 @@ export const createDocumentSchema = z.object({
     .int()
     .min(1, 'The file is empty.')
     .max(MAX_DOCUMENT_BYTES, 'Files can be at most 10 MB.'),
-  documentType: z.enum(['receipt', 'contract', 'invoice', 'statement', 'other']).default('other'),
+  documentType: z.enum(DOCUMENT_TYPES).default('other'),
   isSensitive: z.boolean().default(true),
   clientRequestId: uuid.optional(),
 });
