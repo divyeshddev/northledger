@@ -2,7 +2,7 @@
 
 Financial management SaaS for Canadian incorporated contractors (Ontario and CAD first). A recordkeeping and reporting platform; it is not a tax filing engine and does not replace an accountant.
 
-**Status: Phase 2a (authentication and tenant security), awaiting the owner's review.** Real sign-in, workspaces, corporations, team invitations, roles, row-level security, audit log and private document storage on a local Supabase database. There is no ledger and no financial feature yet; the app says so wherever it matters. See `docs/implementation/STATUS.md` and `docs/security/SECURITY-LIMITATIONS.md`.
+**Status: Phase 3 (core business management), awaiting the owner's review; it sits on top of the Phase 2b branch, which the owner accepted but which is not yet merged to `main`.** Real sign-in, workspaces, corporations, team and roles, row-level security, the double-entry ledger primitives (database only), and now guided onboarding, corporation settings with dated GST/HST and payroll history, shareholders, bank accounts, clients and contacts, contracts, time tracking, suppliers and a private document library, all through `/api/v1`. No invoice, payment, expense, ledger posting, tax calculation or report exists yet; the app says so wherever it matters. See `docs/implementation/STATUS.md`, `docs/security/SECURITY-LIMITATIONS.md` and `docs/database/LEDGER-LIMITATIONS.md`.
 
 ## Requirements
 
@@ -46,11 +46,11 @@ Security and tenant-isolation tests (all need the stack running):
 
 ```bash
 pnpm exec supabase db reset       # clean database from the migrations (pgTAP is most meaningful on a fresh one)
-pnpm test:db                      # pgTAP: catalog, isolation, roles, membership, guard pattern, audit/storage/workflow, ledger (080-083)
+pnpm test:db                      # pgTAP: catalog, isolation, roles, membership, guard pattern, audit/storage/workflow, ledger (080-083), business records (090)
 pnpm check:db-types               # generated database types match the schema (pnpm db:types rewrites them)
-pnpm test:integration             # HTTP: Auth, PostgREST, Storage, Realtime, MFA, ledger concurrency, /api/v1 handlers with real sign-ins
+pnpm test:integration             # HTTP: Auth, PostgREST, Storage, Realtime, MFA, ledger concurrency, /api/v1 handlers (2a and Phase 3 business API) with real sign-ins
 pnpm build && pnpm check:bundle   # no secret key material in anything shipped to browsers
-pnpm test:e2e                     # needs the stack and a build; creates real users through the Auth admin API
+pnpm test:e2e                     # needs the stack and a build; creates real users through the Auth admin API. CI runs it with --grep-invert screenshot; the screenshots (including populated pages, test-results/screens/data-*.png and form-*.png) are for human review
 ```
 
 Email sent by the local stack (confirmation, magic link, reset) appears in Mailpit at http://127.0.0.1:54424.

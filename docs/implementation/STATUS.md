@@ -4,7 +4,47 @@
 
 **Phase 2b accepted by the owner on 2026-11-14** (gate passed) with one change, applied: an earlier closed fiscal year can be reopened with an explicit flag (default stays closed); the other six confirmations stand. The 2b branch is not yet merged to `main`.
 
-**Last updated:** 2026-11-14 · **Phase:** 2b (Ledger primitives, database only; owner change applied: reopen of earlier closed years) · **Branch:** `phase-2b-ledger-primitives` (cut from `main` at the merge of Phase 2a, `c2c6748`) · **State:** built and verified locally; **OWNER STOP GATE (end of 2b)**: invariant, isolation and concurrency evidence below. No Phase 3 work started. **GitHub Actions run 43653637360 on the pushed branch (commit before this note): `verify`, `database` (pgTAP, types drift, all integration tests incl. the concurrency file) and `e2e` (53 tests) all success.** Branch pushed for CI only; no PR; nothing merged.
+**Last updated:** 2026-11-14 · **Phase:** 3 (Core business management) · **Branch:** `phase-3-core-business`, cut from `phase-2b-ledger-primitives` (`b2b342a`). **Phase 3 sits on top of the Phase 2b branch, which the owner accepted but which is NOT merged to `main`; nothing was merged, no PR was opened.** · **State:** built and verified locally; pushed for CI (the CI result for the final commit is recorded below once it exists). Not started: Phase 4 (invoices, payments, expenses, posting). Stop here for the owner's review.
+
+## Phase 3 — what exists
+
+- **Onboarding and settings:** guided setup at `/setup` (5 steps, progress, skip, resume, a "Guided setup" menu item and a dashboard card for open steps); corporation legal details, business profile, dated GST/HST registration and method history, dated payroll status; shareholders with dated holdings (percentages are an advisory, not a constraint); bank and card accounts (name, type, last four only); the opening-balance **draft** (nothing is posted); a profile step (name, timezone).
+- **Business records:** clients with multiple contacts (one main contact kept by the database), search, filter, archive and a tabbed detail page (Overview, Contacts, Contracts, Documents, Activity; no Invoices tab because invoices do not exist); contracts (six types, billing models, recurring settings, renewal reminder date, status moves) with time, documents and activity tabs; time tracking with a weekly grid (per-day cards below 640 px) and an entries list; suppliers; a document library (upload through signed URL and byte check, same-origin preview, download, rename, type, tags, filters, archive, links to clients and contracts).
+- **API:** ~46 route handlers under `/api/v1/corporations/[corporationId]/…` plus `PATCH /me`, all behind `withTenant`, validated by `packages/validation/src/business.ts`, rules in `packages/domain/src/business`. NL010 to NL012 are mapped to 409.
+- **Database:** migrations `20261116100000`, `…100100`, `…100200` (never edited 1 to 12); `journal_lines.shareholder_id` now has its composite foreign key; the period-guard registry and its catalog check (D-79). Design: DECISIONS D-74 to D-83, FABLE-REVIEWS 13 and 14, RLS-POLICIES §9, LEDGER-LIMITATIONS 21 to 25.
+
+## Phase 3 evidence (run on 2026-11-14, local stack, PostgreSQL 17.11, final commit before the docs)
+
+| Check | Result |
+|---|---|
+| `pnpm exec supabase db reset` then `pnpm test:db` | 14 files, **851 assertions pass** (613 from 2a/2b, of which the catalog went 36 to 49; `090-business` 225) |
+| `pnpm check:db-types`, `pnpm verify` | types match; format, typecheck, lint, unit (domain 104, validation 23, web 20, design-tokens 55, api-client 2) and build pass |
+| `pnpm test:integration` | **68 HTTP tests** (unchanged) + **48 handler tests** (21 from 2a, 27 new: every resource's roles and validation, every `[corporationId]` handler against another workspace, a locked-period error) pass |
+| `pnpm check:bundle` | no secret key material in 54 client files |
+| `pnpm test:e2e` | **242 pass**, and the CI form (`--grep-invert screenshot`) runs **84**, including the register-to-document flow, axe on 17 populated pages in both themes at desktop and mobile width, error states, and the pages as a Viewer and as a Bookkeeper |
+| Browser pane | a real PDF previewed under the page CSP in Chromium with no console error; the image preview is an e2e assertion |
+
+Bugs the new tests found in my own work (all fixed): a definer trigger never recognising `nl_workflow`; `FOR UPDATE` needing a privilege the definer lacks; a tag CHECK a comma could fool; a stored-number read losing digits at 17 digits (PostgREST sends JSON numbers); unknown keys silently ignored on create; a `guard_financial_transition()` call with no arguments failing. Fable's completion review (Review 14) found ten more (NL010 as a 500, a dead Cancel button, an ignored filter, axe not running in CI, an unusable mobile timesheet, …), all resolved.
+
+**Screenshots:** the matrix writes about 230 files to `apps/web/test-results/screens/` (git-ignored). **I opened 11 of them** (clients empty, setup empty, time grid desktop, client detail mobile, contracts tablet dark, an open document dialog, setup step 4 mobile, corporation settings dark, dashboard, the mobile timesheet, the mobile contract form) plus two live browser-pane screenshots. The rest were not individually viewed; axe passes on all populated pages. The three-width, both-theme matrix was generated for every new route, so the exit criterion "each screen reviewed at three widths and both themes" is **only partly met by eye**.
+
+## Phase 3 changes to Phase 2 artefacts (disclosure)
+
+`010-catalog.test.sql` extended deliberately (writable columns, function allowlist, new checks); `081-ledger-posting.test.sql` creates a shareholder for its fixtures (the new foreign key); the e2e navigation test lists the new menu items; `GET /corporations/:id` now returns camelCase with the profile fields; the document list and `createDocumentSchema` use the new type list (`statement` became `bank_statement`); the shared `StatusBadge` no longer wraps; the app banner and `proxy.ts` protected prefixes changed; `update_corporation_settings` was replaced (same behaviour plus new keys); `apps/web` gained `pg` and `@types/pg` as devDependencies. The Phase 2 pgTAP, HTTP and e2e security tests otherwise pass unchanged.
+
+## Phase 3 not built, not verified
+
+- **Not built:** invoices, payments, expenses, posting, tax calculation, reports, tasks UI, CSV import, expense-categories step, supplier defaults, `ledger_account_id` on bank accounts and shareholders (Phase 4), `employee_id` on shareholders (Phase 5), personal country and province, timesheet PDF, "also an employee" flag. Contract renewal reminders are stored and computed, not delivered.
+- **Unverified:** the migrations rely on `set role nl_definer` and re-grants (D-82), unproven on hosted Supabase; PDF preview was seen in Chromium only; the GST/HST period rule (fiscal quarters, calendar months) is a CPA question and does not cover a year end on the 29th to 31st that is not a month end; nothing was run against a hosted project (stop gate 4); the guided setup was not tried with a screen reader.
+- **Owner confirmations needed** (OQ-27, OQ-28): reporting preference meaning; the contract billing-model vocabulary and non-billable rule for non-time contracts; opening-balance line types; who may write what; activity visible to Owner, Admin and Accountant only; the GST/HST period rule.
+
+## Next step (Phase 3)
+
+Owner: read the Phase 3 hand-off, RLS-POLICIES §9, DECISIONS D-74 to D-83 and OQ-27/OQ-28, then accept Phase 3 or list changes. Phase 3 is not merged: it still sits on the unmerged 2b branch. Phase 4 (invoices, payments, expenses and the posting workflows on `private.workflow_gate` and `ledger.post_entry`) starts in a new session after that.
+
+---
+
+## (Previous) Phase 2b status
 
 ## Owner decisions in force (carried from Phase 0; still true)
 

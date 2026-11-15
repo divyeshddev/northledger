@@ -33,3 +33,12 @@ Known limits of the ledger as built. Each one is either a deliberate scope cut, 
 
 19. **EXPLAIN evidence covers 2.4 million lines and one Owner of 60 corporations** (`docs/architecture/LEDGER-EXPLAIN.md`), not 10^8 rows, not hash partitioning (the Phase 2/4 spike on deferred constraint triggers over a partitioned table is still open), and not an accountant in hundreds of workspaces. The per-statement cost of the policy helper is measured at 60 corporations only.
 20. **Hosted-Supabase behaviour is unverified** (function ownership by `nl_workflow`, `SET true` role grants, exposed schemas); it needs the staging project (stop gate 4).
+
+## Added in Phase 3
+
+21. **`journal_lines.shareholder_id` now has its composite foreign key** to `public.shareholders` (the first dimension closed). `gst_hst_period_id` has none yet; there are no client, contract or supplier dimension columns on lines.
+22. **Per-record ledger accounts are still not created** (item 11): bank accounts and shareholders exist as records without a ledger account. The Phase 4 posting workflows must create `bank:<id>` / `shareholder_loan:<id>` in the same transaction as the first posting that needs them (D-81).
+23. **The opening-balance draft is not posted** and nothing in Phase 3 reaches a ledger workflow. The only ledger errors an API route can return are NL010 to NL012 from the opening-balance date guard (mapped to 409).
+24. **The period guard is registry-driven** (`ref.table_classes.posting_date_column`); `time_entries` is deliberately outside it (D-79).
+25. **GST/HST reporting periods** are derived from the corporation's yearly year end (D-77); stored fiscal years that were changed or shortened are not consulted, and a year end on the 29th to 31st that is not a month end is only approximately supported for quarters.
+
