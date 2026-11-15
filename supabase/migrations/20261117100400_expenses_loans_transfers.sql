@@ -288,3 +288,45 @@ begin
     execute format('create trigger %1$s_y_freeze before update or delete on public.%1$s for each row execute function private.freeze_posted_row()', t);
   end loop;
 end $$;
+
+-- ── read models for the API and screens (security_invoker: the caller's RLS decides) ────────────────────────────────────
+create view public.invoice_overview with (security_invoker = true) as
+  select i.corporation_id, i.id, i.client_id, c.name as client_name, i.contract_id, i.invoice_number, i.status, b.derived_status,
+         i.issue_date, i.due_date, i.service_period_start, i.service_period_end, i.payment_terms_days, i.place_of_supply_province,
+         i.subtotal::text as subtotal, i.tax_total::text as tax_total, i.total::text as total, b.paid::text as paid, b.credited::text as credited,
+         b.balance::text as balance, i.notes, i.sent_at, i.issued_at, i.voided_at, i.void_reason, i.row_version, i.created_at, i.updated_at
+  from public.invoices i join public.clients c on c.corporation_id = i.corporation_id and c.id = i.client_id
+  join public.invoice_balances b on b.corporation_id = i.corporation_id and b.invoice_id = i.id;
+create view public.expense_overview with (security_invoker = true) as
+  select e.corporation_id, e.id, e.expense_date, e.description, e.supplier_id, s.name as supplier_name, e.category_id, k.name as category_name,
+         e.amount_before_tax::text as amount_before_tax, e.tax_amount::text as tax_amount, e.total_amount::text as total_amount, e.tax_code,
+         e.itc_eligible_percentage::text as itc_eligible_percentage, e.business_use_percentage::text as business_use_percentage,
+         e.deductible_percentage::text as deductible_percentage, e.classification, e.personal_share_treatment, e.expense_amount::text as expense_amount,
+         e.itc_amount::text as itc_amount, e.personal_amount::text as personal_amount, e.paid_by_type, e.paid_by_bank_account_id,
+         e.paid_by_shareholder_id, e.charged_shareholder_id, e.review_status, e.status, e.notes, b.unpaid_balance::text as unpaid_balance,
+         (select count(*) from public.expense_documents d where d.corporation_id = e.corporation_id and d.expense_id = e.id)::int as receipt_count,
+         e.row_version, e.created_at
+  from public.expenses e join public.expense_categories k on k.corporation_id = e.corporation_id and k.id = e.category_id
+  left join public.suppliers s on s.corporation_id = e.corporation_id and s.id = e.supplier_id
+  join public.expense_balances b on b.corporation_id = e.corporation_id and b.expense_id = e.id;
+create view public.chart_of_accounts with (security_invoker = true) as
+  select a.corporation_id, a.id, a.code, a.name, a.account_type, a.is_contra, a.normal_side, a.gifi_code, a.is_system, a.system_key, a.allow_manual_posting, a.is_active
+  from ledger.accounts a;
+-- book balance per bank/card account and per shareholder, straight from the ledger (credit-normal for cards and the loan)
+create view public.record_balances with (security_invoker = true) as
+  select a.corporation_id, 'bank_account'::text as kind, b.id as record_id, b.name,
+         coalesce(sum(l.debit - l.credit), 0)::text as balance_debit_positive
+  from public.bank_accounts b join ledger.accounts a on a.corporation_id = b.corporation_id and a.id = b.ledger_account_id
+  left join ledger.journal_lines l on l.corporation_id = a.corporation_id and l.account_id = a.id group by a.corporation_id, b.id, b.name
+  union all
+  select a.corporation_id, 'shareholder', s.id, s.name, coalesce(sum(l.debit - l.credit), 0)::text
+  from public.shareholders s join ledger.accounts a on a.corporation_id = s.corporation_id and a.id = s.ledger_account_id
+  left join ledger.journal_lines l on l.corporation_id = a.corporation_id and l.account_id = a.id group by a.corporation_id, s.id, s.name;
+grant select on public.invoice_overview, public.expense_overview, public.chart_of_accounts, public.record_balances to authenticated;
+create view public.tax_rate_lookup with (security_invoker = true) as
+  select 'gst_hst'::text as rule, jurisdiction as scope, rate as value, effective_from, effective_to, source_url, verification_status, notes from ref.gst_hst_rates
+  union all
+  select rule_type, 'CA', value, effective_from, effective_to, source_url, verification_status, notes from ref.expense_tax_rules
+  union all
+  select 'vehicle_' || region, 'CA', rate_first, effective_from, effective_to, source_url, verification_status, notes from ref.vehicle_rate_rules;
+grant select on public.tax_rate_lookup to authenticated;
