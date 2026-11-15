@@ -47,6 +47,7 @@ export interface DbErrorLike {
 /** Messages raised by our own SQL functions are written for people; only these SQLSTATEs may pass them through. */
 const PASS_THROUGH = new Set([
   '28000',
+  '40001',
   '42501',
   '22023',
   '23505',
@@ -98,6 +99,16 @@ export function fromDbError(error: DbErrorLike): ApiProblem {
         409,
         'no_fiscal_period',
         'There is no fiscal period for that date yet. Choose a date in the current or next fiscal year.',
+      );
+    case 'NL013':
+      return new ApiProblem(
+        409,
+        'entry_not_balanced',
+        'The figures on this document do not add up, so it was not posted. Reload it and try again.',
+      );
+    case '40001':
+      return problems.conflict(
+        message || 'This record was changed by someone else. Reload it and try again.',
       );
     case 'NL002':
       return new ApiProblem(400, 'invalid_invitation', 'This invitation is not valid.');

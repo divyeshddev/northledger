@@ -275,3 +275,110 @@ grant execute on all functions in schema tests to anon, authenticated, service_r
 select plan(1);
 select ok(tests.u('alice') = tests.u('alice'), 'test helpers installed');
 select * from finish();
+
+-- ── Phase 4 test fixtures: the workflow functions take the journal lines from the caller (D-85 resolved: the production builders are
+-- in packages/domain/accounting/rules.ts, used by the API). pgTAP has no TypeScript, so these SQL builders mirror them FOR TESTS ONLY and
+-- the wrappers keep the workflow signatures the pgTAP files call. The API path (Node tests) exercises the TypeScript builders.
+create schema if not exists tests;
+create or replace function tests.l_invoice(p_corp uuid, p_id uuid) returns jsonb language sql security definer as $$
+  select jsonb_build_array(jsonb_build_object('system_key', 'ar', 'debit', i.total)) ||
+    coalesce((select jsonb_agg(jsonb_build_object('account_id', g.acct, 'credit', g.amt, 'tax_code', g.code) order by g.acct, g.code)
+      from (select l.revenue_account_id acct, case when l.tax_code = 'gst_hst' then 'gst_hst:' || i.place_of_supply_province || ':' || trim_scale(l.tax_rate)::text else l.tax_code end code, sum(l.line_total) amt
+              from public.invoice_lines l where l.corporation_id = p_corp and l.invoice_id = p_id group by 1, 2 having sum(l.line_total) > 0) g), '[]'::jsonb) ||
+    coalesce((select jsonb_agg(jsonb_build_object('system_key', 'gst_collected', 'credit', g.amt, 'tax_code', g.code) order by g.code)
+      from (select 'gst_hst:' || i.place_of_supply_province || ':' || trim_scale(l.tax_rate)::text code, sum(l.tax_amount) amt
+              from public.invoice_lines l where l.corporation_id = p_corp and l.invoice_id = p_id and l.tax_code = 'gst_hst' group by 1 having sum(l.tax_amount) > 0) g), '[]'::jsonb)
+  from public.invoices i where i.corporation_id = p_corp and i.id = p_id $$;
+create or replace function tests.l_credit_note(p_corp uuid, p_id uuid) returns jsonb language plpgsql security definer as $$
+declare c public.credit_notes; i public.invoices; v_bal numeric; v_applied numeric; v jsonb;
+begin
+  select * into c from public.credit_notes where corporation_id = p_corp and id = p_id;
+  select * into i from public.invoices where corporation_id = p_corp and id = c.invoice_id;
+  select balance into v_bal from public.invoice_balances where corporation_id = p_corp and invoice_id = c.invoice_id;
+  v_applied := least(c.total, v_bal);
+  v := coalesce((select jsonb_agg(jsonb_build_object('account_id', g.acct, 'debit', g.amt, 'tax_code', g.code) order by g.acct, g.code)
+      from (select l.revenue_account_id acct, case when l.tax_code = 'gst_hst' then 'gst_hst:' || i.place_of_supply_province || ':' || trim_scale(l.tax_rate)::text else l.tax_code end code, sum(l.line_total) amt
+              from public.credit_note_lines l where l.corporation_id = p_corp and l.credit_note_id = p_id group by 1, 2 having sum(l.line_total) > 0) g), '[]'::jsonb) ||
+    coalesce((select jsonb_agg(jsonb_build_object('system_key', 'gst_collected', 'debit', g.amt, 'tax_code', g.code) order by g.code)
+      from (select 'gst_hst:' || i.place_of_supply_province || ':' || trim_scale(l.tax_rate)::text code, sum(l.tax_amount) amt
+              from public.credit_note_lines l where l.corporation_id = p_corp and l.credit_note_id = p_id and l.tax_code = 'gst_hst' group by 1 having sum(l.tax_amount) > 0) g), '[]'::jsonb);
+  if v_applied > 0 then v := v || jsonb_build_array(jsonb_build_object('system_key', 'ar', 'credit', v_applied)); end if;
+  if c.total > v_applied then v := v || jsonb_build_array(jsonb_build_object('system_key', 'customer_credits', 'credit', c.total - v_applied)); end if;
+  return v;
+end $$;
+create or replace function tests.l_payment(p_payload jsonb) returns jsonb language plpgsql as $$
+declare v_amt numeric := (p_payload ->> 'amount')::numeric; v_alloc numeric; v jsonb;
+begin
+  select coalesce(sum((e ->> 'amount')::numeric), 0) into v_alloc from jsonb_array_elements(coalesce(p_payload -> 'allocations', '[]'::jsonb)) e;
+  v := jsonb_build_array(jsonb_build_object('system_key', 'bank:' || (p_payload ->> 'bank_account_id'), 'debit', v_amt));
+  if v_alloc > 0 then v := v || jsonb_build_array(jsonb_build_object('system_key', 'ar', 'credit', v_alloc)); end if;
+  if v_amt > v_alloc then v := v || jsonb_build_array(jsonb_build_object('system_key', 'unapplied_receipts', 'credit', v_amt - v_alloc)); end if;
+  return v;
+end $$;
+create or replace function tests.l_expense(p_corp uuid, p_id uuid) returns jsonb language plpgsql security definer as $$
+declare e public.expenses; k public.expense_categories; v jsonb := '[]'::jsonb; tax text;
+begin
+  select * into e from public.expenses where corporation_id = p_corp and id = p_id;
+  select * into k from public.expense_categories where corporation_id = p_corp and id = e.category_id;
+  tax := case when e.tax_code = 'gst_hst' then 'gst_hst' end;
+  if e.expense_amount > 0 then
+    v := v || jsonb_build_array(case when e.classification = 'capital' then jsonb_build_object('system_key', 'capital_assets', 'debit', e.expense_amount, 'tax_code', tax)
+                                     else jsonb_build_object('account_id', k.ledger_account_id, 'debit', e.expense_amount, 'tax_code', tax) end);
+  end if;
+  if e.itc_amount > 0 then v := v || jsonb_build_array(jsonb_build_object('system_key', 'itc_receivable', 'debit', e.itc_amount, 'tax_code', tax)); end if;
+  if e.paid_by_type <> 'shareholder' and e.personal_amount > 0 then
+    if e.personal_share_treatment = 'charge_shareholder' then
+      v := v || jsonb_build_array(jsonb_build_object('system_key', 'shareholder_loan:' || e.charged_shareholder_id, 'debit', e.personal_amount, 'shareholder_id', e.charged_shareholder_id));
+    else
+      v := v || jsonb_build_array(jsonb_build_object('system_key', 'benefit_review', 'debit', e.personal_amount));
+    end if;
+  end if;
+  if e.paid_by_type = 'bank_account' then v := v || jsonb_build_array(jsonb_build_object('system_key', 'bank:' || e.paid_by_bank_account_id, 'credit', e.total_amount));
+  elsif e.paid_by_type = 'unpaid' then v := v || jsonb_build_array(jsonb_build_object('system_key', 'ap', 'credit', e.total_amount));
+  else v := v || jsonb_build_array(jsonb_build_object('system_key', 'shareholder_loan:' || e.paid_by_shareholder_id, 'credit', e.expense_amount + e.itc_amount, 'shareholder_id', e.paid_by_shareholder_id));
+  end if;
+  return v;
+end $$;
+create or replace function tests.l_opening(p_corp uuid, p_set uuid) returns jsonb language plpgsql security definer as $$
+declare l record; v jsonb := '[]'::jsonb; dr numeric := 0; cr numeric := 0;
+begin
+  for l in select * from public.opening_balance_lines where corporation_id = p_corp and opening_balance_set_id = p_set and amount > 0 order by created_at, id loop
+    if l.line_type = 'bank_balance' then v := v || jsonb_build_array(jsonb_build_object('system_key', 'bank:' || l.bank_account_id, 'debit', l.amount)); dr := dr + l.amount;
+    elsif l.line_type = 'card_balance_owing' then v := v || jsonb_build_array(jsonb_build_object('system_key', 'bank:' || l.bank_account_id, 'credit', l.amount)); cr := cr + l.amount;
+    elsif l.line_type = 'receivables' then v := v || jsonb_build_array(jsonb_build_object('system_key', 'ar', 'debit', l.amount)); dr := dr + l.amount;
+    elsif l.line_type = 'gst_hst_receivable' then v := v || jsonb_build_array(jsonb_build_object('system_key', 'itc_receivable', 'debit', l.amount)); dr := dr + l.amount;
+    elsif l.line_type = 'gst_hst_payable' then v := v || jsonb_build_array(jsonb_build_object('system_key', 'gst_net_payable', 'credit', l.amount)); cr := cr + l.amount;
+    elsif l.line_type = 'shareholder_loan_owed_to_shareholder' then v := v || jsonb_build_array(jsonb_build_object('system_key', 'shareholder_loan:' || l.shareholder_id, 'credit', l.amount, 'shareholder_id', l.shareholder_id)); cr := cr + l.amount;
+    elsif l.line_type = 'shareholder_loan_owed_by_shareholder' then v := v || jsonb_build_array(jsonb_build_object('system_key', 'shareholder_loan:' || l.shareholder_id, 'debit', l.amount, 'shareholder_id', l.shareholder_id)); dr := dr + l.amount;
+    end if;
+  end loop;
+  if dr > cr then v := v || jsonb_build_array(jsonb_build_object('system_key', 'opening_balance_equity', 'credit', dr - cr));
+  else v := v || jsonb_build_array(jsonb_build_object('system_key', 'opening_balance_equity', 'debit', cr - dr)); end if;
+  return v;
+end $$;
+grant execute on function tests.l_invoice(uuid, uuid), tests.l_credit_note(uuid, uuid), tests.l_payment(jsonb), tests.l_expense(uuid, uuid), tests.l_opening(uuid, uuid) to public;
+
+create or replace function tests.issue_invoice(a uuid, c uuid, id uuid) returns uuid language sql as $$ select workflow.issue_invoice(a, c, id, tests.l_invoice(c, id)) $$;
+create or replace function tests.issue_credit_note(a uuid, c uuid, id uuid) returns uuid language sql as $$ select workflow.issue_credit_note(a, c, id, tests.l_credit_note(c, id)) $$;
+create or replace function tests.record_payment(a uuid, c uuid, p jsonb) returns uuid language sql as $$ select workflow.record_payment(a, c, p, tests.l_payment(p)) $$;
+create or replace function tests.allocate_payment(a uuid, c uuid, pid uuid, iid uuid, amt numeric, d date, req uuid) returns uuid language sql as $$
+  select workflow.allocate_payment(a, c, pid, iid, amt, d, req, jsonb_build_array(jsonb_build_object('system_key', 'unapplied_receipts', 'debit', amt), jsonb_build_object('system_key', 'ar', 'credit', amt))) $$;
+create or replace function tests.apply_credit_note(a uuid, c uuid, cn uuid, iid uuid, amt numeric, d date, req uuid) returns uuid language sql as $$
+  select workflow.apply_credit_note(a, c, cn, iid, amt, d, req, jsonb_build_array(jsonb_build_object('system_key', 'customer_credits', 'debit', amt), jsonb_build_object('system_key', 'ar', 'credit', amt))) $$;
+create or replace function tests.post_expense(a uuid, c uuid, id uuid) returns uuid language sql as $$ select workflow.post_expense(a, c, id, tests.l_expense(c, id)) $$;
+create or replace function tests.pay_expense(a uuid, c uuid, id uuid, b uuid, d date, amt numeric, ref text, req uuid) returns uuid language sql as $$
+  select workflow.pay_expense(a, c, id, b, d, amt, ref, req, jsonb_build_array(jsonb_build_object('system_key', 'ap', 'debit', amt), jsonb_build_object('system_key', 'bank:' || b, 'credit', amt))) $$;
+create or replace function tests.record_other_income(a uuid, c uuid, p jsonb) returns uuid language sql as $$
+  select workflow.record_other_income(a, c, p, jsonb_build_array(jsonb_build_object('system_key', 'bank:' || (p ->> 'bank_account_id'), 'debit', (p ->> 'amount')::numeric + coalesce((p ->> 'tax_amount')::numeric, 0)),
+    jsonb_build_object('system_key', 'other_income', 'credit', (p ->> 'amount')::numeric)) || case when coalesce((p ->> 'tax_amount')::numeric, 0) > 0 then jsonb_build_array(jsonb_build_object('system_key', 'gst_collected', 'credit', (p ->> 'tax_amount')::numeric, 'tax_code', 'gst_hst')) else '[]'::jsonb end) $$;
+create or replace function tests.record_bank_transfer(a uuid, c uuid, d date, f uuid, t uuid, amt numeric, memo text, req uuid) returns uuid language sql as $$
+  select workflow.record_bank_transfer(a, c, d, f, t, amt, memo, req, jsonb_build_array(jsonb_build_object('system_key', 'bank:' || t, 'debit', amt), jsonb_build_object('system_key', 'bank:' || f, 'credit', amt))) $$;
+create or replace function tests.shareholder_loan_action(a uuid, c uuid, s uuid, act text, d date, b uuid, amt numeric, memo text, req uuid) returns uuid language sql as $$
+  select workflow.shareholder_loan_action(a, c, s, act, d, b, amt, memo, req, case when act = 'put_in'
+    then jsonb_build_array(jsonb_build_object('system_key', 'bank:' || b, 'debit', amt), jsonb_build_object('system_key', 'shareholder_loan:' || s, 'credit', amt, 'shareholder_id', s))
+    else jsonb_build_array(jsonb_build_object('system_key', 'shareholder_loan:' || s, 'debit', amt, 'shareholder_id', s), jsonb_build_object('system_key', 'bank:' || b, 'credit', amt)) end) $$;
+create or replace function tests.post_opening_balances(a uuid, c uuid, s uuid) returns uuid language sql as $$ select workflow.post_opening_balances(a, c, s, tests.l_opening(c, s)) $$;
+grant execute on function tests.issue_invoice(uuid, uuid, uuid), tests.issue_credit_note(uuid, uuid, uuid), tests.record_payment(uuid, uuid, jsonb), tests.allocate_payment(uuid, uuid, uuid, uuid, numeric, date, uuid),
+  tests.apply_credit_note(uuid, uuid, uuid, uuid, numeric, date, uuid), tests.post_expense(uuid, uuid, uuid), tests.pay_expense(uuid, uuid, uuid, uuid, date, numeric, text, uuid),
+  tests.record_other_income(uuid, uuid, jsonb), tests.record_bank_transfer(uuid, uuid, date, uuid, uuid, numeric, text, uuid), tests.shareholder_loan_action(uuid, uuid, uuid, text, date, uuid, numeric, text, uuid),
+  tests.post_opening_balances(uuid, uuid, uuid) to public;

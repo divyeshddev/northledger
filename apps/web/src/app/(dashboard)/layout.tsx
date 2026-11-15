@@ -44,6 +44,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
         canReadShareholders: !!role && roleHas(role, 'shareholder.read'),
         canReadBankAccounts: !!role && roleHas(role, 'bank_account.read'),
         canReadOpeningBalances: !!role && roleHas(role, 'report.read'),
+        canReadShareholderLoan: !!role && roleHas(role, 'shareholder_loan.read'),
+        canReadMileage: !!role && roleHas(role, 'mileage.read'),
+        canAdjust: !!role && roleHas(role, 'journal.adjust'),
+        canReadAccounting: !!role && roleHas(role, 'report.read'),
       })}
       corporations={me.corporations.map((c) => ({
         id: c.id,

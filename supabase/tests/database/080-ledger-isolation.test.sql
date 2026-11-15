@@ -22,7 +22,7 @@ begin
 end $$;
 
 -- ── provisioning: every corporation starts with a chart, two fiscal years and tiling periods ────────────────────────
-select is((select count(*)::int from ledger.accounts where corporation_id = tests.corp('A1')), 38, 'A1 has the 38 default system accounts');
+select is((select count(*)::int from ledger.accounts where corporation_id = tests.corp('A1') and is_system), 38, 'A1 has the 38 default system accounts');
 select is((select count(*)::int from ledger.fiscal_years where corporation_id = tests.corp('B1')), 2, 'B1 has two fiscal years');
 select is((select count(*)::int from ledger.fiscal_periods where corporation_id = tests.corp('A2')), 24, 'A2 has 24 monthly periods');
 select ok((select (current_date between min(start_date) and max(end_date)) from ledger.fiscal_years where corporation_id = tests.corp('A1')),

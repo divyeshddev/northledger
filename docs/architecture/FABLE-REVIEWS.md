@@ -621,3 +621,194 @@ Called with everything committed and pushed and the suites green locally (843 pg
 
 Rejected findings: none.
 
+
+
+## Review 15 — Phase 4 design, before any SQL (2026-11-14)
+
+**Verdict:** the direction is sound, and single `ar`/`ap` with no per-client or per-supplier accounts matches ACCOUNTING-MODEL §2 (record it as a decision). Don't write migration 16 yet, though: the reading gap and items 1–7 below change the schema.
+
+**Read first (required by the task or prompt, not yet opened)**
+- FABLE-REVIEWS 2, 4, 13 and 14; RLS-POLICIES §9; LEDGER-LIMITATIONS 21–25; OQ-27 and OQ-28.
+- Spec 11.1, 15.3, 33, 34 and the Part 18 invoicing, expense and vehicle tables. Parts 33 and 34 decide whether R8/R9/R9b quick actions and R16 transfers and card payments belong in groups 2 and 6.
+- SCHEMA.md §5 in full. Your grep shows it already specifies invoices as `draft/issued/void` with derived paid states, `expense_payments`, `credit_note_applications` and `recurring_period_key`. Build to that.
+- D-74 to D-81 were cut at 900 characters; read D-81 whole.
+
+**Design fixes before SQL**
+1. **Account codes.** Cards at "2110+" hit `accrued_liabilities` at 2120 after ten cards, codes are unique per corporation, and users can add accounts. Allocate the next free code under the corporation row lock, and test two concurrent first postings.
+2. **Bank account type.** `account_type` and `currency` are updatable by `authenticated` today. Freeze both once `ledger_account_id` is set, and make that column a composite foreign key.
+3. **`nl_workflow` on Phase 3 tables.** `bank_accounts` and `shareholders` are FORCE RLS with no `nl_workflow` policy or grant. Add them, check `time_entries` too, and check how `stamp_actor` and `audit_row` behave under `nl_workflow` with `app.actor_id`.
+4. **Line tables.** `guard_financial_transition` reads `status`, so it raises on every write to a table without one. Copy the `opening_lines_require_draft` pattern, and save header plus lines in one RPC as `save_opening_balances` does. Bump the parent's row version on any line change; the workflow checks it under the lock.
+5. **Time billing.** A status flag alone races. Use a link table unique on the time entry, written only by a workflow function. Release entries on line removal, draft delete and void, and make the double-billing test concurrent.
+6. **Verifiers per account class, not one total.**
+   - Invoice: Dr `ar` = total, Cr `gst_collected` = stored tax, revenue per account = Σ stored lines, date = issue date.
+   - Payment: bank = amount, `ar` = allocations made with it, remainder to `unapplied_receipts`, and no revenue account.
+   - Expense: credit = total for bank, card or A/P, but the business share only when shareholder- or employee-paid.
+7. **One event per source row, forever.** The source triple is unique, so a voided document cannot re-post under the same event. A correction is a void plus a new row. Cap each allocation at the invoice balance, taking invoice row locks in id order.
+8. **Split rounding.** Use largest remainder so the debits equal the credit exactly, and write the §3.2 three-treatment golden test.
+9. **Read models.** Balances, derived status and the loan statement should be `security_invoker` views. Viewer holds `invoice.read`, so check which capability ledger RLS demands before deriving invoice balances from ledger lines. Deriving from source rows and letting the reconciliation test prove equality is safer.
+10. **Freeze at issue.** Snapshot the client and corporation details on the invoice, or the PDF changes when a client is edited.
+11. **`gst_hst_period_id`.** No GST period table exists yet. Leave it null and record that as a decision and a limitation.
+12. **Rates and GIFI.** Don't seed from recall. Have the `docs` agent fetch the CRA pages and the RC4088 PDF and return quoted rows with URLs, then check them yourself. Anything unconfirmed stays unmapped or `model_extracted` and is labelled an estimate on screen. Passenger-vehicle ITC and Quick Method remittance stay record-and-flag per CALCULATION-BOUNDARIES.
+
+**Catalog and API touch list (disclose in STATUS)**
+- The registry `results_eq` list in `010-catalog`.
+- The `nl_workflow` update-column list, if chart edits touch `ledger.accounts`.
+- The policy-index list (test 11).
+- `ref.table_classes` with `posting_date_column` for every dated table.
+- NL013 and 23505 in the API error map.
+
+**Process**
+- Build in strict prompt order, one vertical slice per group: DB, domain, API, UI, tests, commit, review.
+- Group 1 also needs opening-balance posting (including the shareholder-loan balance and opening receivables), `post_adjustment`, chart customisation and GIFI. None of these is in your design list.
+- If all six groups won't fit, stop at a group boundary and say so in STATUS. Leave no half-built screens.
+- Record this consult as Review 15.
+- Add the "will not do" lines the session protocol asks for.
+
+**Resolutions (Phase 4 session):**
+
+| Item | Resolution |
+|---|---|
+| Reading gap | Read ACCOUNTING-MODEL, DECISIONS D-27 to D-36 and D-74 to D-83, spec Parts 10, 11, 12, 33, 34, SCHEMA §5 (part), LEDGER-LIMITATIONS 21 to 25 and the hand-over note. **Not read in full: Reviews 2, 4, 13, 14, RLS-POLICIES §9, OQ-27 and OQ-28** (stated in STATUS). |
+| 1 account codes | Done: free-code scan under an advisory lock, ranges per kind; concurrent first postings tested over HTTP (D-86). |
+| 2 freeze type/currency | Done (`bank_account_freeze`, composite FK). |
+| 3 nl_workflow access | Done: read policies, column grants; `stamp_actor` and `audit_row` now use the announced actor (D-96). |
+| 4 line tables | Done: lines only through `save_*_draft`, parent-draft guard trigger, `row_version` checked under lock. |
+| 5 time billing | Done: link table (D-92), concurrent test. |
+| 6 verifiers per account class | Done (D-85 verifiers); strengthened in Review 16/17 fixes. |
+| 7 one event per row | Done: every allocation, application, payment is its own source row; invoice locks taken in id order. |
+| 8 split rounding | Done in `packages/domain` (`splitExpense`, `computeDocument`); the three-treatment test is pgTAP 101 section 3. |
+| 9 read models | Done: security_invoker views derived from source rows, reconciled by tests (D-94). |
+| 10 freeze at issue | Done: `issued_snapshot` on the invoice. |
+| 11 gst_hst_period_id | Left null; LEDGER-LIMITATIONS 28. |
+| 12 rates and GIFI | Rates and codes labelled `model_extracted` (D-90); GIFI not applied (Review 16). Not read from the PDF. |
+| Process: build in prompt order | **Not followed**: expenses and loans were built before group 1 was finished. Group 1 was completed afterwards (opening balances, adjustments); GIFI and chart screens were not. |
+
+
+## Review 16 — Phase 4 posting rules and workflow code review (2026-11-14)
+
+**Verdict:** the schema, guards and reconciliation tests are in good shape. Fix items 1–6 before any API code, because each changes the contract or the books.
+
+**Blocking**
+
+1. **Lines built in SQL (D-85).** The phase prompt asks for one pure builder per rule in `packages/domain/accounting`, and ACCOUNTING-MODEL principle 3 says the same. A decision record can't override that.
+   - Move line construction to the domain builders and pass `p_lines`. Your verifiers stay as they are, and voids keep `ledger.reversal_lines`.
+   - This is cheapest now, before the API exists.
+   - If you would rather keep SQL, ask the session that started you now, in one question.
+
+2. **The expense verifier trusts the split.**
+   - A meal with `itc_eligible_percentage` 50 and `itc_amount` equal to the full tax posts today. Tie `itc_amount` to tax × ITC % × business use, and bound `personal_amount` against the business-use percentage within a cent.
+   - R6 is missing a rule: under Quick Method at the expense date, ITC on an operating expense is zero.
+   - `corporation_bears_review` with a personal share must carry a review flag (§3.2).
+
+3. **Credit note tax uses the wrong date.** Rate and registration are looked up at the credit note's date, so a Nova Scotia invoice from March 2025 cannot be credited in April at its own 15%. Look both up at the original invoice's issue date, and refuse a credit note dated before its invoice.
+
+4. **GIFI.** The prompt says unverified accounts stay unmapped, but `apply_gifi_defaults` writes summariser-extracted codes onto accounts. Several mappings are also your own judgment (business fees to 8871, vehicle loan interest to 9281). Keep `ref.gifi_codes`, drop the write to `ledger.accounts`, and restore the 083 assertion you changed. The alternative is to verify against the PDF.
+
+5. **Foreign currency.** The prompt keeps foreign-currency documents with a user-entered rate and realized FX. D-91 is therefore "not built", and STATUS must say so in those words. Meanwhile a USD bank account can receive CAD postings, so refuse non-CAD accounts in `ensure_record_account`.
+
+6. **Group 1 is unfinished.** Opening-balance posting (including the shareholder-loan balance and opening receivables) and `post_adjustment` come before groups 3 and 4 in the prompt. Build them before the API.
+
+**Cheap hardening**
+- Invoice lines can credit `quick_method_income`, and an expense category can map to `benefit_review` or `salaries`. Restrict invoice lines to `revenue_services`, `other_income` and user-created revenue accounts, and categories to non-system expense accounts.
+- Posted payments, allocations, bill payments, other income, transfers and loan transactions are mutable and deletable by `nl_workflow`. Freeze them once `entry_id` is set and revoke DELETE.
+- `ensure_record_account` takes the corporation advisory lock on every posting. Check for the account first and lock only when creating.
+- Transfers are gated by `invoice.write`. Check whether `bank_account.write` fits the matrix better.
+
+**Tests still missing**
+- Every read so far ran as the test superuser. Add `authenticated` asserts for each new table and view: another workspace sees nothing, and a Viewer sees invoices but not the loan statement.
+- No test shows a verifier refusing anything, and `allocate_payment` and `apply_credit_note` are never called.
+- One combined reconciliation of A/R, A/P, unapplied receipts, customer credits and GST/HST net against their sub-ledgers.
+- The Node concurrency tests: two issues at once, one time entry into two drafts, and two first postings choosing account codes.
+
+**Process**
+- Write D-84 onward and Reviews 15 and 16 now. The SQL already cites decision numbers that don't exist.
+- Disclose in STATUS that `stamp_actor` and `audit_row` were replaced and that 080 and 083 were edited.
+- Still unread from the task's list: Reviews 2, 4, 13 and 14, RLS-POLICIES §9, OQ-27 and OQ-28.
+- Add no new tables until groups 1–4 are vertical (domain, validation, API, UI, e2e). Build vehicles only if that fits; otherwise stop at that boundary and say so.
+
+**Resolutions (Phase 4 session):**
+
+| Item | Resolution |
+|---|---|
+| 1 lines built in SQL | **NOT resolved.** Recorded as D-85, flagged for the owner. The advice (domain builders passing `p_lines`) was not followed and the question to the session that started this one was not sent. |
+| 2 expense verifier | Fixed: ITC recomputed (tax x ITC % x business use, within a cent), personal share bound, Quick Method rule, review flag for `corporation_bears_review`. Review 17 found the unregistered case still broken (fixed there). |
+| 3 credit note tax date | Fixed (D-88). |
+| 4 GIFI | Fixed: no write to accounts; 083 assertion restored (D-90). |
+| 5 foreign currency | D-91 says "not built"; non-CAD accounts refused. |
+| 6 group 1 | Built: `post_opening_balances`, `post_adjustment` (D-97). Chart customisation exists as workflows and API, no screen; GIFI unmapped. |
+| Cheap hardening | Done: restricted revenue and category accounts, freeze of posted rows, lock only when creating, transfers aligned with `bank_account.write` in Review 17. |
+| Missing tests | Added: authenticated RLS (pgTAP 102), verifier refusals, allocation and credit application, combined reconciliation, concurrency (HTTP). |
+| Process | D-84 onward and these reviews written; artefact changes disclosed (D-96). |
+
+
+## Review 17 — Phase 4 completion check (2026-11-14)
+
+**Verdict:** not complete, so don't report it as complete. Fix the six defects below before pushing (all small), then report Phase 4 as partly built.
+
+**Defects**
+1. **Unregistered corporations are broken and untested.** Every fixture registers for GST/HST.
+   - `assert_expense_totals` expects the full ITC unless Quick Method applies, so an expense with tax on the receipt can never post. This is the Quick Method bug again; expected ITC is zero when `registered_on` is false.
+   - The unbilled-time route hard-codes `gst_hst`, so it always fails for them. Use `none` when unregistered at the issue date.
+   - Add an unregistered corporation to pgTAP and the API test.
+2. **Dates are UTC.** `today()` and the duplicate route use `toISOString()`. Your e2e ran at 23:35 on Nov 14 and the expense row reads 2026-11-15. Use the corporation's timezone, and give the draft editor an issue-date field.
+3. **Payment dialog.** Entering 0 in "Apply to this invoice" allocates the full amount; the hint says the opposite.
+4. **Transfers.** The route checks `bank_account.write` but `record_bank_transfer` gates on `invoice.write`. Align them and test with the Accountant and the Bookkeeper.
+5. **Verifier "no other account" counts.** `system_key in (...)` and `<>` return null for accounts without a system key (every category and user account), so those lines are never counted. Wrap them in `coalesce`; D-85 leans on these verifiers.
+6. **pgTAP 100 and 101 count journal entries with no corporation filter.** Run `pnpm test:db` now without a reset. Phase 2b recorded the suite passing on a used database.
+
+**Checks still missing**
+- ITC receivable (ledger) = Σ ITC on posted expenses. The prompt's reconciliation says "minus eligible credits".
+- Void refused when the invoice's month is locked; a payment against a locked-month invoice succeeds.
+- Handlers no test has run: allocations, credit-note apply, receipts, opening-balances post, accounts PUT, categories PUT, expenses PUT and DELETE, credit-notes by id. Check whether Phase 3's every-handler tenant test is glob-driven.
+- Look at the pages (CLAUDE.md §9.6): the draft line editor at 390 px, both themes, and open the PDF once. Mobile axe covered the list pages only.
+- Read the e2e log's exit line before quoting a count.
+
+**Claims you can't make**
+- **D-85 is still open.** I still hold it, and the question was never sent. It no longer blocks the report, but it does block "complete". Put it first under owner decisions.
+- **Exit criteria are unmet:**
+  - no CI run yet;
+  - ACCOUNTING-MODEL not updated;
+  - group 5, foreign currency, recurring drafts and golden-file rule tests not built.
+- **Draft invoices charge tax from a `model_extracted` rate with no notice.** Show the province, rate and status beside the GST/HST total.
+
+**Write-up**
+- **FABLE-REVIEWS:** three reviews (15 design, 16 posting rules, 17 this one), verbatim as the file requires.
+  - D-88 and D-90 cite Review 15 for Review 16 items.
+  - Mark as unresolved: D-85, the reading list (Reviews 2, 4, 13, 14, RLS §9), and building out of prompt order.
+- **STATUS:** "partly built", sitting on the unmerged 2b and 3 branches, with the artefact changes disclosed.
+- **Other docs:** ACCOUNTING-MODEL as-built, RLS-POLICIES §10, the hand-over note, and LEDGER-LIMITATIONS. D-97 cites a limit 26 that doesn't exist, and null `gst_hst_period_id` needs an entry.
+- **CPA list**, at least:
+  - credit-note tax at the invoice date;
+  - place of supply taken as the client's province, with `is_non_resident` ignored;
+  - meals 50%;
+  - the Quick Method ITC rule;
+  - personal-share treatments;
+  - opening GST receivable posted to `itc_receivable`;
+  - opening receivables without invoices.
+- **Push** `phase-4-invoicing` with no PR, and record the run id and its result. Then advance the task list (it still shows step 1) and call wrap-up.
+
+**Resolutions (Phase 4 session):**
+
+| Item | Resolution |
+|---|---|
+| 1 unregistered corporations | Fixed in SQL (`assert_expense_totals`), in the unbilled-time route; pgTAP 101 section 13 and an API test with an unregistered corporation. |
+| 2 UTC dates | Fixed: `todayIn(timezone)` in the pages, corporation timezone in the duplicate route, issue-date field on the draft. |
+| 3 payment dialog | Fixed: 0 allocates nothing. |
+| 4 transfers | Fixed: workflow gates on `bank_account.write`; tested with Bookkeeper (refused) and Accountant. |
+| 5 verifier null counts | Fixed with `coalesce(a.system_key, '')`. |
+| 6 pgTAP on a used database | Fixed (corporation filters); run on the database after the integration and e2e runs: see STATUS. |
+| Missing checks | Added: ITC receivable reconciliation, locked-month void and payment, the previously untested handlers, an unregistered corporation. Pages viewed: the mobile draft editor (dark) and the PDF in Chromium's viewer; the mobile draft editor was clipped and was fixed (inputs have minimum widths, the table scrolls). The stale banner "Invoices, expenses and the ledger are not built yet" was found by looking and replaced. The light-mode and desktop screenshots were not individually viewed. |
+| Claims | D-85 is first under owner decisions. Exit criteria are NOT met (no CI at this point, group 5 not built, golden-file posting-rule tests are pgTAP rather than domain files). |
+| Draft tax notice | Added to the draft editor. |
+
+*Note on Reviews 15 to 17: the advisor replies above were copied from the session transcript; the Markdown layout was tidied and a few words in Review 15 item 'Process' were joined from the reply's last two bullets, so they are verbatim in content but not byte-for-byte.*
+
+## Review 18 — NOT HELD (2026-11-15)
+Final review of the post-D-99 round (accounting setup page, adjusting entry page, opening-balance posting button, bulk categorization, D-100) was requested before declaring the round done. The advisor call returned "temporarily overloaded". **No Fable review of this round exists.** D-99 (mileage, recurring drafts) and D-100 are therefore both unreviewed; both are listed as such in STATUS. This is not a Fable review and must not be cited as one.
+
+## Review 19 — design consult only (2026-11-15)
+Asked before the receivable-exits work. Advice taken: split the list (employees, `gst_hst_period_id`, cash-basis, GIFI and bank reconciliation are blocked by prerequisites or rules, not effort); build void, write-off, refund in that order and push each; new migration must widen `allowed_kinds` and replace `verify_payment`; void must drop out of all four balance consumers and require open periods; a write-off needs sub-ledger rows feeding the same balance, must not show as paid, is always review-required with no GST adjustment; a refund needs an accounting rule first and caps at unapplied under a lock; pgTAP reconciliation after each flow, replay, locked period, cross-tenant, catalog count; FX last and as its own decision. Followed, except: void, write-off and refund went in one backend commit; the owner was not asked the batched question about the blocked items before work (it is asked in the hand-off). **This is not a review of the code.** The completion review is recorded below.
+
+### Review 19b — completion consult (2026-11-15) and resolution
+Findings: (1) a second write-off on the same screen reused its request id and would be dropped as a replay: **fixed** (new id each time the dialog opens), e2e makes two write-offs in a row; (2) a credit note on a written-off invoice could create refundable cash: **fixed** by a rule and migration `20261118100200`, pgTAP case added; (3) the credit-note refund path had no successful test: **added**, with a non-zero customer-credits reconciliation; (4) STATUS evidence did not match what was run: **rerun on the final code and rewritten**; (5) lint warning: an unused import left from the mileage round, **removed**. Stated, not blocking: write-off review has no screen (API only); Credit notes and the write-off dialog were not viewed by eye; FX not started. This was a consult on the transcript, not a re-review of the final diff.
+

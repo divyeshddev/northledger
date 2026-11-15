@@ -77,7 +77,7 @@ $$, array['bank_accounts.account_type', 'bank_accounts.corporation_id', 'bank_ac
 'contracts.recurring_interval_days', 'contracts.recurring_next_date', 'contracts.renewal_reminder_days',
 'contracts.start_date', 'contracts.status', 'contracts.title', 'notifications.read_at', 'profiles.full_name',
 'profiles.locale', 'profiles.timezone', 'shareholders.corporation_id', 'shareholders.name',
-'shareholders.status', 'suppliers.corporation_id', 'suppliers.email', 'suppliers.name', 'suppliers.notes',
+'shareholders.status', 'suppliers.corporation_id', 'suppliers.default_category_id', 'suppliers.default_tax_code', 'suppliers.email', 'suppliers.name', 'suppliers.notes',
 'suppliers.phone', 'suppliers.status', 'suppliers.tax_number', 'suppliers.website',
 'time_entries.client_request_id', 'time_entries.contract_id', 'time_entries.corporation_id',
 'time_entries.description', 'time_entries.entry_date', 'time_entries.is_billable', 'time_entries.quantity',
@@ -108,14 +108,22 @@ select results_eq($$select fn collate "default" from callable where auth order b
   'public.create_corporation', 'public.create_document', 'public.create_workspace', 'public.invite_member',
   'public.leave_workspace', 'public.remove_member', 'public.revoke_invitation', 'public.revoke_support_access',
   'public.save_opening_balances', 'public.set_gst_method', 'public.set_gst_registration', 'public.set_member_scope',
-  'public.set_onboarding_step', 'public.set_payroll_settings', 'public.set_shareholding', 'public.transfer_ownership',
+  'public.set_numbering_format', 'public.set_onboarding_step', 'public.set_payroll_settings', 'public.set_shareholding', 'public.transfer_ownership',
   'public.update_corporation_settings', 'public.update_document', 'public.update_workspace'
 ], 'the functions callable by authenticated are exactly the allowlist (policy helpers + user RPCs)');
 select results_eq($$select fn collate "default" from callable where svc order by 1$$, array[
-  'workflow.close_fiscal_year', 'workflow.finalize_document', 'workflow.generate_fiscal_year', 'workflow.lock_period',
-  'workflow.log_auth_event', 'workflow.rate_limit_hit', 'workflow.relock_period', 'workflow.reopen_fiscal_year',
-  'workflow.unlock_period'
-], 'the functions callable by service_role are exactly the allowlisted workflow functions (2a: 3, 2b: 6)');
+  'workflow.advance_contract_recurrence', 'workflow.allocate_payment', 'workflow.apply_credit_note', 'workflow.attach_expense_receipt', 'workflow.bulk_categorize_expenses',
+  'workflow.close_fiscal_year', 'workflow.create_account', 'workflow.delete_expense_draft',
+  'workflow.delete_invoice_draft', 'workflow.delete_mileage_log', 'workflow.finalize_document', 'workflow.generate_fiscal_year',
+  'workflow.issue_credit_note', 'workflow.issue_invoice', 'workflow.lock_period',
+  'workflow.log_auth_event', 'workflow.mark_invoice_sent', 'workflow.pay_expense',
+  'workflow.post_adjustment', 'workflow.post_expense', 'workflow.post_opening_balances', 'workflow.rate_limit_hit', 'workflow.record_bank_transfer',
+  'workflow.record_other_income', 'workflow.record_payment', 'workflow.refund_unapplied', 'workflow.reimburse_mileage', 'workflow.relock_period',
+  'workflow.reopen_fiscal_year', 'workflow.review_expense', 'workflow.review_write_off', 'workflow.save_credit_note_draft',
+  'workflow.save_expense_category', 'workflow.save_expense_draft', 'workflow.save_invoice_draft', 'workflow.save_mileage_log', 'workflow.save_vehicle',
+  'workflow.shareholder_loan_action', 'workflow.unlock_period', 'workflow.update_account',
+  'workflow.void_expense', 'workflow.void_invoice', 'workflow.void_payment', 'workflow.write_off_invoice'
+], 'the functions callable by service_role are exactly the allowlisted workflow functions (2a: 3, 2b: 6, Phase 4: 35)');
 select is_empty($$
   select c.fn from callable c join pg_proc p on p.oid = c.oid
   where c.auth and exists (select 1 from unnest(p.proargnames) a where a ilike '%actor%')
@@ -270,16 +278,17 @@ select is_empty($$
      or has_function_privilege('service_role', s.verifier::oid, 'execute')
 $$, 'every registered source_type has a verifier with the agreed signature that no API role can execute');
 select results_eq($$select source_type::text collate "default" from ledger.posting_sources order by 1$$,
-  array['fiscal_year_closing'], 'the registry holds exactly the sources registered by migrations (2b: the year-end close)');
+  array['bank_transfer','credit_note','credit_note_application','expense','expense_payment','fiscal_year_closing','invoice','invoice_write_off','mileage_reimbursement','opening_balance_set','other_income','payment','payment_allocation','refund','shareholder_loan_transaction'], 'the registry holds exactly the sources registered by migrations (2b: the year-end close; Phase 4: invoices, credit notes, payments, expenses, bill payments, other income, transfers, shareholder loan)');
 -- the only columns nl_workflow may update on the structural ledger tables (status moves; never dates or identity)
 select results_eq($$
   select (c.relname::text || '.' || a.attname::text) collate "default"
   from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
   where c.relnamespace = 'ledger'::regnamespace and c.relkind = 'r' and has_column_privilege('nl_workflow', c.oid, a.attnum, 'update')
   order by 1
-$$, array['fiscal_periods.lock_reason', 'fiscal_periods.lock_source', 'fiscal_periods.locked_at', 'fiscal_periods.locked_by',
+$$, array['accounts.gifi_code', 'accounts.gifi_code_when_credit', 'accounts.gifi_code_when_debit', 'accounts.is_active', 'accounts.name',
+          'fiscal_periods.lock_reason', 'fiscal_periods.lock_source', 'fiscal_periods.locked_at', 'fiscal_periods.locked_by',
           'fiscal_periods.status', 'fiscal_years.closed_at', 'fiscal_years.closed_by', 'fiscal_years.closing_entry_id', 'fiscal_years.status'],
-  'nl_workflow can update only the lock and close columns of fiscal periods and years');
+  'nl_workflow can update only the lock and close columns of fiscal periods and years, and (Phase 4) the name, active flag and GIFI codes of an account');
 
 -- detective control for the one bypass that exists outside the model: the maintenance role can disable triggers (LEDGER-LIMITATIONS)
 select is_empty($$

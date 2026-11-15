@@ -54,8 +54,8 @@ const TYPES = [
 const kindOf = (t: string) => TYPES.find((x) => x.value === t)?.kind ?? 'none';
 
 /**
- * The opening-balance DRAFT: balances as of a start date. Nothing is posted to your books by this screen; posting arrives with the
- * accounting workflows. "I'll ask my accountant" saves the choice and leaves the figures for the Accountant to enter.
+ * The opening-balance DRAFT: balances as of a start date. Saving changes nothing in your books; "Post to the books" (settings page only)
+ * writes one opening entry. "I'll ask my accountant" saves the choice and leaves the figures for the Accountant to enter.
  */
 export function OpeningBalancesForm({
   corporationPath,
@@ -65,6 +65,7 @@ export function OpeningBalancesForm({
   today,
   onSaved,
   submitLabel = 'Save draft',
+  allowPost = false,
 }: {
   corporationPath: (suffix: string) => string;
   canEdit: boolean;
@@ -73,6 +74,8 @@ export function OpeningBalancesForm({
   today: string;
   onSaved?: () => void;
   submitLabel?: string;
+  /** Show the "Post to the books" step (the settings page does; the setup wizard only saves the draft). */
+  allowPost?: boolean;
 }) {
   const saved = useApi<SavedSet>(corporationPath('/opening-balances'));
   const banks = useApi<{ items: { id: string; name: string; status: string }[] }>(
@@ -141,8 +144,10 @@ export function OpeningBalancesForm({
           </Alert>
         ) : (
           <Alert tone="info">
-            This is a draft. Saving it does not change your books; it is posted when the accounting
-            workflows are built.
+            This is a draft. Saving it does not change your books.
+            {allowPost
+              ? ' When the figures are right, post them: that writes one opening entry and the set can no longer be changed.'
+              : ''}
           </Alert>
         )}
         <fieldset disabled={!canEdit || posted || action.busy} className="flex flex-col gap-4">
@@ -301,6 +306,33 @@ export function OpeningBalancesForm({
           </Alert>
         ) : null}
         {canEdit && !posted ? <FormActions busy={action.busy} submitLabel={submitLabel} /> : null}
+        {allowPost && canEdit && set && !posted && !isDeferred && lines === null && !done ? (
+          <div className="flex flex-col gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={action.busy || rows.length === 0}
+              onClick={async () => {
+                if (
+                  !window.confirm(
+                    `Post these opening balances as of ${set.asOfDate}? This writes the opening entry to your books and cannot be edited afterwards (it can only be reversed by an adjustment).`,
+                  )
+                )
+                  return;
+                if (
+                  await action.run(() =>
+                    apiFetch('POST', corporationPath('/opening-balances/post'), { setId: set.id }),
+                  )
+                ) {
+                  saved.reload();
+                  onSaved?.();
+                }
+              }}
+            >
+              Post to the books
+            </Button>
+          </div>
+        ) : null}
         {!canEdit ? (
           <p className="t-meta">Only an Owner, Admin or Accountant can enter opening balances.</p>
         ) : null}

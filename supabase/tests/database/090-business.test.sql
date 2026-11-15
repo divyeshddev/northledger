@@ -308,8 +308,8 @@ select throws_ok($$insert into public.shareholdings (workspace_id, corporation_i
   values (tests.ws('A'), tests.corp('A1'), md5('sh1')::uuid, 'CLASS A', 5, '2026-09-01', '2026-10-01')$$, '23P01', null, 'overlapping holdings of one class are refused by an exclusion constraint');
 
 -- ── 12. opening balances (a draft; nothing is posted) ────────────────────────────────────────────────────────────────────
-delete from public.opening_balance_lines;
-delete from public.opening_balance_sets;
+delete from public.opening_balance_lines where corporation_id in (tests.corp('A1'), tests.corp('A2'), tests.corp('B1'));
+delete from public.opening_balance_sets where corporation_id in (tests.corp('A1'), tests.corp('A2'), tests.corp('B1'));
 select tests.login_as(tests.u('alice'));
 select lives_ok($$select public.save_opening_balances(tests.corp('A1'), '2026-01-01', false,
   ('[{"line_type":"bank_balance","amount":1250.50,"bank_account_id":"'||md5('ba1')||'"},{"line_type":"receivables","amount":300},{"line_type":"shareholder_loan_owed_to_shareholder","amount":50,"shareholder_id":"'||md5('sh1')||'"}]')::jsonb)$$,

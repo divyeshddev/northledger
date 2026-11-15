@@ -12,7 +12,15 @@ export type NavIconName =
   | 'shareholders'
   | 'bank'
   | 'balances'
-  | 'setup';
+  | 'setup'
+  | 'invoices'
+  | 'expenses'
+  | 'loan'
+  | 'mileage'
+  | 'ledger'
+  | 'adjust'
+  | 'receipts'
+  | 'credits';
 
 export interface NavItem {
   label: string;
@@ -35,6 +43,10 @@ export interface NavAccess {
   canReadShareholders: boolean;
   canReadBankAccounts: boolean;
   canReadOpeningBalances: boolean;
+  canReadShareholderLoan: boolean;
+  canReadMileage: boolean;
+  canAdjust: boolean;
+  canReadAccounting: boolean;
 }
 
 export function buildAppNavigation(access: NavAccess): NavGroup[] {
@@ -59,6 +71,24 @@ export function buildAppNavigation(access: NavAccess): NavGroup[] {
       ],
     },
     {
+      label: 'Finances',
+      items: [
+        { label: 'Invoices', href: '/invoices', icon: 'invoices' },
+        { label: 'Receipts', href: '/receipts', icon: 'receipts' },
+        { label: 'Credit notes', href: '/credit-notes', icon: 'credits' },
+        { label: 'Expenses', href: '/expenses', icon: 'expenses' },
+        ...(access.canReadMileage
+          ? [{ label: 'Mileage', href: '/mileage', icon: 'mileage' as const }]
+          : []),
+        ...(access.canAdjust
+          ? [{ label: 'Adjusting entry', href: '/adjustments', icon: 'adjust' as const }]
+          : []),
+        ...(access.canReadShareholderLoan
+          ? [{ label: 'Shareholder loan', href: '/shareholder-loan', icon: 'loan' as const }]
+          : []),
+      ],
+    },
+    {
       label: 'Settings',
       items: [
         { label: 'Corporation', href: '/settings/corporation', icon: 'corporation' },
@@ -73,6 +103,15 @@ export function buildAppNavigation(access: NavAccess): NavGroup[] {
           : []),
         ...(access.canReadBankAccounts
           ? [{ label: 'Bank accounts', href: '/settings/bank-accounts', icon: 'bank' as const }]
+          : []),
+        ...(access.canReadAccounting
+          ? [
+              {
+                label: 'Accounting setup',
+                href: '/settings/accounting',
+                icon: 'ledger' as const,
+              },
+            ]
           : []),
         ...(access.canReadOpeningBalances
           ? [

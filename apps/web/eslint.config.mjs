@@ -40,6 +40,7 @@ export default defineConfig([
     files: [
       'src/server/services/documents.ts',
       'src/server/services/audit-events.ts',
+      'src/server/services/workflows.ts',
       'src/server/api/rate-limit.ts',
     ],
     rules: { 'no-restricted-imports': 'off' },
