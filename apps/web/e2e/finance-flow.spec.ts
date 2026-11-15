@@ -141,13 +141,36 @@ test('receipts: void a payment, refund an unapplied one, write off the rest of t
   await dialog.getByRole('button', { name: 'Void receipt' }).click();
   await expect(page.getByText('Voided').first()).toBeVisible();
 
+  // a receipt held unapplied, applied to the invoice from the Receipts screen
+  await page.goto('/invoices');
+  await page
+    .getByRole('link', { name: /INV-\d{4}/ })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'Record payment' }).click();
+  await page.getByLabel('Received into *').selectOption({ label: 'Business chequing' });
+  await page.getByLabel('Amount received *').fill('20.00');
+  await page.getByLabel('Apply to this invoice').fill('0');
+  await page.getByLabel('Method *').selectOption('etransfer');
+  await page.getByRole('button', { name: 'Record payment' }).last().click();
+  await page.goto('/receipts');
+  await page
+    .getByRole('row')
+    .filter({ hasText: 'Part not applied' })
+    .getByRole('button', { name: 'Apply' })
+    .click();
+  const apply = page.getByRole('dialog');
+  await apply.getByLabel('Invoice *').selectOption({ index: 1 });
+  await apply.getByRole('button', { name: 'Apply' }).click();
+  await expect(page.getByText('Part not applied')).toHaveCount(0);
+
   // a new receipt that is not applied to the invoice, then refund it
   await page.goto('/invoices');
   await page
     .getByRole('link', { name: /INV-\d{4}/ })
     .first()
     .click();
-  await expect(page.getByText('Unpaid').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Record payment' })).toBeVisible();
   await page.getByRole('button', { name: 'Record payment' }).click();
   await page.getByLabel('Received into *').selectOption({ label: 'Business chequing' });
   await page.getByLabel('Amount received *').fill('50.00');
