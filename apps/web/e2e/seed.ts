@@ -25,6 +25,9 @@ export interface Seeded {
   clientId: string;
   contractId: string;
   documentId: string;
+  /** Signed-in sessions of two other members of the same workspace. */
+  viewer: Seeded['cookies'];
+  bookkeeper: Seeded['cookies'];
 }
 
 export async function seedBusiness(label: string): Promise<Seeded> {
@@ -298,24 +301,70 @@ export async function seedBusiness(label: string): Promise<Seeded> {
     }
   }
 
-  const jar = new Map<string, string>();
-  const ssr = createServerClient(s.apiUrl, s.publishableKey, {
-    cookies: {
-      getAll: () => [...jar.entries()].map(([name, value]) => ({ name, value })),
-      setAll: (list) => list.forEach(({ name, value }) => jar.set(name, value)),
-    },
-  });
-  const { error } = await ssr.auth.signInWithPassword({ email, password: PASSWORD });
-  if (error) throw new Error(error.message);
-  const cookies = [...jar.entries()].map(([name, value]) => ({
-    name,
-    value,
-    domain: 'localhost',
-    path: '/',
-    expires: -1,
-    httpOnly: false,
-    secure: false,
-    sameSite: 'Lax' as const,
-  }));
-  return { email, cookies, corporationId, clientId: north.id, contractId: hourly.id, documentId };
+  async function sessionFor(address: string) {
+    const jar = new Map<string, string>();
+    const ssr = createServerClient(s.apiUrl, s.publishableKey, {
+      cookies: {
+        getAll: () => [...jar.entries()].map(([name, value]) => ({ name, value })),
+        setAll: (list) => list.forEach(({ name, value }) => jar.set(name, value)),
+      },
+    });
+    const { error } = await ssr.auth.signInWithPassword({ email: address, password: PASSWORD });
+    if (error) throw new Error(error.message);
+    return [...jar.entries()].map(([name, value]) => ({
+      name,
+      value,
+      domain: 'localhost',
+      path: '/',
+      expires: -1,
+      httpOnly: false,
+      secure: false,
+      sameSite: 'Lax' as const,
+    }));
+  }
+
+  // two more members of the workspace, to look at the pages as a Viewer and as a Bookkeeper
+  async function member(role: 'viewer' | 'bookkeeper') {
+    const address = `${label}-${role}-${Math.random().toString(36).slice(2, 8)}@example.test`;
+    const u = await admin.auth.admin.createUser({
+      email: address,
+      password: PASSWORD,
+      email_confirm: true,
+    });
+    if (u.error) throw new Error(u.error.message);
+    const mc = createClient(s.apiUrl, s.publishableKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const si = await mc.auth.signInWithPassword({ email: address, password: PASSWORD });
+    const inv = await fetch(`${BASE}/workspaces/${ws.data}/invitations`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ email: address, role }),
+    });
+    const invJson = (await inv.json()) as { token: string };
+    const acc = await fetch(`${BASE}/invitations/accept`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${si.data.session!.access_token}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ token: invJson.token }),
+    });
+    if (!acc.ok) throw new Error(`accept ${role}: ${acc.status}`);
+    return sessionFor(address);
+  }
+  const viewer = await member('viewer');
+  const bookkeeper = await member('bookkeeper');
+
+  const cookies = await sessionFor(email);
+  return {
+    email,
+    cookies,
+    corporationId,
+    clientId: north.id,
+    contractId: hourly.id,
+    documentId,
+    viewer,
+    bookkeeper,
+  };
 }

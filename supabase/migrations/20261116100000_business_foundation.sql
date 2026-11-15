@@ -334,6 +334,10 @@ begin
   end if;
   -- a method row cannot outlive the registration it was set under: ending a registration ends its method
   if not p_registered then
+    if exists (select 1 from public.corporation_gst_methods m
+               where m.corporation_id = p_corporation_id and m.effective_from >= p_effective_from) then
+      raise exception 'A GST/HST method starts on or after that date. Correct the method first.' using errcode = '22023';
+    end if;
     update public.corporation_gst_methods set effective_to = p_effective_from - 1, updated_at = now()
      where corporation_id = p_corporation_id and effective_to is null and effective_from < p_effective_from;
   end if;

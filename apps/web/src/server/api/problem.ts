@@ -81,6 +81,24 @@ export function fromDbError(error: DbErrorLike): ApiProblem {
         'mfa_factor_too_new',
         message || 'This is available 24 hours after an authenticator app is added.',
       );
+    case 'NL010':
+      return new ApiProblem(
+        409,
+        'period_locked',
+        'That date falls in a locked period. Ask the Owner or Accountant to unlock it, or choose another date.',
+      );
+    case 'NL011':
+      return new ApiProblem(
+        409,
+        'fiscal_year_closed',
+        'That date falls in a closed fiscal year. Reopen the year first, or choose another date.',
+      );
+    case 'NL012':
+      return new ApiProblem(
+        409,
+        'no_fiscal_period',
+        'There is no fiscal period for that date yet. Choose a date in the current or next fiscal year.',
+      );
     case 'NL002':
       return new ApiProblem(400, 'invalid_invitation', 'This invitation is not valid.');
     case '23505':

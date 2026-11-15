@@ -213,6 +213,36 @@ export function TimeSheet() {
   }
 
   const addable = options.filter((c) => !rowIds.includes(c.id));
+  type GridRowT = NonNullable<typeof grid>['rows'][number];
+  type GridCellT = GridRowT['cells'][number];
+  const cellInput = (r: GridRowT, c: GridCellT) => {
+    const key = `${r.contractId}|${c.date}|${r.unit}`;
+    const shown = drafts[key] ?? (c.total === '0.00' ? '' : c.total);
+    const multi = c.entryIds.length > 1;
+    return (
+      <input
+        inputMode="decimal"
+        aria-label={`${r.unit === 'days' ? 'Days' : 'Hours'} on ${formatDate(c.date)} for ${byId.get(r.contractId)?.label ?? 'contract'}`}
+        className={cn(
+          inputClasses,
+          'num h-10 min-w-16 px-2 text-right',
+          saving === key && 'opacity-60',
+        )}
+        value={shown}
+        readOnly={!canWrite || multi}
+        title={multi ? `${c.entryIds.length} entries: edit them in the list below` : undefined}
+        aria-describedby={multi ? 'multi-note' : undefined}
+        onChange={(e) => setDrafts((d) => ({ ...d, [key]: e.target.value }))}
+        onBlur={(e) =>
+          canWrite &&
+          !multi &&
+          drafts[key] !== undefined &&
+          commit(r.contractId, c.date, r.unit, c.editableEntryId, e.target.value)
+        }
+        onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
+      />
+    );
+  };
   return (
     <div className="flex flex-col gap-6">
       <PageIntro
@@ -300,107 +330,109 @@ export function TimeSheet() {
           />
         ) : grid ? (
           <div className="flex flex-col gap-4">
-            <Table label="Weekly timesheet">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Contract</TableHead>
-                  {grid.dates.map((d, i) => (
-                    <TableHead key={d} numeric className="min-w-20">
-                      <span aria-hidden>{DAY[i]}</span>
-                      <span className="sr-only">{formatDate(d)}</span>
-                      <div className="t-meta font-normal">{d.slice(8)}</div>
-                    </TableHead>
-                  ))}
-                  <TableHead numeric>Total</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {grid.rows.map((r) => (
-                  <TableRow key={`${r.contractId}|${r.unit}`}>
-                    <TableCell className="min-w-56 text-sm">
-                      <div className="font-medium">
-                        {byId.get(r.contractId)?.label ?? 'Contract'}
-                      </div>
-                      <div className="t-meta">
-                        {r.unit === 'days' ? 'Days' : 'Hours'}
-                        {billsFromTime(byId.get(r.contractId)?.model ?? 'manual')
-                          ? ''
-                          : ' · not billed from time'}
-                      </div>
-                    </TableCell>
-                    {r.cells.map((c) => {
-                      const key = `${r.contractId}|${c.date}|${r.unit}`;
-                      const shown = drafts[key] ?? (c.total === '0.00' ? '' : c.total);
-                      const multi = c.entryIds.length > 1;
-                      return (
-                        <TableCell key={c.date} numeric className="p-1">
-                          <input
-                            inputMode="decimal"
-                            aria-label={`${r.unit === 'days' ? 'Days' : 'Hours'} on ${formatDate(c.date)} for ${byId.get(r.contractId)?.label ?? 'contract'}`}
-                            className={cn(
-                              inputClasses,
-                              'num h-10 min-w-16 px-2 text-right',
-                              saving === key && 'opacity-60',
-                            )}
-                            value={shown}
-                            readOnly={!canWrite || multi}
-                            title={
-                              multi
-                                ? `${c.entryIds.length} entries: edit them in the list below`
-                                : undefined
-                            }
-                            aria-describedby={multi ? 'multi-note' : undefined}
-                            onChange={(e) => setDrafts((d) => ({ ...d, [key]: e.target.value }))}
-                            onBlur={(e) =>
-                              canWrite &&
-                              !multi &&
-                              drafts[key] !== undefined &&
-                              commit(
-                                r.contractId,
-                                c.date,
-                                r.unit,
-                                c.editableEntryId,
-                                e.target.value,
-                              )
-                            }
-                            onKeyDown={(e) =>
-                              e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()
-                            }
-                          />
-                        </TableCell>
-                      );
-                    })}
-                    <TableCell numeric className="font-medium">
-                      {r.rowTotal}
-                    </TableCell>
-                  </TableRow>
-                ))}
-                <TableRow>
-                  <TableCell className="text-sm font-medium">Day total (hours)</TableCell>
-                  {grid.dayTotals.map((t, i) => (
-                    <TableCell key={i} numeric className="text-sm">
-                      {t.hours}
-                    </TableCell>
-                  ))}
-                  <TableCell numeric className="font-medium">
-                    {weekTotal?.hours}
-                  </TableCell>
-                </TableRow>
-                {Number(weekTotal?.days ?? 0) > 0 ? (
+            <div className="hidden sm:block">
+              <Table label="Weekly timesheet">
+                <TableHeader>
                   <TableRow>
-                    <TableCell className="text-sm font-medium">Day total (days)</TableCell>
+                    <TableHead>Contract</TableHead>
+                    {grid.dates.map((d, i) => (
+                      <TableHead key={d} numeric className="min-w-20">
+                        <span aria-hidden>{DAY[i]}</span>
+                        <span className="sr-only">{formatDate(d)}</span>
+                        <div className="t-meta font-normal">{d.slice(8)}</div>
+                      </TableHead>
+                    ))}
+                    <TableHead numeric>Total</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {grid.rows.map((r) => (
+                    <TableRow key={`${r.contractId}|${r.unit}`}>
+                      <TableCell className="min-w-56 text-sm">
+                        <div className="font-medium">
+                          {byId.get(r.contractId)?.label ?? 'Contract'}
+                        </div>
+                        <div className="t-meta">
+                          {r.unit === 'days' ? 'Days' : 'Hours'}
+                          {billsFromTime(byId.get(r.contractId)?.model ?? 'manual')
+                            ? ''
+                            : ' · not billed from time'}
+                        </div>
+                      </TableCell>
+                      {r.cells.map((c) => {
+                        return (
+                          <TableCell key={c.date} numeric className="p-1">
+                            {cellInput(r, c)}
+                          </TableCell>
+                        );
+                      })}
+                      <TableCell numeric className="font-medium">
+                        {r.rowTotal}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  <TableRow>
+                    <TableCell className="text-sm font-medium">Day total (hours)</TableCell>
                     {grid.dayTotals.map((t, i) => (
                       <TableCell key={i} numeric className="text-sm">
-                        {t.days}
+                        {t.hours}
                       </TableCell>
                     ))}
                     <TableCell numeric className="font-medium">
-                      {weekTotal?.days}
+                      {weekTotal?.hours}
                     </TableCell>
                   </TableRow>
-                ) : null}
-              </TableBody>
-            </Table>
+                  {Number(weekTotal?.days ?? 0) > 0 ? (
+                    <TableRow>
+                      <TableCell className="text-sm font-medium">Day total (days)</TableCell>
+                      {grid.dayTotals.map((t, i) => (
+                        <TableCell key={i} numeric className="text-sm">
+                          {t.days}
+                        </TableCell>
+                      ))}
+                      <TableCell numeric className="font-medium">
+                        {weekTotal?.days}
+                      </TableCell>
+                    </TableRow>
+                  ) : null}
+                </TableBody>
+              </Table>
+            </div>
+            <div className="flex flex-col gap-3 sm:hidden">
+              {grid.dates.map((d, i) => (
+                <section
+                  key={d}
+                  aria-label={`Time on ${formatDate(d)}`}
+                  className="rounded-md border border-border bg-card p-3"
+                >
+                  <h3 className="flex items-baseline justify-between text-sm font-semibold">
+                    <span>
+                      {DAY[i]} {formatDate(d)}
+                    </span>
+                    <span className="num font-normal text-muted-foreground">
+                      {grid.dayTotals[i]?.hours} h
+                    </span>
+                  </h3>
+                  {grid.rows.map((r) => {
+                    const c = r.cells[i]!;
+                    return (
+                      <div
+                        key={`${r.contractId}|${r.unit}`}
+                        className="flex items-center justify-between gap-3 pt-2"
+                      >
+                        <span className="min-w-0 flex-1 text-sm">
+                          {byId.get(r.contractId)?.label ?? 'Contract'}
+                          <span className="t-meta block">
+                            {r.unit === 'days' ? 'Days' : 'Hours'}
+                          </span>
+                        </span>
+                        <span className="w-24 shrink-0">{cellInput(r, c)}</span>
+                      </div>
+                    );
+                  })}
+                </section>
+              ))}
+            </div>
             <p id="multi-note" className="t-meta">
               A cell with several entries shows their total and is edited in the list below. Press
               Enter or leave a cell to save it; clear it to remove the entry.

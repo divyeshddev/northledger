@@ -3,7 +3,8 @@
 // with the owner, each other role, a user of another workspace and ids from another corporation (tenant and role checks on EVERY
 // resource), plus validation and the exactness of decimals.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { call, createUser, type CallOptions, type TestUser } from '@/test/api-harness';
+import pg from 'pg';
+import { admin, call, createUser, type CallOptions, type TestUser } from '@/test/api-harness';
 import type { RouteHandler } from '@/server/api/guards';
 import { POST as createWorkspace } from '@/app/api/v1/workspaces/route';
 import { POST as createCorporation } from '@/app/api/v1/workspaces/[workspaceId]/corporations/route';
@@ -365,6 +366,39 @@ describe('clients and contacts', () => {
     ).toHaveLength(1);
     expect((await as(viewer, deleteContact, { ...C(), clientId, contactId })).status).toBe(403);
     expect((await as(bookkeeper, deleteContact, { ...C(), clientId, contactId })).status).toBe(404);
+  });
+});
+
+describe('every corporation route refuses another workspace', () => {
+  it('calls EVERY handler under /corporations/[corporationId] as a user of another workspace: always 404', async () => {
+    const handlers: [string, string, RouteHandler][] = [];
+    for (const [file, mod] of Object.entries(routeModules)) {
+      if (!file.includes('[corporationId]')) continue;
+      for (const [name, fn] of Object.entries(mod))
+        if (['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(name))
+          handlers.push([file, name, fn as RouteHandler]);
+    }
+    expect(handlers.length).toBeGreaterThanOrEqual(45); // the glob is not vacuous
+    const id = crypto.randomUUID();
+    const params = {
+      corporationId: corpA,
+      clientId: id,
+      contactId: id,
+      contractId: id,
+      entryId: id,
+      supplierId: id,
+      bankAccountId: id,
+      shareholderId: id,
+      documentId: id,
+    };
+    for (const [file, method, handler] of handlers) {
+      const r = await call(handler, method, '/', {
+        token: bob.token,
+        params,
+        ...(method === 'GET' || method === 'DELETE' ? {} : { body: {} }),
+      });
+      expect(r.status, `${method} ${file}`).toBe(404);
+    }
   });
 });
 
@@ -1199,3 +1233,40 @@ async function previewHandler(u: TestUser, documentId: string, corporationId = c
   );
   return { status: res.status, headers: res.headers, text: await res.text() };
 }
+
+describe('ledger period errors reach the API as plain conflicts', () => {
+  it('an opening-balance date in a locked period is a 409 with a plain message, not a 500', async () => {
+    const pool = new pg.Pool({ connectionString: process.env.NL_DB_URL });
+    try {
+      const q = await pool.query(
+        'select id, period_start from ledger.fiscal_periods where corporation_id = $1 and current_date between period_start and period_end',
+        [corpA],
+      );
+      const { id: periodId, period_start: start } = q.rows[0] as { id: string; period_start: Date };
+      const lock = await admin().schema('workflow').rpc('lock_period', {
+        p_actor_user_id: alice.id,
+        p_corporation_id: corpA,
+        p_period_id: periodId,
+        p_reason: 'api test',
+      });
+      expect(lock.error).toBeNull();
+      const date = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
+      const r = await as(alice, putOpening, C(), {
+        body: { asOfDate: date, deferredToAccountant: false, lines: [] },
+      });
+      expect(r.status).toBe(409);
+      expect(r.json.code).toBe('period_locked');
+      expect(r.json.message).toMatch(/locked period/);
+      // a date in an open period still saves
+      expect(
+        (
+          await as(alice, putOpening, C(), {
+            body: { asOfDate: '2026-01-01', deferredToAccountant: false, lines: [] },
+          })
+        ).status,
+      ).toBe(200);
+    } finally {
+      await pool.end();
+    }
+  });
+});

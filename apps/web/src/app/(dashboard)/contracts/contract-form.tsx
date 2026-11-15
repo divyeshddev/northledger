@@ -87,7 +87,8 @@ export function ContractForm({
   initial?: ContractRecord;
   defaultClientId?: string;
   onSaved: (contract: ContractRecord) => void;
-  onCancel: () => void;
+  /** Omit when the form is not in a dialog (nothing to cancel back to). */
+  onCancel?: () => void;
 }) {
   const action = useAction();
   const f = action.fields;

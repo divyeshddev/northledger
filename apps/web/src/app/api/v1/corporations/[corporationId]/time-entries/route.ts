@@ -18,6 +18,20 @@ export const GET = withTenant({ capability: 'time.read' }, async (request, ctx) 
   if (q.from) query = query.gte('entry_date', q.from);
   if (q.to) query = query.lte('entry_date', q.to);
   if (q.contractId) query = query.eq('contract_id', q.contractId);
+  if (q.clientId) {
+    const mine = await dbCall(
+      ctx.supabase
+        .from('contracts')
+        .select('id')
+        .eq('corporation_id', ctx.corporationId)
+        .eq('client_id', q.clientId)
+        .limit(1000),
+    );
+    query = query.in(
+      'contract_id',
+      mine.length ? mine.map((c) => c.id) : ['00000000-0000-0000-0000-000000000000'],
+    );
+  }
   if (q.billable) query = query.eq('is_billable', q.billable === 'true');
   if (q.status) query = query.eq('status', q.status);
   const page = await dbPage(

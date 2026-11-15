@@ -2,7 +2,7 @@
 -- references, mass assignment, the archive and time-entry rules, primary contact, GST/HST and payroll history, shareholdings,
 -- opening balances, documents, audit and read-only workspaces. World: tests.build_world() (see 000-setup-helpers.sql).
 begin;
-select plan(217);
+select plan(225);
 select tests.build_world();
 
 -- ── fixtures (as postgres) ────────────────────────────────────────────────────────────────────────────────────────
@@ -240,6 +240,8 @@ select lives_ok($$select public.set_gst_method(tests.corp('A1'), 'quick', '2026-
 select results_eq($$select method || ':' || effective_from::text || '..' || coalesce(effective_to::text, 'open') from public.corporation_gst_methods where corporation_id = tests.corp('A1') order by effective_from$$,
   array['regular:2026-07-01..2026-08-31', 'quick:2026-09-01..open'], 'the method is dated and looked up by document date');
 select throws_ok($$select public.set_gst_method(tests.corp('A1'), 'regular', 'not-a-date')$$, '22007', null, 'a malformed date is refused');
+select throws_ok($$select public.set_gst_registration(tests.corp('A1'), false, null, null, '2026-09-01')$$, '22023', null, 'deregistering on the very day a method starts is refused (it would leave the method open)');
+select throws_ok($$select public.set_gst_registration(tests.corp('A1'), false, null, null, '2026-08-01')$$, '22023', null, 'and so is deregistering before a method that already started');
 select lives_ok($$select public.set_gst_registration(tests.corp('A1'), false, null, null, '2026-12-01')$$, 'deregistering');
 select results_eq($$select effective_to::text from public.corporation_gst_methods where method = 'quick' and corporation_id = tests.corp('A1')$$, array['2026-11-30'], 'ends the method with it');
 select throws_ok($$select public.set_gst_registration(tests.corp('A1'), true, null, 'monthly', '2027-01-01')$$, '23514', null, 'a registered row needs a number');
@@ -262,6 +264,13 @@ select is(private.gst_period_start('quarterly', date '2026-03-31', 3, 31), date 
 select is(private.gst_period_start('annual', date '2026-11-20', 3, 31), date '2026-04-01', 'annual: the fiscal year start');
 select is(private.gst_period_start('annual', date '2026-02-28', 2, 29), date '2025-03-01', 'annual with a February 29 year end in a common year');
 select is(private.gst_period_start('monthly', date '2026-11-20', 3, 31), date '2026-11-01', 'monthly: the calendar month');
+-- month-end year ends of every kind give clean quarters (a year end on the 29th to 31st that is NOT a month end is not supported: LEDGER/DECISIONS D-79)
+select is(private.gst_period_start('quarterly', date '2026-11-20', 8, 31), date '2026-09-01', 'quarterly, August 31 year end: Nov 20 -> Sep 1');
+select is(private.gst_period_start('quarterly', date '2026-08-31', 8, 31), date '2026-06-01', 'quarterly, August 31 year end: the last day of the year -> Jun 1');
+select is(private.gst_period_start('quarterly', date '2026-06-01', 8, 31), date '2026-06-01', 'quarterly, August 31 year end: a quarter start -> itself');
+select is(private.gst_period_start('quarterly', date '2026-05-31', 8, 31), date '2026-03-01', 'quarterly, August 31 year end: the day before a quarter start -> the previous quarter');
+select is(private.gst_period_start('quarterly', date '2026-02-14', 11, 30), date '2025-12-01', 'quarterly, November 30 year end: Feb 14 -> Dec 1');
+select is(private.gst_period_start('annual', date '2026-02-14', 11, 30), date '2025-12-01', 'annual, November 30 year end -> Dec 1');
 -- the private helper agrees with the ledger calendar for every month end (postgres may SET ROLE to the ledger function owner)
 set local role nl_workflow;
 grant execute on function ledger.year_end_on_or_after(date, integer, integer), ledger.make_year_end(integer, integer, integer) to postgres;

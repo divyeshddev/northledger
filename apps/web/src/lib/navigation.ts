@@ -11,7 +11,8 @@ export type NavIconName =
   | 'corporation'
   | 'shareholders'
   | 'bank'
-  | 'balances';
+  | 'balances'
+  | 'setup';
 
 export interface NavItem {
   label: string;
@@ -30,6 +31,7 @@ export interface NavGroup {
  */
 export interface NavAccess {
   canManageTeam: boolean;
+  canRunSetup: boolean;
   canReadShareholders: boolean;
   canReadBankAccounts: boolean;
   canReadOpeningBalances: boolean;
@@ -39,7 +41,12 @@ export function buildAppNavigation(access: NavAccess): NavGroup[] {
   return [
     {
       label: 'Workspace',
-      items: [{ label: 'Dashboard', href: '/dashboard', icon: 'dashboard' }],
+      items: [
+        { label: 'Dashboard', href: '/dashboard', icon: 'dashboard' },
+        ...(access.canRunSetup
+          ? [{ label: 'Guided setup', href: '/setup', icon: 'setup' as const }]
+          : []),
+      ],
     },
     {
       label: 'Business',

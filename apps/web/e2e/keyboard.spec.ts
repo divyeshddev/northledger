@@ -104,6 +104,7 @@ test.describe('honest, working sign-in and navigation', () => {
     const links = page.getByRole('navigation', { name: 'Main' }).getByRole('link');
     await expect(links).toHaveText([
       'Dashboard',
+      'Guided setup',
       'Clients',
       'Contracts',
       'Time',

@@ -10,6 +10,7 @@ import {
   FolderOpen,
   Landmark,
   LayoutDashboard,
+  ListChecks,
   PieChart,
   Scale,
   ShieldCheck,
@@ -33,6 +34,7 @@ const ICONS: Record<NavIconName, LucideIcon> = {
   shareholders: PieChart,
   bank: Landmark,
   balances: Scale,
+  setup: ListChecks,
 };
 
 export function NavLink({

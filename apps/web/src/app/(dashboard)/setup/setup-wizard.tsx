@@ -255,11 +255,7 @@ export function SetupWizard() {
                       </Link>
                     </p>
                   ) : (
-                    <ClientForm
-                      corporationPath={corp.path}
-                      onCancel={() => undefined}
-                      onSaved={() => progress.reload()}
-                    />
+                    <ClientForm corporationPath={corp.path} onSaved={() => progress.reload()} />
                   ),
                 )}
                 {section(
@@ -276,11 +272,7 @@ export function SetupWizard() {
                       </Link>
                     </p>
                   ) : (
-                    <ContractForm
-                      corporationPath={corp.path}
-                      onCancel={() => undefined}
-                      onSaved={() => progress.reload()}
-                    />
+                    <ContractForm corporationPath={corp.path} onSaved={() => progress.reload()} />
                   ),
                 )}
                 {section(

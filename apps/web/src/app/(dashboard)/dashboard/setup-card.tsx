@@ -31,8 +31,8 @@ export function SetupCard() {
       <CardHeader>
         <CardTitle>Finish setting up</CardTitle>
         <CardDescription>
-          {p.doneCount} of {p.total} setup items done. Skipped items stay here until you finish or
-          dismiss them by completing them.
+          {p.doneCount} of {p.total} setup items done. Items you skipped are not listed here; open
+          Guided setup in the menu to return to them.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
