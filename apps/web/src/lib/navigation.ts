@@ -16,7 +16,9 @@ export type NavIconName =
   | 'invoices'
   | 'expenses'
   | 'loan'
-  | 'mileage';
+  | 'mileage'
+  | 'ledger'
+  | 'adjust';
 
 export interface NavItem {
   label: string;
@@ -41,6 +43,8 @@ export interface NavAccess {
   canReadOpeningBalances: boolean;
   canReadShareholderLoan: boolean;
   canReadMileage: boolean;
+  canAdjust: boolean;
+  canReadAccounting: boolean;
 }
 
 export function buildAppNavigation(access: NavAccess): NavGroup[] {
@@ -72,6 +76,9 @@ export function buildAppNavigation(access: NavAccess): NavGroup[] {
         ...(access.canReadMileage
           ? [{ label: 'Mileage', href: '/mileage', icon: 'mileage' as const }]
           : []),
+        ...(access.canAdjust
+          ? [{ label: 'Adjusting entry', href: '/adjustments', icon: 'adjust' as const }]
+          : []),
         ...(access.canReadShareholderLoan
           ? [{ label: 'Shareholder loan', href: '/shareholder-loan', icon: 'loan' as const }]
           : []),
@@ -92,6 +99,15 @@ export function buildAppNavigation(access: NavAccess): NavGroup[] {
           : []),
         ...(access.canReadBankAccounts
           ? [{ label: 'Bank accounts', href: '/settings/bank-accounts', icon: 'bank' as const }]
+          : []),
+        ...(access.canReadAccounting
+          ? [
+              {
+                label: 'Accounting setup',
+                href: '/settings/accounting',
+                icon: 'ledger' as const,
+              },
+            ]
           : []),
         ...(access.canReadOpeningBalances
           ? [

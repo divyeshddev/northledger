@@ -88,6 +88,7 @@ import {
 } from '@/app/api/v1/corporations/[corporationId]/mileage/route';
 import { DELETE as deleteTrip } from '@/app/api/v1/corporations/[corporationId]/mileage/[logId]/route';
 import { POST as reimburse } from '@/app/api/v1/corporations/[corporationId]/mileage/reimburse/route';
+import { POST as bulkCategorize } from '@/app/api/v1/corporations/[corporationId]/expenses/categorize/route';
 import { POST as recurringDrafts } from '@/app/api/v1/corporations/[corporationId]/invoices/recurring/route';
 
 let alice: TestUser, bob: TestUser, bookkeeper: TestUser, viewer: TestUser, accountant: TestUser;
@@ -1207,6 +1208,67 @@ describe('vehicles, mileage and recurring drafts', () => {
   });
 });
 
+describe('bulk categorization', () => {
+  it('moves drafts only, to a category with the same meal treatment, and says what it skipped', async () => {
+    const cats = (await as(viewer, listCategories, C())).json.items as {
+      id: string;
+      name: string;
+    }[];
+    const software = cats.find((c) => c.name === 'Software subscriptions')!;
+    const meals = cats.find((c) => c.name === 'Business meals')!;
+    const draft = async (description: string) =>
+      (
+        await as(bookkeeper, createExpense, C(), {
+          body: {
+            expenseDate: today,
+            description,
+            categoryId: cats.find((c) => c.name === 'Office supplies')!.id,
+            amountBeforeTax: '10.00',
+            paidByType: 'bank_account',
+            paidByBankAccountId: bankId,
+          },
+        })
+      ).json.id as string;
+    const [a, b] = [await draft('Bulk A'), await draft('Bulk B')];
+    const posted = await draft('Bulk posted');
+    expect(
+      (await as(bookkeeper, postExpense, { ...C(), expenseId: posted }, { body: {} })).status,
+    ).toBe(200);
+
+    expect(
+      (
+        await as(viewer, bulkCategorize, C(), {
+          body: { categoryId: software.id, expenseIds: [a] },
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await as(bookkeeper, bulkCategorize, C(), {
+          body: { categoryId: software.id, expenseIds: [] },
+        })
+      ).status,
+    ).toBe(400);
+
+    const res = await as(bookkeeper, bulkCategorize, C(), {
+      body: { categoryId: software.id, expenseIds: [a, b, posted] },
+    });
+    expect(res.status).toBe(200);
+    expect((res.json.updated as string[]).sort()).toEqual([a, b].sort());
+    expect((res.json.skipped as { id: string }[]).map((x) => x.id)).toEqual([posted]);
+    expect((await as(viewer, getExpense, { ...C(), expenseId: a })).json.categoryName).toBe(
+      'Software subscriptions',
+    );
+
+    // a meals category is a different tax treatment: nothing moves
+    const toMeals = await as(bookkeeper, bulkCategorize, C(), {
+      body: { categoryId: meals.id, expenseIds: [a] },
+    });
+    expect(toMeals.json.updated).toEqual([]);
+    expect((toMeals.json.skipped as unknown[]).length).toBe(1);
+  });
+});
+
 describe('tenant isolation of every new resource', () => {
   it('another workspace gets 404 on every path, and an id of another corporation is 404 inside mine', async () => {
     const other = { corporationId: corpA };
@@ -1224,6 +1286,7 @@ describe('tenant isolation of every new resource', () => {
       [createTransfer, other, {}],
       [createOtherIncome, other, {}],
       [postAdjustment, other, {}],
+      [bulkCategorize, other, {}],
       [taxRates, other],
     ];
     for (const [h, params, body] of checks)

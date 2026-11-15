@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
+  BookOpen,
   Briefcase,
   Building2,
   Clock,
@@ -15,6 +16,7 @@ import {
   Landmark,
   LayoutDashboard,
   ListChecks,
+  PencilLine,
   PieChart,
   Scale,
   ShieldCheck,
@@ -43,6 +45,8 @@ const ICONS: Record<NavIconName, LucideIcon> = {
   expenses: Receipt,
   loan: HandCoins,
   mileage: Car,
+  ledger: BookOpen,
+  adjust: PencilLine,
 };
 
 export function NavLink({

@@ -58,10 +58,12 @@ const PAID_BY = [
 export function ExpensesList() {
   const corp = useCorporation();
   const [status, setStatus] = React.useState('');
-  const [dialog, setDialog] = React.useState<'new' | { pay: Expense } | { void: Expense } | null>(
-    null,
-  );
+  const [dialog, setDialog] = React.useState<
+    'new' | 'categorize' | { pay: Expense } | { void: Expense } | null
+  >(null);
   const [paidBy, setPaidBy] = React.useState('bank_account');
+  const [picked, setPicked] = React.useState<string[]>([]);
+  const [moveNote, setMoveNote] = React.useState<string | null>(null);
   const api = useApi<{ items: Expense[]; total: number }>(
     corp ? corp.path(`/expenses?limit=100${status ? `&status=${status}` : ''}`) : null,
   );
@@ -158,6 +160,29 @@ export function ExpensesList() {
       api.reload();
     }
   }
+  async function submitCategorize(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const v = formValues(e.currentTarget);
+    const res = await action.run(() =>
+      apiFetch<{ updated: string[]; skipped: { id: string; reason: string }[] }>(
+        'POST',
+        corp!.path('/expenses/categorize'),
+        { categoryId: v.categoryId, expenseIds: picked },
+      ),
+    );
+    if (res) {
+      const skipped = res.skipped.length;
+      setMoveNote(
+        `${res.updated.length} expense${res.updated.length === 1 ? '' : 's'} moved.` +
+          (skipped
+            ? ` ${skipped} not moved: ${[...new Set(res.skipped.map((x) => x.reason))].join(' ')}`
+            : ''),
+      );
+      setPicked([]);
+      setDialog(null);
+      api.reload();
+    }
+  }
   async function submitVoid(e: React.FormEvent<HTMLFormElement>, x: Expense) {
     e.preventDefault();
     const v = formValues(e.currentTarget);
@@ -204,6 +229,29 @@ export function ExpensesList() {
         <option value="posted">Posted</option>
         <option value="void">Void</option>
       </select>
+      {canWrite && picked.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="t-meta">{picked.length} selected</span>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              action.reset();
+              setMoveNote(null);
+              setDialog('categorize');
+            }}
+          >
+            Change category
+          </Button>
+          <Button variant="ghost" onClick={() => setPicked([])}>
+            Clear selection
+          </Button>
+        </div>
+      ) : null}
+      {moveNote ? (
+        <p role="status" className="t-meta">
+          {moveNote}
+        </p>
+      ) : null}
       <FormError message={dialog === null ? action.error : null} />
       <LoadState loading={api.loading} error={api.error} hasData={!!api.data} onRetry={api.reload}>
         {api.data && api.data.items.length === 0 ? (
@@ -216,6 +264,11 @@ export function ExpensesList() {
           <Table label="Expenses">
             <TableHeader>
               <TableRow>
+                {canWrite ? (
+                  <TableHead>
+                    <span className="sr-only">Select drafts</span>
+                  </TableHead>
+                ) : null}
                 <TableHead>Date</TableHead>
                 <TableHead>Description</TableHead>
                 <TableHead>Category</TableHead>
@@ -229,6 +282,24 @@ export function ExpensesList() {
             <TableBody>
               {api.data.items.map((x) => (
                 <TableRow key={x.id}>
+                  {canWrite ? (
+                    <TableCell>
+                      {x.status === 'draft' ? (
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${x.description}`}
+                          checked={picked.includes(x.id)}
+                          onChange={(e) =>
+                            setPicked(
+                              e.target.checked
+                                ? [...picked, x.id]
+                                : picked.filter((id) => id !== x.id),
+                            )
+                          }
+                        />
+                      ) : null}
+                    </TableCell>
+                  ) : null}
                   <TableCell className="num">{x.expenseDate}</TableCell>
                   <TableCell className="font-medium">
                     {x.description}
@@ -330,6 +401,40 @@ export function ExpensesList() {
           </Table>
         ) : null}
       </LoadState>
+
+      <FormDialog
+        open={dialog === 'categorize'}
+        onOpenChange={(o) => !o && setDialog(null)}
+        title="Change category"
+        description="Only drafts can be moved, and only to a category with the same meal treatment. Posted expenses are never changed."
+      >
+        <form onSubmit={submitCategorize} className="flex flex-col gap-4">
+          <FormError message={action.error} />
+          <p>
+            You are about to move <strong>{picked.length}</strong> draft expense
+            {picked.length === 1 ? '' : 's'}:
+          </p>
+          <ul className="t-meta max-h-32 list-disc overflow-auto pl-5">
+            {(api.data?.items ?? [])
+              .filter((x) => picked.includes(x.id))
+              .map((x) => (
+                <li key={x.id}>
+                  {x.expenseDate} · {x.description} ({x.categoryName})
+                </li>
+              ))}
+          </ul>
+          <SelectField
+            name="categoryId"
+            label="New category *"
+            required
+            placeholder="Choose a category"
+            options={(cats.data?.items ?? [])
+              .filter((c) => c.status === 'active')
+              .map((c) => ({ value: c.id, label: `${c.groupName}: ${c.name}` }))}
+          />
+          <FormActions busy={action.busy} submitLabel="Move expenses" />
+        </form>
+      </FormDialog>
 
       <FormDialog
         open={dialog === 'new'}

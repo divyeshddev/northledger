@@ -260,6 +260,12 @@ export const categorySchema = z
     status: z.enum(['active', 'archived']).default('active'),
   })
   .strict();
+export const bulkCategorizeSchema = z
+  .object({
+    categoryId: uuid,
+    expenseIds: z.array(uuid).min(1, 'Choose at least one expense.').max(200),
+  })
+  .strict();
 export const adjustmentSchema = z
   .object({
     requestId: uuid,

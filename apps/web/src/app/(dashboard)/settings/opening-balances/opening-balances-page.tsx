@@ -21,6 +21,7 @@ export function OpeningBalancesPage() {
         <OpeningBalancesForm
           corporationPath={corp.path}
           canEdit={corp.can('opening_balance.write')}
+          allowPost
           canReadShareholders={corp.can('shareholder.read')}
           canReadBankAccounts={corp.can('bank_account.read')}
           today={todayIn(info.data?.timezone ?? 'America/Toronto')}

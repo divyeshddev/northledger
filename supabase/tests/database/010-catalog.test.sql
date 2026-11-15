@@ -112,7 +112,7 @@ select results_eq($$select fn collate "default" from callable where auth order b
   'public.update_corporation_settings', 'public.update_document', 'public.update_workspace'
 ], 'the functions callable by authenticated are exactly the allowlist (policy helpers + user RPCs)');
 select results_eq($$select fn collate "default" from callable where svc order by 1$$, array[
-  'workflow.advance_contract_recurrence', 'workflow.allocate_payment', 'workflow.apply_credit_note', 'workflow.attach_expense_receipt',
+  'workflow.advance_contract_recurrence', 'workflow.allocate_payment', 'workflow.apply_credit_note', 'workflow.attach_expense_receipt', 'workflow.bulk_categorize_expenses',
   'workflow.close_fiscal_year', 'workflow.create_account', 'workflow.delete_expense_draft',
   'workflow.delete_invoice_draft', 'workflow.delete_mileage_log', 'workflow.finalize_document', 'workflow.generate_fiscal_year',
   'workflow.issue_credit_note', 'workflow.issue_invoice', 'workflow.lock_period',
@@ -123,7 +123,7 @@ select results_eq($$select fn collate "default" from callable where svc order by
   'workflow.save_expense_category', 'workflow.save_expense_draft', 'workflow.save_invoice_draft', 'workflow.save_mileage_log', 'workflow.save_vehicle',
   'workflow.shareholder_loan_action', 'workflow.unlock_period', 'workflow.update_account',
   'workflow.void_expense', 'workflow.void_invoice'
-], 'the functions callable by service_role are exactly the allowlisted workflow functions (2a: 3, 2b: 6, Phase 4: 30)');
+], 'the functions callable by service_role are exactly the allowlisted workflow functions (2a: 3, 2b: 6, Phase 4: 31)');
 select is_empty($$
   select c.fn from callable c join pg_proc p on p.oid = c.oid
   where c.auth and exists (select 1 from unnest(p.proargnames) a where a ilike '%actor%')

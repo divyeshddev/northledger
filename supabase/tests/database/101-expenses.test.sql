@@ -185,5 +185,22 @@ select tests.login_as_service();
 select throws_ok($$select tests.record_bank_transfer(tests.u('dave'), tests.corp('A1'), pg_temp.d(0), md5('b1')::uuid, md5('b2')::uuid, 5.00, null, md5('tr-d')::uuid)$$, '42501', null, 'a Bookkeeper cannot record a transfer (bank_account.write)');
 select lives_ok($$select tests.record_bank_transfer(tests.u('frank'), tests.corp('A1'), pg_temp.d(0), md5('b1')::uuid, md5('b2')::uuid, 5.00, null, md5('tr-f')::uuid)$$, 'the Accountant can');
 select tests.logout();
+-- 9. bulk categorization: drafts only, same meal treatment, one transaction, audited
+select tests.login_as_service();
+create temp table bc1 as select pg_temp.exp('bc-1', '{}'::jsonb) as id;
+create temp table bc2 as select pg_temp.exp('bc-2', '{}'::jsonb) as id;
+create temp table bc_posted as select id from e1; -- e1 was posted in section 1
+create temp table bc_res as select workflow.bulk_categorize_expenses(tests.u('alice'), tests.corp('A1'), pg_temp.cat('Software subscriptions'),
+  array[(select id from bc1), (select id from bc2), (select id from bc_posted), md5('no-such-expense')::uuid]) as r;
+create temp table bc_meal as select workflow.bulk_categorize_expenses(tests.u('alice'), tests.corp('A1'), pg_temp.cat('Business meals'), array[(select id from bc1)]) as r;
+select throws_ok($$select workflow.bulk_categorize_expenses(tests.u('erin'), tests.corp('A1'), pg_temp.cat('Software subscriptions'), array[(select id from bc2)])$$, '42501', null, 'a Viewer cannot move expenses');
+select throws_ok($$select workflow.bulk_categorize_expenses(tests.u('alice'), tests.corp('A1'), pg_temp.cat('Software subscriptions'), '{}'::uuid[])$$, '22023', null, 'an empty selection is refused');
+select tests.logout();
+select is(jsonb_array_length((select r -> 'updated' from bc_res)), 2, 'two drafts were moved');
+select is(jsonb_array_length((select r -> 'skipped' from bc_res)), 2, 'the posted expense and the unknown id were reported, not moved');
+select is((select category_id from public.expenses where id = (select id from bc1)), pg_temp.cat('Software subscriptions'), 'the draft has the new category');
+select is((select category_id from public.expenses where id = (select id from bc_posted)), pg_temp.cat('Office supplies'), 'the posted expense kept its category');
+select is(jsonb_array_length((select r -> 'updated' from bc_meal)), 0, 'a draft is not moved into a meals category (different tax treatment)');
+select is((select count(*)::int from audit.audit_logs where corporation_id = tests.corp('A1') and action = 'expense.bulk_categorized'), 2, 'each move is audited');
 select * from finish();
 rollback;

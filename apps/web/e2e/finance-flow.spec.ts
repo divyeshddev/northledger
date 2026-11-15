@@ -122,6 +122,31 @@ test('time → invoice → issue → PDF → partial payment → balance; person
   await axe(page, 'shareholder loan');
 });
 
+test('add an account, then post an adjusting entry that uses it', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.context().addCookies(seeded.cookies);
+  await page.goto('/settings/accounting');
+  await expect(page.getByRole('heading', { name: 'Chart of accounts' })).toBeVisible();
+  await page.getByRole('button', { name: 'Add an account' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Account number *').fill('6990');
+  await dialog.getByLabel('Type *').selectOption('expense');
+  await dialog.getByLabel('Name *').fill('E2E sundry');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('cell', { name: 'E2E sundry' })).toBeVisible();
+  await axe(page, 'accounting setup');
+
+  await page.goto('/adjustments');
+  await page.getByLabel('What is this for? *').fill('E2E reclassification');
+  await page.getByLabel('Line 1 account').selectOption({ label: '6990 E2E sundry' });
+  await page.getByLabel('Line 1 debit').fill('5.00');
+  await page.getByLabel('Line 2 account').selectOption({ index: 1 });
+  await page.getByLabel('Line 2 credit').fill('5.00');
+  await expect(page.getByRole('status').filter({ hasText: 'Balanced' })).toBeVisible();
+  await page.getByRole('button', { name: 'Post adjustment' }).click();
+  await expect(page.getByText('The adjustment was posted to the books.')).toBeVisible();
+});
+
 for (const theme of ['light', 'dark'] as const) {
   test(`new pages are accessible and readable in ${theme} mode at phone width`, async ({
     page,
@@ -129,7 +154,14 @@ for (const theme of ['light', 'dark'] as const) {
     await page.context().addCookies(seeded.cookies);
     await page.setViewportSize({ width: 390, height: 800 });
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
-    for (const path of ['/invoices', '/expenses', '/shareholder-loan', '/mileage']) {
+    for (const path of [
+      '/invoices',
+      '/expenses',
+      '/shareholder-loan',
+      '/mileage',
+      '/settings/accounting',
+      '/adjustments',
+    ]) {
       await page.goto(path);
       await expect(page.locator('h1')).toBeVisible();
       await axe(page, `${path} ${theme} mobile`);
