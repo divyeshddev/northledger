@@ -40,7 +40,7 @@ create temp table inv1 as select workflow.save_invoice_draft(tests.u('alice'), t
 select tests.logout();
 select is((select status from public.invoices where id = (select id from inv1)), 'draft', 'the invoice is a draft');
 select is((select invoice_number from public.invoices where id = (select id from inv1)), null, 'a draft has no number');
-select is((select count(*)::int from ledger.journal_entries where source_type = 'invoice'), 0, 'a draft posts nothing');
+select is((select count(*)::int from ledger.journal_entries where corporation_id = tests.corp('A1') and source_type = 'invoice'), 0, 'a draft posts nothing');
 select is((select status from public.time_entries where id = md5('t1')::uuid), 'invoiced', 'time added to the draft is marked invoiced');
 select tests.login_as_service();
 select is((select workflow.save_invoice_draft(tests.u('alice'), tests.corp('A1'), null, jsonb_build_object(
@@ -64,11 +64,11 @@ select is(pg_temp.bal(tests.corp('A1'), 'ar'), 1356.00, 'receivable = invoice to
 select is(pg_temp.bal(tests.corp('A1'), 'gst_collected'), -156.00, 'GST/HST collected is a liability (credit), not revenue');
 select is(pg_temp.bal(tests.corp('A1'), 'revenue_services'), -1200.00, 'revenue is the net amount');
 select is((select count(*)::int from ledger.journal_lines l join ledger.journal_entries e on e.corporation_id = l.corporation_id and e.id = l.journal_entry_id
-            where e.source_type = 'invoice' and l.tax_code = 'gst_hst:ON:13'), 2, 'revenue and tax lines carry the jurisdiction and rate');
+            where e.corporation_id = tests.corp('A1') and e.source_type = 'invoice' and l.tax_code = 'gst_hst:ON:13'), 2, 'revenue and tax lines carry the jurisdiction and rate');
 select tests.login_as_service();
 select lives_ok($$select workflow.issue_invoice(tests.u('alice'), tests.corp('A1'), (select id from inv1))$$, 'issuing again is an idempotent replay');
 select tests.logout();
-select is((select count(*)::int from ledger.journal_entries where source_type = 'invoice'), 1, 'and posted nothing new');
+select is((select count(*)::int from ledger.journal_entries where corporation_id = tests.corp('A1') and source_type = 'invoice'), 1, 'and posted nothing new');
 select is((select next_value from public.number_sequences where corporation_id = tests.corp('A1') and kind = 'invoice'), 2::bigint, 'and used no number');
 select throws_ok($$set local role nl_workflow; update public.invoices set total = 5, subtotal = 5, tax_total = 0 where id = (select id from inv1)$$,
   '42501', null, 'an issued invoice cannot be edited, even by the workflow role');
@@ -140,7 +140,7 @@ select workflow.issue_invoice(tests.u('alice'), tests.corp('A1'), (select id fro
 select lives_ok($$select workflow.void_invoice(tests.u('alice'), tests.corp('A1'), (select id from inv3), pg_temp.d(0) + 8, 'Issued by mistake')$$, 'an unpaid invoice can be voided');
 select tests.logout();
 select is((select status from public.invoices where id = (select id from inv3)), 'void', 'the invoice is void');
-select is((select count(*)::int from ledger.journal_entries where source_type = 'invoice' and kind = 'reversal'), 1, 'one reversing entry');
+select is((select count(*)::int from ledger.journal_entries where corporation_id = tests.corp('A1') and source_type = 'invoice' and kind = 'reversal'), 1, 'one reversing entry');
 select is(pg_temp.bal(tests.corp('A1'), 'ar'), 113.00, 'receivable is the sum of the open invoice balances after the void');
 select is((select sum(balance) from public.invoice_balances where corporation_id = tests.corp('A1')), 113.00, 'RECONCILIATION: ledger receivable = sum of open invoice balances');
 select is((select sum(debit) - sum(credit) from ledger.trial_balance where corporation_id = tests.corp('A1')), 0.00, 'the trial balance still sums to zero');
@@ -188,5 +188,18 @@ select throws_ok($$select workflow.record_payment(tests.u('alice'), tests.corp('
   'client_request_id', md5('p-locked')::uuid))$$, 'NL010', null, 'a payment cannot be dated in a locked period');
 select tests.logout();
 select is((select count(*)::int from public.payments where client_request_id = md5('p-locked')::uuid), 0, 'and the refused payment left nothing behind (atomic)');
+
+-- 6. locked month: void is refused, but money can still be applied to an invoice dated in it (Review 17)
+select tests.login_as_service();
+create temp table inv6 as select workflow.save_invoice_draft(tests.u('alice'), tests.corp('A1'), null, jsonb_build_object(
+  'client_id', md5('c2')::uuid, 'issue_date', pg_temp.d(2), 'due_date', pg_temp.d(2) + 30, 'place_of_supply_province', 'ON', 'subtotal', '40.00', 'tax_total', '5.20', 'total', '45.20',
+  'lines', jsonb_build_array(jsonb_build_object('description', 'Locked month', 'quantity', '1', 'unit_price', '40.00', 'line_total', '40.00', 'tax_code', 'gst_hst', 'tax_rate', '13', 'tax_amount', '5.20')))) as id;
+select workflow.issue_invoice(tests.u('alice'), tests.corp('A1'), (select id from inv6));
+select workflow.lock_period(tests.u('alice'), tests.corp('A1'), pg_temp.period_of(tests.corp('A1'), pg_temp.d(2)), 'month end');
+select throws_ok($$select workflow.void_invoice(tests.u('alice'), tests.corp('A1'), (select id from inv6), pg_temp.d(4), 'void in a locked month')$$, 'NL010', null, 'an invoice in a locked month cannot be voided (issue a credit note)');
+select lives_ok($$select workflow.record_payment(tests.u('alice'), tests.corp('A1'), jsonb_build_object('client_id', md5('c2')::uuid, 'bank_account_id', md5('b1')::uuid, 'payment_date', pg_temp.d(4), 'amount', '45.20', 'method', 'etransfer',
+  'client_request_id', md5('p-locked-inv')::uuid, 'allocations', jsonb_build_array(jsonb_build_object('invoice_id', (select id from inv6), 'amount', '45.20'))))$$, 'a payment dated in an open month can be applied to an invoice dated in a locked month');
+select tests.logout();
+select is((select balance from public.invoice_balances where invoice_id = (select id from inv6)), 0.00, 'and the invoice is paid');
 select * from finish();
 rollback;

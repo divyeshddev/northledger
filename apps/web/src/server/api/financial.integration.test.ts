@@ -42,7 +42,7 @@ import {
   GET as listExpenses,
   POST as createExpense,
 } from '@/app/api/v1/corporations/[corporationId]/expenses/route';
-import { GET as getExpense } from '@/app/api/v1/corporations/[corporationId]/expenses/[expenseId]/route';
+import { GET as getExpense, DELETE as deleteExpense } from '@/app/api/v1/corporations/[corporationId]/expenses/[expenseId]/route';
 import { POST as postExpense } from '@/app/api/v1/corporations/[corporationId]/expenses/[expenseId]/post/route';
 import { POST as voidExpense } from '@/app/api/v1/corporations/[corporationId]/expenses/[expenseId]/void/route';
 import { POST as reviewExpense } from '@/app/api/v1/corporations/[corporationId]/expenses/[expenseId]/review/route';
@@ -64,6 +64,16 @@ import { POST as createOtherIncome } from '@/app/api/v1/corporations/[corporatio
 import { POST as postAdjustment } from '@/app/api/v1/corporations/[corporationId]/adjustments/route';
 import { GET as taxRates } from '@/app/api/v1/corporations/[corporationId]/tax-rates/route';
 import { PUT as putNumbering } from '@/app/api/v1/corporations/[corporationId]/numbering/route';
+
+import { POST as allocate } from '@/app/api/v1/corporations/[corporationId]/payments/[paymentId]/allocations/route';
+import { PUT as putExpense } from '@/app/api/v1/corporations/[corporationId]/expenses/[expenseId]/route';
+import { POST as attachReceipt } from '@/app/api/v1/corporations/[corporationId]/expenses/[expenseId]/receipts/route';
+import { GET as getCreditNote } from '@/app/api/v1/corporations/[corporationId]/credit-notes/[creditNoteId]/route';
+import { POST as applyCredit } from '@/app/api/v1/corporations/[corporationId]/credit-notes/[creditNoteId]/apply/route';
+import { PUT as putCategory } from '@/app/api/v1/corporations/[corporationId]/expense-categories/[categoryId]/route';
+import { PUT as putAccount } from '@/app/api/v1/corporations/[corporationId]/accounts/[accountId]/route';
+import { POST as postOpening } from '@/app/api/v1/corporations/[corporationId]/opening-balances/post/route';
+import { PUT as putOpeningDraft } from '@/app/api/v1/corporations/[corporationId]/opening-balances/route';
 
 let alice: TestUser, bob: TestUser, bookkeeper: TestUser, viewer: TestUser, accountant: TestUser;
 let wsA: string, corpA: string, corpB: string;
@@ -712,6 +722,85 @@ describe('expenses, shareholder loan, accounts', () => {
   });
 });
 
+
+describe('the handlers not exercised above, and a corporation that is not registered', () => {
+  it('allocation of an unapplied receipt, credit-note application and credit note by id', async () => {
+    const mk = async (desc: string) => {
+      const r = await as(bookkeeper, createInvoice, C(), { body: { clientId, issueDate: today, lines: [{ description: desc, quantity: '1', unitPrice: '100.00', taxCode: 'gst_hst' }] } });
+      await as(bookkeeper, issueInvoice, { ...C(), invoiceId: r.json.id }, { body: {} });
+      return r.json.id as string;
+    };
+    const inv = await mk('For allocation');
+    const pay = await as(bookkeeper, createPayment, C(), { body: { clientId, bankAccountId: bankId, paymentDate: today, amount: '60.00', method: 'cash', clientRequestId: uuid(), allocations: [] } });
+    expect(pay.status).toBe(201);
+    const rid = uuid();
+    const a = await as(bookkeeper, allocate, { ...C(), paymentId: pay.json.id }, { body: { invoiceId: inv, amount: '60.00', allocatedOn: today, clientRequestId: rid } });
+    expect(a.status).toBe(201);
+    expect((await as(bookkeeper, allocate, { ...C(), paymentId: pay.json.id }, { body: { invoiceId: inv, amount: '60.00', allocatedOn: today, clientRequestId: rid } })).json.id).toBe(a.json.id);
+    expect((await as(bookkeeper, allocate, { ...C(), paymentId: pay.json.id }, { body: { invoiceId: inv, amount: '1.00', allocatedOn: today, clientRequestId: uuid() } })).status).toBe(400);
+    expect((await as(viewer, getInvoice, { ...C(), invoiceId: inv })).json).toMatchObject({ balance: '53.00' });
+    const paid = await mk('Paid then credited');
+    await as(bookkeeper, createPayment, C(), { body: { clientId, bankAccountId: bankId, paymentDate: today, amount: '113.00', method: 'cash', clientRequestId: uuid(), allocations: [{ invoiceId: paid, amount: '113.00' }] } });
+    const cn = await as(accountant, createCreditNote, C(), { body: { invoiceId: paid, issueDate: today, reason: 'Goodwill', lines: [{ description: 'Credit', quantity: '1', unitPrice: '40.00', taxCode: 'gst_hst' }] } });
+    await as(accountant, issueCreditNote, { ...C(), creditNoteId: cn.json.id }, { body: {} });
+    const got = await as(viewer, getCreditNote, { ...C(), creditNoteId: cn.json.id });
+    expect(got.json).toMatchObject({ status: 'issued', total: '45.20' });
+    expect((await as(accountant, applyCredit, { ...C(), creditNoteId: cn.json.id }, { body: { invoiceId: inv, amount: '45.20', allocatedOn: today, clientRequestId: uuid() } })).status).toBe(201);
+    expect((await as(viewer, getInvoice, { ...C(), invoiceId: inv })).json).toMatchObject({ balance: '7.80' });
+    expect((await as(bookkeeper, applyCredit, { ...C(), creditNoteId: cn.json.id }, { body: { invoiceId: inv, amount: '1.00', allocatedOn: today, clientRequestId: uuid() } })).status).toBe(403);
+  });
+
+  it('expense edit and delete of a draft, a receipt link, category and account edits', async () => {
+    const e = await as(bookkeeper, createExpense, C(), { body: { expenseDate: today, description: 'Draft to edit', categoryId, amountBeforeTax: '10.00', paidByType: 'bank_account', paidByBankAccountId: bankId } });
+    expect(e.status).toBe(201);
+    expect((await as(bookkeeper, putExpense, { ...C(), expenseId: e.json.id }, { body: { expenseDate: today, description: 'Edited', categoryId, amountBeforeTax: '12.00', paidByType: 'bank_account', paidByBankAccountId: bankId } })).status).toBe(200);
+    expect((await as(viewer, getExpense, { ...C(), expenseId: e.json.id })).json).toMatchObject({ description: 'Edited', totalAmount: '12.00' });
+    expect((await as(viewer, putExpense, { ...C(), expenseId: e.json.id }, { body: { expenseDate: today, description: 'x', categoryId, amountBeforeTax: '1.00', paidByType: 'unpaid' } })).status).toBe(403);
+    expect((await as(bookkeeper, attachReceipt, { ...C(), expenseId: e.json.id }, { body: { documentId: uuid() } })).status).toBe(404);
+    expect((await as(bookkeeper, deleteExpense, { ...C(), expenseId: e.json.id })).status).toBe(200);
+    expect((await as(viewer, getExpense, { ...C(), expenseId: e.json.id })).status).toBe(404);
+    const cats = (await as(viewer, listCategories, C())).json.items as { id: string; name: string; groupName: string; ledgerAccountId: string }[];
+    const gifts = cats.find((c) => c.name === 'Gifts')!;
+    expect((await as(bookkeeper, putCategory, { ...C(), categoryId: gifts.id }, { body: { name: 'Gifts and flowers', groupName: 'Other', ledgerAccountId: gifts.ledgerAccountId } })).status).toBe(200);
+    const accts = (await as(accountant, listAccounts, C())).json.items as { id: string; code: string; isSystem: boolean }[];
+    const ar = accts.find((a) => a.code === '1100')!;
+    expect((await as(alice, putAccount, { ...C(), accountId: ar.id }, { body: { name: 'Receivables', isActive: false } })).status).toBe(400); // a system account cannot be deactivated
+    expect((await as(alice, putAccount, { ...C(), accountId: ar.id }, { body: { name: 'Trade receivables', isActive: true } })).status).toBe(200);
+    expect((await as(bookkeeper, putAccount, { ...C(), accountId: ar.id }, { body: { name: 'x', isActive: true } })).status).toBe(403);
+    const gift = accts.find((a) => a.code === '6990')!;
+    expect((await as(alice, putAccount, { ...C(), accountId: gift.id }, { body: { name: 'Team gifts', isActive: false } })).status).toBe(400); // still used by the Gifts category
+  });
+
+  it('opening balances: save the draft, post it once; Bookkeeper cannot post', async () => {
+    const saved = await as(alice, putOpeningDraft, C(), { body: { asOfDate: `${today.slice(0, 4)}-01-01`, deferredToAccountant: false, lines: [{ lineType: 'bank_balance', amount: '1000.00', bankAccountId: bankId }] } });
+    expect(saved.status).toBe(200);
+    const setId = saved.json.id ?? saved.json.setId;
+    expect(typeof setId).toBe('string');
+    expect((await as(bookkeeper, postOpening, C(), { body: { setId } })).status).toBe(403);
+    const p = await as(accountant, postOpening, C(), { body: { setId } });
+    expect(p.status).toBe(200);
+    expect((await as(accountant, postOpening, C(), { body: { setId } })).json.entryId).toBe(p.json.entryId);
+  });
+
+  it('a corporation that is not registered for GST/HST: no tax on documents, no input tax credit', async () => {
+    const B = { corporationId: corpB };
+    const cl = (await as(bob, createClient, B, { body: { name: 'B Client', provinceForTax: 'ON' } })).json.id;
+    const bank = (await as(bob, createBank, B, { body: { name: 'B bank', accountType: 'chequing' } })).json.id;
+    const k = (await as(bob, createContract, B, { body: { clientId: cl, contractNumber: 'B-1', title: 'B', contractType: 'hourly', billingModel: 'time_hours', hourlyRate: '50.00' } })).json.id;
+    await as(bob, createTime, B, { body: { contractId: k, date: today, quantity: '2', unit: 'hours' } });
+    expect((await as(bob, createInvoice, B, { body: { clientId: cl, issueDate: today, lines: [{ description: 'x', quantity: '1', unitPrice: '10.00', taxCode: 'gst_hst' }] } })).status).toBe(400);
+    const d = await as(bob, createInvoice, B, { body: { clientId: cl, issueDate: today, lines: [] } });
+    const at = await as(bob, addTime, { ...B, invoiceId: d.json.id }, { body: {} });
+    expect(at.status, JSON.stringify(at.json)).toBe(200);
+    expect((await as(bob, getInvoice, { ...B, invoiceId: d.json.id })).json).toMatchObject({ subtotal: '100.00', taxTotal: '0.00', total: '100.00' });
+    expect((await as(bob, issueInvoice, { ...B, invoiceId: d.json.id }, { body: {} })).status).toBe(200);
+    const cat = ((await as(bob, listCategories, B)).json.items as { id: string; name: string }[]).find((c) => c.name === 'Office supplies')!.id;
+    const e = await as(bob, createExpense, B, { body: { expenseDate: today, description: 'Receipt with tax', categoryId: cat, amountBeforeTax: '100.00', taxAmount: '13.00', taxCode: 'gst_hst', paidByType: 'bank_account', paidByBankAccountId: bank } });
+    expect((await as(bob, postExpense, { ...B, expenseId: e.json.id }, { body: {} })).status).toBe(200);
+    expect((await as(bob, getExpense, { ...B, expenseId: e.json.id })).json).toMatchObject({ itcAmount: '0.00', expenseAmount: '113.00' });
+  });
+});
+
 describe('tenant isolation of every new resource', () => {
   it('another workspace gets 404 on every path, and an id of another corporation is 404 inside mine', async () => {
     const other = { corporationId: corpA };
@@ -736,7 +825,7 @@ describe('tenant isolation of every new resource', () => {
     expect((await as(bob, getInvoice, { corporationId: corpB, invoiceId })).status).toBe(404);
     expect((await as(alice, getInvoice, { ...C(), invoiceId: uuid() })).status).toBe(404);
     expect((await as(alice, listInvoices, C())).json.total).toBeGreaterThan(0);
-    expect((await as(bob, listInvoices, { corporationId: corpB })).json.total).toBe(0);
+    expect(((await as(bob, listInvoices, { corporationId: corpB })).json.items as { id: string }[]).some((i) => i.id === invoiceId)).toBe(false);
   });
 });
 

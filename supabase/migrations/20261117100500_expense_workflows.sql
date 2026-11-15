@@ -34,7 +34,7 @@ begin
   select exists (select 1 from public.corporation_gst_methods m where m.corporation_id = p_corporation and m.method = 'quick'
     and e.expense_date between m.effective_from and coalesce(m.effective_to, date '9999-12-31')) into v_quick;
   v_exp_itc := pg_catalog.round(e.tax_amount * e.itc_eligible_percentage / 100 * e.business_use_percentage / 100, 2);
-  if v_quick and e.classification = 'operating' then
+  if (v_quick and e.classification = 'operating') or not private.registered_on(p_corporation, e.expense_date) then
     v_exp_itc := 0;
   end if;
   if abs(e.itc_amount - v_exp_itc) > 0.01 then
@@ -79,8 +79,8 @@ begin
          coalesce(sum(x.debit) filter (where a.system_key = 'itc_receivable'), 0),
          coalesce(sum(x.debit) filter (where a.system_key = 'benefit_review' or a.system_key like 'shareholder\_loan:%'), 0),
          coalesce(sum(x.credit), 0),
-         count(*) filter (where not (a.account_type = 'expense' or a.system_key in ('capital_assets', 'itc_receivable', 'ap')
-                                     or a.system_key like 'shareholder\_loan:%' or a.system_key like 'bank:%' or a.system_key like 'card:%'))
+         count(*) filter (where not (a.account_type = 'expense' or coalesce(a.system_key, '') in ('capital_assets', 'itc_receivable', 'ap')
+                                     or coalesce(a.system_key, '') like 'shareholder\_loan:%' or coalesce(a.system_key, '') like 'bank:%' or coalesce(a.system_key, '') like 'card:%'))
     into v_exp, v_itc, v_pers, v_cr, v_other
     from pg_catalog.jsonb_to_recordset(p_lines) x (account_id uuid, debit numeric, credit numeric)
     join ledger.accounts a on a.corporation_id = p_corporation and a.id = x.account_id;
@@ -105,7 +105,7 @@ begin
   end if;
   select b.ledger_account_id into v_bank from public.bank_accounts b where b.corporation_id = p_corporation and b.id = p.bank_account_id;
   select coalesce(sum(x.debit) filter (where a.system_key = 'ap'), 0), coalesce(sum(x.credit) filter (where x.account_id = v_bank), 0),
-         count(*) filter (where a.system_key <> 'ap' and x.account_id <> v_bank)
+         count(*) filter (where coalesce(a.system_key, '') <> 'ap' and x.account_id <> v_bank)
     into v_dr, v_cr, v_other
     from pg_catalog.jsonb_to_recordset(p_lines) x (account_id uuid, debit numeric, credit numeric)
     join ledger.accounts a on a.corporation_id = p_corporation and a.id = x.account_id;
@@ -127,7 +127,7 @@ begin
   select b.ledger_account_id into v_bank from public.bank_accounts b where b.corporation_id = p_corporation and b.id = o.bank_account_id;
   select coalesce(sum(x.debit) filter (where x.account_id = v_bank), 0), coalesce(sum(x.credit) filter (where a.system_key = 'other_income'), 0),
          coalesce(sum(x.credit) filter (where a.system_key = 'gst_collected'), 0),
-         count(*) filter (where x.account_id <> v_bank and a.system_key not in ('other_income', 'gst_collected'))
+         count(*) filter (where x.account_id <> v_bank and coalesce(a.system_key, '') not in ('other_income', 'gst_collected'))
     into v_dr, v_inc, v_tax, v_other
     from pg_catalog.jsonb_to_recordset(p_lines) x (account_id uuid, debit numeric, credit numeric)
     join ledger.accounts a on a.corporation_id = p_corporation and a.id = x.account_id;
@@ -422,7 +422,7 @@ create function workflow.record_bank_transfer(p_actor_user_id uuid, p_corporatio
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare v_ws uuid; v_id uuid; v_from uuid; v_to uuid; v_entry uuid;
 begin
-  select g.workspace_id into v_ws from private.workflow_gate(p_actor_user_id, p_corporation_id, 'invoice.write') g;
+  select g.workspace_id into v_ws from private.workflow_gate(p_actor_user_id, p_corporation_id, 'bank_account.write') g;
   select t.id into v_id from public.bank_transfers t where t.corporation_id = p_corporation_id and t.client_request_id = p_client_request_id;
   if found then return v_id; end if;
   if p_from = p_to or p_amount is null or p_amount <= 0 or p_amount <> pg_catalog.round(p_amount, 2) then

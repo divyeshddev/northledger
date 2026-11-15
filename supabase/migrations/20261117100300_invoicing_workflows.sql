@@ -115,7 +115,7 @@ begin
     select coalesce(sum(x.debit) filter (where a.system_key = 'ar'), 0),
            coalesce(sum(x.credit) filter (where a.account_type = 'revenue'), 0),
            coalesce(sum(x.credit) filter (where a.system_key = 'gst_collected'), 0),
-           count(*) filter (where not (a.system_key in ('ar', 'gst_collected') or a.account_type = 'revenue'))
+           count(*) filter (where not (coalesce(a.system_key, '') in ('ar', 'gst_collected') or a.account_type = 'revenue'))
       into v_ar, v_rev, v_tax, v_other
       from pg_catalog.jsonb_to_recordset(p_lines) x (account_id uuid, debit numeric, credit numeric)
       join ledger.accounts a on a.corporation_id = p_corporation and a.id = x.account_id;
@@ -145,7 +145,7 @@ begin
          coalesce(sum(x.debit) filter (where a.system_key = 'gst_collected'), 0),
          coalesce(sum(x.credit) filter (where a.system_key = 'ar'), 0),
          coalesce(sum(x.credit) filter (where a.system_key = 'customer_credits'), 0),
-         count(*) filter (where not (a.system_key in ('ar', 'gst_collected', 'customer_credits') or a.account_type = 'revenue'))
+         count(*) filter (where not (coalesce(a.system_key, '') in ('ar', 'gst_collected', 'customer_credits') or a.account_type = 'revenue'))
     into v_rev, v_tax, v_ar, v_cc, v_other
     from pg_catalog.jsonb_to_recordset(p_lines) x (account_id uuid, debit numeric, credit numeric)
     join ledger.accounts a on a.corporation_id = p_corporation and a.id = x.account_id;
@@ -169,7 +169,7 @@ begin
   select coalesce(sum(x.debit) filter (where x.account_id = v_bank), 0),
          coalesce(sum(x.credit) filter (where a.system_key = 'ar'), 0),
          coalesce(sum(x.credit) filter (where a.system_key = 'unapplied_receipts'), 0),
-         count(*) filter (where not (x.account_id = v_bank or a.system_key in ('ar', 'unapplied_receipts')))
+         count(*) filter (where not (x.account_id = v_bank or coalesce(a.system_key, '') in ('ar', 'unapplied_receipts')))
     into v_dr_bank, v_cr_ar, v_cr_un, v_other
     from pg_catalog.jsonb_to_recordset(p_lines) x (account_id uuid, debit numeric, credit numeric)
     join ledger.accounts a on a.corporation_id = p_corporation and a.id = x.account_id;
@@ -188,7 +188,7 @@ begin
     raise exception 'the entry date must equal the allocation date' using errcode = '22023';
   end if;
   select coalesce(sum(x.debit) filter (where a.system_key = 'unapplied_receipts'), 0), coalesce(sum(x.credit) filter (where a.system_key = 'ar'), 0),
-         count(*) filter (where a.system_key not in ('unapplied_receipts', 'ar'))
+         count(*) filter (where coalesce(a.system_key, '') not in ('unapplied_receipts', 'ar'))
     into v_dr, v_cr, v_other
     from pg_catalog.jsonb_to_recordset(p_lines) x (account_id uuid, debit numeric, credit numeric)
     join ledger.accounts a on a.corporation_id = p_corporation and a.id = x.account_id;
@@ -207,7 +207,7 @@ begin
     raise exception 'the entry date must equal the application date' using errcode = '22023';
   end if;
   select coalesce(sum(x.debit) filter (where a.system_key = 'customer_credits'), 0), coalesce(sum(x.credit) filter (where a.system_key = 'ar'), 0),
-         count(*) filter (where a.system_key not in ('customer_credits', 'ar'))
+         count(*) filter (where coalesce(a.system_key, '') not in ('customer_credits', 'ar'))
     into v_dr, v_cr, v_other
     from pg_catalog.jsonb_to_recordset(p_lines) x (account_id uuid, debit numeric, credit numeric)
     join ledger.accounts a on a.corporation_id = p_corporation and a.id = x.account_id;
@@ -308,7 +308,7 @@ begin
       select a.id into v_acct from ledger.accounts a where a.corporation_id = p_corporation_id and a.system_key = 'revenue_services';
     end if;
     if not exists (select 1 from ledger.accounts a where a.corporation_id = p_corporation_id and a.id = v_acct and a.account_type = 'revenue' and a.is_active
-                    and (a.system_key in ('revenue_services', 'other_income') or not a.is_system)) then
+                    and (coalesce(a.system_key, '') in ('revenue_services', 'other_income') or not a.is_system)) then
       raise exception 'Line % needs an active revenue account.', v_n using errcode = '22023';
     end if;
     insert into public.invoice_lines (workspace_id, corporation_id, invoice_id, line_no, description, quantity, unit_price, line_total,
@@ -605,7 +605,7 @@ begin
     v_acct := nullif(v_line ->> 'revenue_account_id', '')::uuid;
     if v_acct is null then select a.id into v_acct from ledger.accounts a where a.corporation_id = p_corporation_id and a.system_key = 'revenue_services'; end if;
     if not exists (select 1 from ledger.accounts a where a.corporation_id = p_corporation_id and a.id = v_acct and a.account_type = 'revenue' and a.is_active
-                    and (a.system_key in ('revenue_services', 'other_income') or not a.is_system)) then
+                    and (coalesce(a.system_key, '') in ('revenue_services', 'other_income') or not a.is_system)) then
       raise exception 'Line % needs an active revenue account.', v_n using errcode = '22023';
     end if;
     insert into public.credit_note_lines (workspace_id, corporation_id, credit_note_id, line_no, description, quantity, unit_price, line_total,

@@ -13,7 +13,7 @@ import {
   formValues,
 } from '@/components/data/forms';
 import { LoadState, PageIntro } from '@/components/data/state';
-import { InvoiceStatus, today } from '@/components/finance/status';
+import { InvoiceStatus, todayIn } from '@/components/finance/status';
 import { Money } from '@/components/financial/money';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -173,7 +173,7 @@ export function InvoicesList() {
             label="Invoice date *"
             type="date"
             required
-            defaultValue={today()}
+            defaultValue={todayIn(corp.timezone)}
           />
           <FormActions
             busy={action.busy}

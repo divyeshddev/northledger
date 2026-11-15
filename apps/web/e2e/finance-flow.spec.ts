@@ -54,6 +54,14 @@ test('time → invoice → issue → PDF → partial payment → balance; person
   await expect(page.getByLabel('Line 1 description')).toHaveValue(/hours/);
   await expect(page.getByRole('cell', { name: /^after save$/ })).toHaveCount(0);
   await axe(page, 'invoice draft');
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await axe(page, `invoice draft mobile ${scheme}`);
+    await page.screenshot({ path: `test-results/screens/finance-invoice-draft__mobile__${scheme}.png`, fullPage: true });
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.emulateMedia({ colorScheme: 'light' });
   await page.getByRole('button', { name: 'Issue invoice' }).click();
   await expect(page.getByRole('heading', { name: /Invoice INV-\d{4}/ })).toBeVisible();
   await expect(page.getByText('Unpaid').first()).toBeVisible();
@@ -64,6 +72,8 @@ test('time → invoice → issue → PDF → partial payment → balance; person
   expect(pdf.status()).toBe(200);
   expect(pdf.headers()['content-type']).toBe('application/pdf');
   expect((await pdf.body()).subarray(0, 5).toString('latin1')).toBe('%PDF-');
+  (await import('node:fs')).mkdirSync('test-results/screens', { recursive: true });
+  (await import('node:fs')).writeFileSync('test-results/screens/finance-invoice.pdf', await pdf.body());
 
   // partial payment
   await page.getByRole('button', { name: 'Record payment' }).click();

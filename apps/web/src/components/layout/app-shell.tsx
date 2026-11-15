@@ -224,8 +224,9 @@ export function AppShell({
           role="status"
           className="border-b border-border bg-warning-soft px-4 py-2 text-sm text-warning-soft-foreground md:px-8"
         >
-          Clients, contracts, time, suppliers, documents and team access are real in this version.
-          Invoices, expenses and the ledger are not built yet, so there are no financial figures.
+          Invoices, payments, expenses and the shareholder loan are real in this version and post to
+          the ledger. Reports, the dashboard figures, mileage, payroll and tax returns are not built
+          yet, and tax figures are estimates to confirm with your accountant.
         </div>
 
         <main id="main" tabIndex={-1} className="flex-1 px-4 py-8 outline-none md:px-8">

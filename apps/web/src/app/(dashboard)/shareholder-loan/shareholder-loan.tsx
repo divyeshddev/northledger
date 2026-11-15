@@ -11,7 +11,7 @@ import {
   formValues,
 } from '@/components/data/forms';
 import { LoadState, PageIntro } from '@/components/data/state';
-import { newId, today } from '@/components/finance/status';
+import { newId, todayIn } from '@/components/finance/status';
 import { Money } from '@/components/financial/money';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -235,7 +235,7 @@ export function ShareholderLoan() {
               label="Date *"
               type="date"
               required
-              defaultValue={today()}
+              defaultValue={todayIn(corp.timezone)}
             />
             <TextField name="amount" label="Amount *" required inputMode="decimal" />
             <TextField name="memo" label="Note" />

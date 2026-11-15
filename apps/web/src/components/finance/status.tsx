@@ -16,5 +16,12 @@ export function InvoiceStatus({ status }: { status: string }) {
   const s = INVOICE[status] ?? { label: status, tone: 'neutral' as const };
   return <StatusBadge tone={s.tone}>{s.label}</StatusBadge>;
 }
-export const today = () => new Date().toISOString().slice(0, 10);
+/** Today's date in the given IANA timezone (the corporation's or the person's), never the browser's UTC clock. */
+export function todayIn(timezone: string | undefined): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: timezone ?? 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  } catch {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  }
+}
 export const newId = () => crypto.randomUUID();

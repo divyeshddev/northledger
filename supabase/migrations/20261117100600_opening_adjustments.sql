@@ -15,7 +15,7 @@ begin
   select coalesce(sum(l.amount), 0) into v_lines from public.opening_balance_lines l where l.corporation_id = p_corporation and l.opening_balance_set_id = p_source_id;
   select coalesce(sum(x.debit + x.credit), 0) into v_posted
     from pg_catalog.jsonb_to_recordset(p_lines) x (account_id uuid, debit numeric, credit numeric)
-    join ledger.accounts a on a.corporation_id = p_corporation and a.id = x.account_id where a.system_key <> 'opening_balance_equity';
+    join ledger.accounts a on a.corporation_id = p_corporation and a.id = x.account_id where coalesce(a.system_key, '') <> 'opening_balance_equity';
   if v_posted <> v_lines then raise exception 'control total: the opening entry does not match the opening balance lines' using errcode = 'NL013'; end if;
 end $$;
 insert into ledger.posting_sources (source_type, description, verifier, allowed_kinds, may_post_restricted) values

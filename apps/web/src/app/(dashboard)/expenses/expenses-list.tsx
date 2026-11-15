@@ -12,7 +12,7 @@ import {
   formValues,
 } from '@/components/data/forms';
 import { LoadState, PageIntro } from '@/components/data/state';
-import { newId, today } from '@/components/finance/status';
+import { newId, todayIn } from '@/components/finance/status';
 import { Money } from '@/components/financial/money';
 import { StatusBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -346,7 +346,7 @@ export function ExpensesList() {
             label="Date *"
             type="date"
             required
-            defaultValue={today()}
+            defaultValue={todayIn(corp.timezone)}
           />
           <SelectField
             name="supplierId"
@@ -475,7 +475,7 @@ export function ExpensesList() {
               label="Date *"
               type="date"
               required
-              defaultValue={today()}
+              defaultValue={todayIn(corp.timezone)}
             />
             <TextField
               name="amount"
@@ -507,7 +507,7 @@ export function ExpensesList() {
               label="Void date *"
               type="date"
               required
-              defaultValue={today()}
+              defaultValue={todayIn(corp.timezone)}
             />
             <AreaField name="reason" label="Reason *" required minLength={5} />
             <FormActions

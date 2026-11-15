@@ -128,3 +128,21 @@ New user-callable functions (all `SECURITY DEFINER`, owner `nl_definer`, no acto
 
 Tests: `090-business.test.sql` (225 assertions: cross-corporation parents, role matrix, tenants, mass assignment, archive, primary contact, time rules, contract rules, read-only workspaces, history, shareholdings, opening balances, documents, settings, audit), `010-catalog.test.sql` extended (49 assertions), `apps/web/src/server/api/business.integration.test.ts` (every handler against another workspace, every resource's roles and validation).
 
+
+
+## 10. Financial workflows (Phase 4)
+
+Migrations `20261117100000` to `…100600` (never edit 1 to 15). **Every table is read through RLS and written only by `workflow.*` functions** (owner `nl_workflow`, `EXECUTE` for `service_role` only, actor re-verified by `private.workflow_gate`):
+
+| Table or view | Read capability | Writes |
+|---|---|---|
+| `invoices`, `invoice_lines`, `invoice_time_entries`, `credit_notes`, `credit_note_lines`, `payments`, `payment_allocations`, `credit_note_applications`, `other_income`, `number_sequences` (and views `invoice_balances`, `invoice_overview`, `payment_unapplied`, `credit_note_unapplied`) | `invoice.read` | none for `authenticated`; numbering format only through `public.set_numbering_format` (`corporation.operational_settings`) |
+| `expenses`, `expense_payments`, `capital_assets`, `expense_documents`, `expense_categories` (and `expense_balances`, `expense_overview`) | `expense.read` | none for `authenticated` |
+| `bank_transfers` | `bank_account.read` | none |
+| `shareholder_loan_transactions`, view `shareholder_loan_statement` (from the ledger) | `shareholder_loan.read` (statement: also the ledger policy, `report.read`) | none |
+| `chart_of_accounts`, `record_balances` (views over `ledger.*`) | the 2b ledger policies | none |
+| `ref.gst_hst_rates`, `ref.expense_tax_rules`, `ref.vehicle_rate_rules`, `ref.gifi_codes` (global reference; view `tax_rate_lookup`) | any authenticated | migrations only |
+
+Write capabilities used by the workflows: `invoice.write` (drafts, issue, sent, payments, other income), `invoice.void` (void, credit notes), `expense.write`, `expense.review` (Accountant), `bank_account.write` (transfers), `shareholder_loan.write`, `corporation.operational_settings` (accounts, numbering), `opening_balance.write`, `journal.adjust`. The API handlers check the same capability, then call the workflow with the verified user as the actor.
+
+Guards: draft and posted rows are frozen even for `nl_workflow` except the listed moves; every workflow transaction row is frozen once it has its `entry_id` (`private.freeze_posted_row`); period guards on every dated table; the Data API guard test (`010-catalog`) and the dated-source registry cover the new tables. Tests: `100-invoicing` (62 assertions), `101-expenses`, `102-financial-rls` (as `authenticated` users, including another workspace and a Viewer), plus 16 handler tests with concurrency in `financial.integration.test.ts`.

@@ -14,7 +14,7 @@ import {
   formValues,
 } from '@/components/data/forms';
 import { LoadState, PageIntro } from '@/components/data/state';
-import { InvoiceStatus, newId, today } from '@/components/finance/status';
+import { InvoiceStatus, newId, todayIn } from '@/components/finance/status';
 import { Money } from '@/components/financial/money';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -52,6 +52,7 @@ interface Invoice {
   issueDate: string;
   dueDate: string;
   paymentTermsDays: number;
+  placeOfSupplyProvince: string | null;
   notes: string | null;
   subtotal: string;
   taxTotal: string;
@@ -148,6 +149,7 @@ function InvoiceView({
     })),
   );
   const [notes, setNotes] = React.useState(inv.notes ?? '');
+  const [issueDate, setIssueDate] = React.useState(inv.issueDate);
   const [dialog, setDialog] = React.useState<'pay' | 'void' | 'credit' | null>(null);
   const api = { reload };
 
@@ -158,8 +160,7 @@ function InvoiceView({
 
   const draftBody = (current: Line[]) => ({
     clientId: inv.clientId,
-    issueDate: inv.issueDate,
-    dueDate: inv.dueDate,
+    issueDate,
     paymentTermsDays: inv.paymentTermsDays,
     notes: notes.trim() === '' ? null : notes.trim(),
     expectedRowVersion: inv.rowVersion,
@@ -555,7 +556,7 @@ function InvoiceView({
               label="Date received *"
               type="date"
               required
-              defaultValue={today()}
+              defaultValue={todayIn(corp.timezone)}
             />
             <TextField
               name="amount"
@@ -594,7 +595,7 @@ function InvoiceView({
               label="Void date *"
               type="date"
               required
-              defaultValue={today()}
+              defaultValue={todayIn(corp.timezone)}
             />
             <AreaField name="reason" label="Reason *" required minLength={5} />
             <FormActions
@@ -617,7 +618,7 @@ function InvoiceView({
               label="Credit note date *"
               type="date"
               required
-              defaultValue={today()}
+              defaultValue={todayIn(corp.timezone)}
             />
             <TextField
               name="description"

@@ -115,7 +115,7 @@ select tests.logout();
 select is((select balance_owed_to_shareholder from public.shareholder_loan_statement where shareholder_id = md5('s1')::uuid order by entry_date desc, posted_at desc, line_no desc limit 1),
   (113.00 + 56.50 - 56.50 - 500.00 + 100.00), 'the statement balance equals the sum of every movement (the shareholder now owes the corporation)');
 select is(pg_temp.bal(tests.corp('A1'), 'other_income'), -20.00, 'other income is revenue-type');
-select is((select count(*)::int from ledger.journal_entries e where e.source_type = 'bank_transfer'), 1, 'one transfer entry');
+select is((select count(*)::int from ledger.journal_entries e where e.corporation_id = tests.corp('A1') and e.source_type = 'bank_transfer'), 1, 'one transfer entry');
 select is((select sum(debit) - sum(credit) from ledger.trial_balance where corporation_id = tests.corp('A1')), 0.00, 'the trial balance sums to zero');
 select is((select sum(l.debit) from ledger.journal_lines l join ledger.accounts a on a.corporation_id = l.corporation_id and a.id = l.account_id
            where l.corporation_id = tests.corp('A1') and a.system_key like 'dividend%'), null, 'no expense touched a dividend account');
@@ -158,6 +158,32 @@ insert into public.corporation_gst_methods (workspace_id, corporation_id, method
 select tests.login_as_service();
 select throws_ok($$select workflow.post_expense(tests.u('alice'), tests.corp('A1'), pg_temp.exp('quick-itc', '{}'::jsonb))$$, '22023', null, 'under the Quick Method an operating expense cannot claim an input tax credit');
 select lives_ok($$select workflow.post_expense(tests.u('alice'), tests.corp('A1'), pg_temp.exp('quick-ok', jsonb_build_object('itc_amount', '0.00', 'expense_amount', '113.00')))$$, 'and posts with the tax kept in the expense');
+select tests.logout();
+
+create function pg_temp.cat2(p_name text) returns uuid language sql security definer as $$ select id from public.expense_categories where corporation_id = tests.corp('A2') and name = p_name $$;
+grant execute on function pg_temp.cat2(text) to public;
+-- 13. a corporation that is NOT registered for GST/HST: the tax on a receipt stays in the expense, no ITC (Review 17)
+insert into public.bank_accounts (id, corporation_id, name, account_type) values (md5('b-a2')::uuid, tests.corp('A2'), 'A2 chequing', 'chequing');
+select tests.login_as_service();
+create temp table e_unreg as select workflow.save_expense_draft(tests.u('alice'), tests.corp('A2'), null, jsonb_build_object('client_request_id', md5('unreg')::uuid, 'expense_date', pg_temp.d(0),
+  'description', 'Unregistered', 'category_id', pg_temp.cat2('Office supplies'),
+  'amount_before_tax', '100.00', 'tax_amount', '13.00', 'total_amount', '113.00', 'tax_code', 'gst_hst', 'expense_amount', '113.00', 'itc_amount', '0.00', 'personal_amount', '0.00',
+  'paid_by_type', 'bank_account', 'paid_by_bank_account_id', md5('b-a2')::uuid)) as id;
+select lives_ok($$select workflow.post_expense(tests.u('alice'), tests.corp('A2'), (select id from e_unreg))$$, 'an unregistered corporation posts an expense whose tax stays in the cost');
+select throws_ok($$select workflow.post_expense(tests.u('alice'), tests.corp('A2'), workflow.save_expense_draft(tests.u('alice'), tests.corp('A2'), null, jsonb_build_object('client_request_id', md5('unreg2')::uuid, 'expense_date', pg_temp.d(0),
+  'description', 'Unregistered claims ITC', 'category_id', pg_temp.cat2('Office supplies'),
+  'amount_before_tax', '100.00', 'tax_amount', '13.00', 'total_amount', '113.00', 'tax_code', 'gst_hst', 'expense_amount', '100.00', 'itc_amount', '13.00', 'personal_amount', '0.00',
+  'paid_by_type', 'bank_account', 'paid_by_bank_account_id', md5('b-a2')::uuid)))$$, '22023', null, 'and cannot claim an input tax credit');
+select tests.logout();
+select is((select coalesce(sum(l.debit - l.credit), 0) from ledger.journal_lines l join ledger.accounts a on a.corporation_id = l.corporation_id and a.id = l.account_id
+            where l.corporation_id = tests.corp('A2') and a.system_key = 'itc_receivable'), 0.00, 'no ITC receivable was recorded for the unregistered corporation');
+
+-- 14. reconciliation: ITC receivable (ledger) = sum of ITC on posted expenses; transfers need bank_account.write
+select is(pg_temp.bal(tests.corp('A1'), 'itc_receivable'), (select coalesce(sum(itc_amount), 0) from public.expenses where corporation_id = tests.corp('A1') and status = 'posted'),
+  'RECONCILIATION: ITC receivable (ledger) = ITC on posted expenses');
+select tests.login_as_service();
+select throws_ok($$select workflow.record_bank_transfer(tests.u('dave'), tests.corp('A1'), pg_temp.d(0), md5('b1')::uuid, md5('b2')::uuid, 5.00, null, md5('tr-d')::uuid)$$, '42501', null, 'a Bookkeeper cannot record a transfer (bank_account.write)');
+select lives_ok($$select workflow.record_bank_transfer(tests.u('frank'), tests.corp('A1'), pg_temp.d(0), md5('b1')::uuid, md5('b2')::uuid, 5.00, null, md5('tr-f')::uuid)$$, 'the Accountant can');
 select tests.logout();
 select * from finish();
 rollback;

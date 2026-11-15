@@ -42,3 +42,14 @@ Known limits of the ledger as built. Each one is either a deliberate scope cut, 
 24. **The period guard is registry-driven** (`ref.table_classes.posting_date_column`); `time_entries` is deliberately outside it (D-79).
 25. **GST/HST reporting periods** are derived from the corporation's yearly year end (D-77); stored fiscal years that were changed or shortened are not consulted, and a year end on the 29th to 31st that is not a month end is only approximately supported for quarters.
 
+
+## Added in Phase 4
+
+26. **Opening receivables have no invoices.** `post_opening_balances` debits `ar` for the stated amount; the invoice sub-ledger cannot reproduce it, so A/R (ledger) exceeds the sum of open invoice balances by exactly the opening receivable until it is cleared by an adjustment. Aging by invoice for opening receivables is not possible.
+27. **Lines are built in SQL** (D-85): a deviation from the TypeScript-builder design; the verifiers re-check control totals but not every line.
+28. **`gst_hst_period_id` stays null** on every journal line: no GST/HST period table exists, so the filing-period attribution rules of ACCOUNTING-MODEL §4 rule 3 are not implemented. The GST/HST report and filing (Phase 6) must backfill it or group by date.
+29. **Rates, meal limits, mileage rates and GIFI codes are `model_extracted`** (D-90): read from canada.ca through a summarising tool, never confirmed by a person; rates exist only from 2024-01-01 (Nova Scotia from 2016-10-01), so an invoice dated earlier cannot charge tax. `is_non_resident` on a client is ignored: the place of supply is the client's province.
+30. **Only Canadian-dollar accounts post.** Foreign-currency documents, realized FX and revaluation are not built.
+31. **No refund, payment void, write-off or generic reversal of an adjustment** exists; the correction is a credit note, a new adjustment or a void (void is refused once money or a credit is against the document).
+32. **Account-code ranges are finite** (90 bank accounts, 30 cards, 90 shareholders per corporation); the next account fails with a plain message.
+33. **Hosted Supabase is still unverified** for the new function ownership and grants (stop gate 4; D-82 applies).

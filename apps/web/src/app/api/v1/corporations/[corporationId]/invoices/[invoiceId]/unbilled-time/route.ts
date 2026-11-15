@@ -6,7 +6,7 @@ import { problems } from '@/server/api/problem';
 import { workflow } from '@/server/services/workflows';
 import { addUnbilledTimeSchema } from '@northledger/validation';
 import { Money } from '@northledger/domain/money';
-import { buildInvoicePayload } from '@/server/api/financial';
+import { buildInvoicePayload, taxContext } from '@/server/api/financial';
 
 /** "Add unbilled time": groups the client's unbilled billable entries by contract into lines, then saves the draft (which marks them invoiced). */
 export const POST = withTenant({ capability: 'invoice.write' }, async (request, ctx, params) => {
@@ -88,6 +88,7 @@ export const POST = withTenant({ capability: 'invoice.write' }, async (request, 
     g.last = e.entry_date;
     groups.set(e.contract_id, g);
   }
+  const { registered } = await taxContext(ctx, null, inv.issue_date);
   const added = [...groups.entries()].map(([contractId, g]) => {
     const c = byId.get(contractId)!;
     const unit = c.billing_model === 'time_days' ? 'days' : 'hours';
@@ -96,7 +97,7 @@ export const POST = withTenant({ capability: 'invoice.write' }, async (request, 
       description: `${c.title} (${c.contract_number}): ${g.qty.toString()} ${unit}, ${g.first} to ${g.last}`,
       quantity: g.qty.toString(),
       unitPrice: rate,
-      taxCode: 'gst_hst' as const,
+      taxCode: (registered ? 'gst_hst' : 'none') as 'gst_hst' | 'none',
       timeEntryIds: g.ids,
     };
   });
