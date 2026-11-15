@@ -824,7 +824,9 @@ describe('GST/HST: worksheet, filing, payments', () => {
     expect(a.status).toBe(200);
     expect(a.json.smallSupplier.estimate.cpaValidated).toBe(false);
     expect(a.json.smallSupplier.message).toMatch(/registered/);
-    expect(a.json.quickMethodLimit.message).toMatch(/Quick Method limit/);
+    expect(a.json.quickMethodLimit).toBeNull(); // a regular-method corporation is not told about the Quick Method limit
+    const q = await as(viewer, gstAdvisories, C(corpQ));
+    expect(q.json.quickMethodLimit.message).toMatch(/Quick Method limit/);
   });
 });
 

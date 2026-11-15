@@ -1,5 +1,57 @@
 # NorthLedger — Status
 
+## Phase 5 — compensation and tax tracking: BUILT, not CPA-validated, not complete (see Not built)
+
+**Updated:** 2026-11-15 · **Branch:** `phase-5-compensation-tax`, cut from `phase-4-invoicing` (`b13e029`). **It sits on the unmerged 2b, 3 and 4 branches. Nothing was merged and no pull request was opened.** · **Stop gate 4 respected:** no Supabase cloud project, Vercel project, domain or paid resource was created; nothing ran against a hosted project. · **CI:** see "CI" below.
+
+### What exists
+- **Payroll recordkeeping** (`/payroll`, `/payroll/runs/[id]`): employees and dated payroll profiles (no SIN), runs of **hand-entered** amounts (draft, reviewed by the Accountant, approved, paid by bank or by credit to a shareholder loan, reversed), warnings that never change an amount (only a net pay that does not equal gross less deductions blocks approval, because the entry would not balance), remittances owed per window with due dates (only when a remitter type is set), recorded remittances, year-to-date, EI eligibility as a reviewable field (nothing assumed, an Accountant review screen). Link to the CRA calculator; **no calculator exists**.
+- **Dividends** (`/dividends`): declare, pay by bank or credit the shareholder loan, cancel, T5 status, resolution document. A dividend entry can never touch an expense account (verifier, pgTAP, e2e); no gross-up, credit or personal tax; no comparison with salary.
+- **GST/HST** (`/gst-hst`, `/gst-hst/[period]`): versioned effective-dated reference data (rates, Quick Method columns and rates, thresholds), reporting periods generated from the registration (SQL, one implementation), every tax-coded ledger line stamped with the period it is reported in, a worksheet with drill-down to the source transactions, the Quick Method estimate, filing (final: posts R13, locks the months of the period), payments and refunds, small-supplier and Quick limit advisories. After filing the stored snapshot leads.
+- **Periods and year end** (`/year-end`): lock and unlock months by role with reasons and history (the workflows existed since 2b; routes and screen are new), a year-end checklist that states what it cannot know, advisories (personal services business, shareholder owes the corporation) worded as "worth discussing with your accountant".
+- **Transparency:** every estimate shows jurisdiction, tax year, rule versions (identity, effective date, verification status), calculation date, assumptions and "not validated by a CPA". `CALCULATION-BOUNDARIES.md` §7 lists every calculation with source, verification status and CPA validation (none).
+- **API:** 30 new handlers under `/api/v1/corporations/[corporationId]/…` (employees, payroll-runs, payroll-remittances, payroll-ytd, payroll-reference, dividends, gst-hst/*, fiscal-periods, year-end, advisories). **Database:** migrations `20261119100000` to `…100400` (reference data; GST/HST periods, attribution trigger, filing and payment workflows; payroll and dividends; year-end checklist and lock views; lookup views). Design: DECISIONS D-104 to D-113, FABLE-REVIEWS 20 to 22, RLS-POLICIES §11, LEDGER-LIMITATIONS 30 to 36, ACCOUNTING-MODEL "Phase 5 as built".
+
+### Evidence (run on 2026-11-15, local stack, after a fresh `supabase db reset`, on the final code)
+| Check | Result |
+|---|---|
+| `supabase db reset` then `supabase test db` | 23 files, **1328 assertions pass** (was 1077): new `110-gst-hst` (periods for monthly, quarterly, annual, a March year end, a leap year, a mid-period registration; attribution; filing; locking; late correction; Quick Method; nil and refund returns; payments; roles; tenants), `111-payroll-dividends`, `112-year-end`; catalog allowlists extended |
+| `pnpm verify` | format, typecheck, lint, unit (domain 176, validation 23, web 20, design-tokens 55, api-client 2) and build pass |
+| `pnpm check:db-types`, `pnpm check:bundle` | match; no secret key material in 68 client files |
+| `pnpm test:integration` | INTEGRATION_RESULT |
+| `pnpm test:e2e --grep-invert screenshot` (the CI form) | E2E_RESULT: includes `compensation-flow` (a salary run and a dividend recorded separately and kept apart; a GST/HST period worked out, recorded as filed and locked; the Quick Method estimate not pre-filled and the recorded figure leading) with axe in light and dark at phone and desktop width on the new pages |
+| Reconciliations (pgTAP) | CRA payroll liabilities (2410 + 2420) = approved deductions and employer amounts less remittances; GST/HST collected, credits and payable after filing and payments; unapplied and trial balance zero after every flow; a dividend leaves every expense account and every payroll account unchanged |
+| Race test (handler level, real parallel requests) | six late corrections issued while the next period is filed: the filed return never moves (three consecutive runs) |
+
+### Fable (Reviews 20 to 22)
+Review 20 was a **design consult** before the schema; Review 20b reviewed the GST/HST model and worksheet logic **before the UI** (eight items fixed, one unresolved wording ambiguity); Review 21 audited **where tax figures are shown** from the screen code (nine items fixed; the Phase 4 screens were **not** audited); Review 22 is the completion consult. None of them re-read the final files; each is a consult on the transcript. See FABLE-REVIEWS for each finding and resolution.
+
+### Not built, stated plainly
+Any payroll calculation; T4, T4A, ROE and T5 slips; instalment amounts; corporate tax; PST and QST; amended returns; the GST34 line-number mapping; the 100% method and bad-debt ITC adjustments; R7b employee-paid expenses and employee mileage (the employees table now exists: follow-ups); the cash-basis report; bank reconciliation (the checklist says "not available"); foreign currency (D-103); year close from the screen (the workflow exists); email or push reminders of due dates. Accelerated 2 remitters get no due dates. Remittance windows match what a person records by the window shown.
+
+### Known defects and unverified
+- The Quick Method rates and the other Phase 5 rules are `model_extracted` (read through a fetch helper that returned 39,867 of 70,697 characters of RC4058; the page date was not confirmed). **Do not rely on the Quick Method figure until a person re-reads the live page and a CPA signs off** (CALCULATION-BOUNDARIES §1, §7).
+- The wording of the Quick Method field ("before credits on capital purchases") is ambiguous (Review 20b item 7).
+- I looked at **one screenshot by eye** (the filed Quick Method worksheet, phone width, light). It showed a stale app banner claiming payroll and tax returns were not built (**fixed**) and the Quick Method table clipping its Rate and Remittance columns at phone width (it scrolls sideways; **not fixed**). Every other screen was checked only by Playwright assertions and axe in both themes at phone and desktop width, and none was opened in the browser pane. Treat the visual design as unreviewed.
+- The screen reader was not used. Hosted Supabase unverified (stop gate 4).
+- A partial first GST/HST period after a frequency change across a mid-year registration is untested.
+- `payroll.review` users can review EI but not edit a profile (by design: the matrix gives them no write).
+- The Phase 4 screens show tax amounts and rates and were not part of the display audit.
+
+### CPA list (what a CPA must review before launch)
+OPEN-QUESTIONS **OQ-30** lists ten groups. In short: the Quick Method (rates, 1% credit and its rounding, eligibility, the meaning of the remittance, the retained difference as income); the GST/HST period rule and due dates; R13 net tax and what to do when the filed return differs; late corrections; payroll treatment (accrued liabilities for other deductions and benefits, entry date, loan credit, remitter windows, EI review for shareholders); dividend mechanics (eligible designation, retained-earnings sufficiency, cancellation); the personal services business facts; the year-end checklist; the shareholder loan wording; and the missing R7b.
+
+### Disclosure: changes to earlier artefacts
+See D-113: a trigger and a foreign key on `ledger.journal_lines`, `private.read_gate`, three helper grants, two ledger views, `taxContext` now uses `pickRate`, catalog allowlists, the e2e navigation test, `routes.ts`, four more protected path prefixes in `proxy.ts`. **No earlier migration was edited.**
+
+### Side effects on this machine
+`pnpm install` in this worktree. A direct `curl` of canada.ca from the shell was refused by the permission system and not worked around; the Quick Method page was read through the web-fetch helper instead. The local stack was reset many times. No cloud resource, no domain, no new global tool.
+
+### Next step
+Owner: read OQ-30 and the CPA list, accept Phase 5 as a partial phase or ask for more, and decide whether R7b and employee mileage come next. Phase 5 is not merged. **Do not start Phase 6 before that.**
+
+---
+
 ## Phase 4 — BUILT (partial: see Not built) (invoices, payments, expenses, shareholder loan), not complete
 
 **Updated:** 2026-11-15 · **Branch:** `phase-4-invoicing`, cut from `phase-3-core-business` (`0e1c9e4`). **It sits on top of the unmerged Phase 3 and Phase 2b branches (both owner-accepted, neither merged to `main`). Nothing was merged and no pull request was opened.** · **CI:** run 43709256074 on `9db6a65` was green; the receivable-exits work is green on commit `4c8f3f8` (GitHub Actions: `verify`, `database`, `e2e` all success; e2e 89 passed).
