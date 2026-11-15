@@ -499,7 +499,8 @@ declare
   v_id uuid;
 begin
   perform private.require_corporation_cap(p_corporation_id, 'shareholder.write');
-  select * into v_sh from public.shareholders s where s.id = p_shareholder_id and s.corporation_id = p_corporation_id for update;
+  perform 1 from public.corporations c where c.id = p_corporation_id for update;   -- serialises history writers
+  select * into v_sh from public.shareholders s where s.id = p_shareholder_id and s.corporation_id = p_corporation_id;
   if not found then
     raise exception 'Not found.' using errcode = 'P0002';
   end if;

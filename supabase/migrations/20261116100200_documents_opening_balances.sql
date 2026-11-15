@@ -14,7 +14,8 @@ alter table public.documents
   add column description text check (description is null or char_length(description) <= 1000);
 alter table public.documents add constraint documents_tags_check check (
   cardinality(tags) <= 20
-  and array_to_string(tags, ',') ~ '^([a-z0-9][a-z0-9 _-]{0,39}(,[a-z0-9][a-z0-9 _-]{0,39})*)?$');
+  -- joined with '|', a character no tag may contain, so one element cannot masquerade as two
+  and array_to_string(tags, '|') ~ '^([a-z0-9][a-z0-9 _-]{0,39}(\|[a-z0-9][a-z0-9 _-]{0,39})*)?$');
 create index documents_tags_idx on public.documents using gin (tags);
 create index documents_type_idx on public.documents (corporation_id, document_type, created_at desc);
 
@@ -106,6 +107,8 @@ create table public.opening_balance_sets (
   as_of_date             date not null check (as_of_date between date '1991-01-01' and date '2100-12-31'),
   status                 text not null default 'draft' check (status in ('draft', 'posted', 'void')),
   deferred_to_accountant boolean not null default false,
+  -- set by the Phase 4 posting workflow; a user session can never write it (private.guard_financial_transition)
+  posted_entry_id        uuid,
   created_by             uuid references auth.users (id) on delete set null,
   updated_by             uuid references auth.users (id) on delete set null,
   created_at             timestamptz not null default now(),
@@ -139,8 +142,9 @@ create table public.opening_balance_lines (
 create index opening_balance_lines_set_idx on public.opening_balance_lines (corporation_id, opening_balance_set_id);
 
 -- A line can only change while its set is a draft; a posted set is immutable (Phase 4 posts it as nl_workflow).
+-- (SECURITY INVOKER: the write identity must be the real caller; the definer RPC that writes lines reads the sets through its own policy.)
 create function private.opening_lines_require_draft() returns trigger
-language plpgsql security definer set search_path = '' as $$
+language plpgsql set search_path = '' as $$
 declare v_set uuid := coalesce(new.opening_balance_set_id, old.opening_balance_set_id);
         v_corp uuid := coalesce(new.corporation_id, old.corporation_id);
 begin
@@ -235,7 +239,7 @@ create trigger opening_balance_sets_c_stamp before insert or update on public.op
   for each row execute function private.stamp_actor();
 -- sets: drafts only for anyone but the Phase 4 posting workflow, and nothing posts into a locked period or closed year
 create trigger opening_balance_sets_d_guard before insert or update on public.opening_balance_sets
-  for each row execute function private.guard_financial_transition();
+  for each row execute function private.guard_financial_transition('posted_entry_id');
 create trigger opening_balance_sets_e_period_guard before insert or update or delete on public.opening_balance_sets
   for each row execute function private.guard_period_locked('as_of_date');
 create trigger opening_balance_lines_d_draft before insert or update or delete on public.opening_balance_lines

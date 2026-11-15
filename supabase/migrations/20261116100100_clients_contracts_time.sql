@@ -159,7 +159,7 @@ create table public.contracts (
          or (contract_type = 'fixed' and billing_model = 'fixed')
          or (contract_type = 'retainer' and billing_model = 'recurring')
          or (contract_type = 'milestone' and billing_model = 'milestone')),
-  check (recurring_interval_days is null or recurring_cadence = 'custom'),
+  check (recurring_interval_days is null or coalesce(recurring_cadence = 'custom', false)),
   check (recurring_cadence is distinct from 'custom' or recurring_interval_days is not null),
   check (recurring_next_date is null or recurring_cadence is not null),
   check (renewal_reminder_days is null or end_date is not null)
@@ -200,10 +200,12 @@ create index time_entries_date_idx on public.time_entries (corporation_id, entry
 create index time_entries_contract_idx on public.time_entries (corporation_id, contract_id, entry_date);
 create index time_entries_unbilled_idx on public.time_entries (corporation_id, contract_id, entry_date) where status = 'unbilled';
 
--- Unit, billability and lifecycle rules. Definer: it reads the contract regardless of the caller's contract.read (every time
--- writer holds it today; the rule must not depend on that).
+-- Unit, billability and lifecycle rules. SECURITY INVOKER on purpose: the write-identity test (`current_user = 'nl_workflow'`)
+-- must see the real caller (inside a definer function current_user is the function owner). It reads the contract under the
+-- caller's own row-level security: every role holding time.write also holds contract.read (a unit test pins that), and a
+-- contract the caller cannot see is "not found", never a guess.
 create function private.time_entries_rules() returns trigger
-language plpgsql security definer set search_path = '' as $$
+language plpgsql set search_path = '' as $$
 declare v_contract public.contracts;
 begin
   if current_user = 'nl_workflow' then
@@ -302,8 +304,6 @@ grant insert (corporation_id, contract_id, entry_date, quantity, unit, descripti
       delete
   on public.time_entries to authenticated;
 
-grant select on public.contracts to nl_definer;
-
 -- ── row level security ───────────────────────────────────────────────────────────────────────────────
 do $$
 declare t text;
@@ -313,7 +313,6 @@ begin
     execute format('alter table public.%I force row level security', t);
   end loop;
 end $$;
-create policy contracts_definer on public.contracts for select to nl_definer using (true);
 
 -- clients
 create policy clients_select on public.clients for select to authenticated
