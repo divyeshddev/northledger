@@ -71,7 +71,7 @@ const CHECK_TONE = {
   manual: 'info',
 } as const;
 const CHECK_LABEL = {
-  ok: 'Nothing to do',
+  ok: 'Nothing found',
   attention: 'Needs attention',
   not_available: 'Not available',
   manual: 'Review yourself',

@@ -31,7 +31,7 @@ export const GET = withTenant({ capability: 'payroll.read' }, async (_r, ctx, pa
   );
   const emps = await rows(
     table(ctx, 'employees')
-      .select('id, full_name, shareholder_id')
+      .select('id, full_name, shareholder_id, province_of_employment')
       .eq('corporation_id', ctx.corporationId),
   );
   const empById = new Map(emps.map((e) => [String(e.id), e]));
@@ -97,6 +97,7 @@ export const GET = withTenant({ capability: 'payroll.read' }, async (_r, ctx, pa
         (eiBy.get(String(r.employee_id)) as 'unreviewed' | 'insurable' | 'not_insurable') ??
         'no_profile',
       isShareholder: !!emp?.shareholder_id,
+      province: String(emp?.province_of_employment ?? ''),
     });
     return {
       ...toApi(r),

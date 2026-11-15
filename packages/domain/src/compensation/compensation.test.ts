@@ -174,6 +174,21 @@ describe('sanity warnings', () => {
       payrollItemWarnings({ ...base, item: item(), eiStatus: 'not_insurable' }).map((x) => x.code),
     ).toContain('ei_not_insurable');
   });
+  it('applies none of the CPP or EI reference checks to Quebec, and says so', () => {
+    const w = payrollItemWarnings({
+      ...base,
+      item: item({ employerEi: '10.00', employerCpp: '1.00' }),
+      province: 'QC',
+      ytdBefore: { cpp: '4200.00', ei: '0.00', gross: '0.00' },
+    });
+    expect(w.map((x) => x.code)).toEqual(['quebec_not_checked']);
+  });
+  it('labels a reference-based warning with its year and whether a person verified it', () => {
+    const w = payrollItemWarnings({ ...base, item: item({ employerEi: '10.00' }) });
+    expect(w.find((x) => x.code === 'employer_ei_ratio')?.message).toMatch(
+      /2026 reference figure, not verified by a person/,
+    );
+  });
   it('checks the employer EI ratio loosely', () => {
     expect(
       payrollItemWarnings({ ...base, item: item({ employerEi: '10.00' }) }).map((x) => x.code),

@@ -40,6 +40,7 @@ export function ruleRef(rule: string, r: RefRow): RuleVersionRef {
     verificationStatus: r.verification_status,
     sourceUrl: r.source_url,
     verifiedAt: r.verified_at,
+    effectiveFrom: r.effective_from,
   };
 }
 

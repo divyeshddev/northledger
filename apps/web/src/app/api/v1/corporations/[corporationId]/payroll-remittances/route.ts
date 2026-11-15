@@ -78,10 +78,11 @@ export const GET = withTenant({ capability: 'payroll.read' }, async (_r, ctx) =>
     const cur = windows.get(key) ?? {
       windowStart: w.windowStart,
       windowEnd: w.windowEnd,
-      dueDate: w.dueDate,
+      // no remitter type, no due date: the regular schedule is NOT assumed
+      dueDate: type ? w.dueDate : null,
       note: type
         ? w.note
-        : 'No remitter type is set in the payroll settings, so the regular schedule is shown. Set it in Corporation settings.',
+        : 'No remitter type is set in the payroll settings, so no due date is worked out. Set it in Corporation settings.',
       verificationStatus: w.verificationStatus,
       owedDeductions: Money.zero(),
       owedEmployer: Money.zero(),

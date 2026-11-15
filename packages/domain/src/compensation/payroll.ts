@@ -163,9 +163,12 @@ export function payrollItemWarnings(i: {
   reference: PayrollReference | null;
   eiStatus: 'unreviewed' | 'insurable' | 'not_insurable' | 'no_profile';
   isShareholder: boolean;
+  /** Province of employment. Quebec has its own plans (QPP, QPIP): the CPP and EI reference checks do not apply to it. */
+  province?: string;
 }): PayrollWarning[] {
   const w: PayrollWarning[] = [];
   const it = i.item;
+  const quebec = i.province === 'QC';
   if (!netPayMatches(it)) {
     w.push({
       code: 'net_mismatch',
@@ -200,7 +203,18 @@ export function payrollItemWarnings(i: {
       blocksApproval: false,
       message: 'No EI is entered but this employee is marked insurable.',
     });
-  if (i.reference) {
+  if (quebec) {
+    w.push({
+      code: 'quebec_not_checked',
+      blocksApproval: false,
+      message:
+        'This employee works in Quebec, where payroll uses other plans (QPP, QPIP). The CPP and EI checks are not applied: confirm the amounts with your payroll provider or accountant.',
+    });
+  }
+  const src = i.reference
+    ? `${i.reference.taxYear} reference figure, ${i.reference.verificationStatus === 'verified' ? 'verified' : 'not verified by a person'}`
+    : '';
+  if (i.reference && !quebec) {
     const r = i.reference;
     if (r.cppMaxEmployee && m(i.ytdBefore.cpp).add(m(it.cpp)).compare(m(r.cppMaxEmployee)) > 0)
       w.push({
@@ -226,15 +240,20 @@ export function payrollItemWarnings(i: {
         w.push({
           code: 'employer_ei_ratio',
           blocksApproval: false,
-          message: `Employer EI is usually ${r.eiEmployerMultiple} times the employee EI (about ${expected.toString()}). Check the amount.`,
+          message: `Employer EI is usually ${r.eiEmployerMultiple} times the employee EI (about ${expected.toString()}). Check the amount (${src}).`,
         });
     }
   }
-  if (m(it.employerCpp).sub(m(it.cpp)).abs().compare(m('0.05')) > 0 && m(it.cpp).isPositive())
+  if (
+    !quebec &&
+    m(it.employerCpp).sub(m(it.cpp)).abs().compare(m('0.05')) > 0 &&
+    m(it.cpp).isPositive()
+  )
     w.push({
       code: 'employer_cpp_ratio',
       blocksApproval: false,
-      message: 'Employer CPP normally equals the employee CPP. Check the amounts.',
+      message:
+        'Employer CPP normally equals the employee CPP (a rule of thumb, not a calculation). Check the amounts.',
     });
   return w;
 }

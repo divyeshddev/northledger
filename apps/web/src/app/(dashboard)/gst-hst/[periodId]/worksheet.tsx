@@ -236,7 +236,11 @@ export function Worksheet({ periodId }: { periodId: string }) {
                 {warning}
               </Alert>
             ) : null}
-            <EstimateNotice estimate={w.estimate} />
+            <EstimateNotice
+              estimate={w.estimate}
+              label={d.source === 'snapshot' ? 'Estimate when filed' : 'Estimate'}
+              defaultOpen
+            />
             {w.lateCorrectionLines > 0 ? (
               <Alert tone="warning" role="status">
                 {w.lateCorrectionLines} line(s) in this period are corrections to a transaction
@@ -278,7 +282,7 @@ export function Worksheet({ periodId }: { periodId: string }) {
                     <Money value={w.itcClaimed} />
                   </TableCell>
                   <TableCell className="text-muted-foreground">
-                    Tax paid on business expenses that you can claim. A credit, not an expense.
+                    Tax on expenses that is recorded as input tax credits. A credit, not an expense.
                   </TableCell>
                 </TableRow>
                 <TableRow>
@@ -287,25 +291,32 @@ export function Worksheet({ periodId }: { periodId: string }) {
                     <Money value={w.restrictedInputTax} />
                   </TableCell>
                   <TableCell className="text-muted-foreground">
-                    Restricted or personal share (for example meals at 50%, or the personal part of
-                    an expense), and operating expenses under the Quick Method.
+                    Tax on expenses that was not recorded as a credit: a restricted amount (for
+                    example meals), the personal part of an expense, or an operating expense under
+                    the Quick Method.
                   </TableCell>
                 </TableRow>
                 <TableRow>
                   <TableCell className="font-medium">
-                    {w.method === 'quick'
-                      ? 'Net tax: estimated Quick Method remittance less credits'
-                      : 'Net tax: collected less credits'}
+                    {d.source === 'snapshot'
+                      ? 'Net tax as recorded in NorthLedger when filed'
+                      : w.method === 'quick'
+                        ? 'Net tax (estimate): estimated Quick Method remittance less credits'
+                        : 'Net tax (estimate): collected less credits'}
                   </TableCell>
                   <TableCell className="text-right font-medium">
-                    {w.estimatedNetTax ? (
+                    {d.source === 'snapshot' && d.period.netTax ? (
+                      <Money value={d.period.netTax} />
+                    ) : w.estimatedNetTax ? (
                       <Money value={w.estimatedNetTax} />
                     ) : (
                       <span className="t-meta">not available</span>
                     )}
                   </TableCell>
                   <TableCell className="text-muted-foreground">
-                    An estimate. A negative amount is a refund claim. Check it against your return.
+                    {d.source === 'snapshot'
+                      ? 'What was posted to the books. A negative amount is a refund. Check it against the return you filed.'
+                      : 'An estimate. A negative amount is a refund claim. Check it against your return.'}
                   </TableCell>
                 </TableRow>
               </TableBody>
@@ -351,7 +362,7 @@ export function Worksheet({ periodId }: { periodId: string }) {
                     ))}
                     <TableRow>
                       <TableCell colSpan={3}>
-                        1% credit on the first $30,000 of revenue this fiscal year (on{' '}
+                        Credit on the first part of this fiscal year’s revenue (on{' '}
                         <Money value={w.quick.creditBase} />)
                       </TableCell>
                       <TableCell className="text-right">
@@ -507,8 +518,7 @@ export function Worksheet({ periodId }: { periodId: string }) {
                 label="Quick Method remittance from your return *"
                 required
                 inputMode="decimal"
-                defaultValue={w.quick?.estimatedRemittance ?? ''}
-                hint="The amount your Quick Method calculation produced, before credits on capital purchases. It is pre-filled with the estimate: replace it with the figure you filed. What you enter is what is recorded."
+                hint={`Enter the amount from your return, before credits on capital purchases. It is not pre-filled: what you type is what is recorded. NorthLedger's estimate is ${w.quick?.estimatedRemittance ?? 'not available'}, from rates that no person has verified; a difference is allowed.`}
                 error={action.fields.quickRemittance}
               />
             ) : null}

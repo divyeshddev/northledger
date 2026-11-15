@@ -9,7 +9,7 @@ language plpgsql security definer set search_path = '' as $$
 declare
   fy ledger.fiscal_years; v_items jsonb := '[]'::jsonb;
   v_n integer; v_amt numeric; v_loans jsonb; v_unfiled integer; v_missing_periods integer; v_ded numeric; v_er numeric; v_open_periods integer;
-  v_registered boolean;
+  v_registered boolean; v_expected integer; v_have integer;
 begin
   perform private.read_gate(p_actor_user_id, p_corporation_id, 'report.read');
   select * into fy from ledger.fiscal_years x where x.corporation_id = p_corporation_id and x.id = p_fiscal_year_id;
@@ -59,11 +59,15 @@ begin
   select exists (select 1 from public.corporation_gst_registrations g where g.corporation_id = p_corporation_id and g.registered and g.effective_from <= fy.end_date
                  and coalesce(g.effective_to, date '9999-12-31') >= fy.start_date) into v_registered;
   select count(*) into v_unfiled from public.gst_hst_periods p where p.corporation_id = p_corporation_id and p.period_end between fy.start_date and fy.end_date and p.status = 'open';
-  select count(*) into v_missing_periods from (select 1 where v_registered and not exists (select 1 from public.gst_hst_periods p where p.corporation_id = p_corporation_id and p.period_end between fy.start_date and fy.end_date)) z;
+  -- the periods the registration SHOULD have produced in this year (periods are created on demand, so absence is not "filed")
+  select count(distinct b.period_start) into v_expected from pg_catalog.generate_series(fy.start_date, fy.end_date, interval '1 day') g,
+    lateral private.gst_period_bounds(p_corporation_id, g::date) b where b.period_end between fy.start_date and fy.end_date;
+  select count(*) into v_have from public.gst_hst_periods p where p.corporation_id = p_corporation_id and p.period_end between fy.start_date and fy.end_date;
+  v_missing_periods := greatest(v_expected - v_have, 0);
   v_items := v_items || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object('key', 'gst_hst_filed', 'label', 'GST/HST periods filed',
     'status', case when not v_registered then 'ok' when v_unfiled > 0 or v_missing_periods > 0 then 'attention' else 'ok' end, 'count', v_unfiled + v_missing_periods,
     'detail', case when not v_registered then 'The corporation was not registered for GST/HST in this year.'
-                   when v_missing_periods > 0 then 'No reporting periods exist for this year yet. Open GST/HST to generate them.'
+                   when v_missing_periods > 0 then v_missing_periods || ' reporting period(s) of this year have not been created yet. Open GST/HST and generate them: they are not counted as filed.'
                    else 'Reporting periods ending in the year that are not recorded as filed.' end));
 
   select coalesce(sum(l.credit - l.debit) filter (where a.system_key = 'payroll_deductions'), 0), coalesce(sum(l.credit - l.debit) filter (where a.system_key = 'employer_contrib_payable'), 0)

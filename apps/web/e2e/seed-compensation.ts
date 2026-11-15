@@ -32,7 +32,10 @@ export interface SeededCompensation {
   clientId: string;
 }
 
-export async function seedCompensation(label: string): Promise<SeededCompensation> {
+export async function seedCompensation(
+  label: string,
+  opts: { quick?: boolean } = {},
+): Promise<SeededCompensation> {
   const s = stack();
   const now = new Date();
   const fyEndMonth = ((now.getUTCMonth() + 1 + 4) % 12) + 1;
@@ -89,6 +92,7 @@ export async function seedCompensation(label: string): Promise<SeededCompensatio
     filingFrequency: 'quarterly',
     effectiveFrom: '2020-01-01',
   });
+  if (opts.quick) await api('POST', '/gst-methods', { method: 'quick', effectiveFrom: iso(q1) });
   await api('POST', '/bank-accounts', {
     name: 'Business chequing',
     accountType: 'chequing',

@@ -142,6 +142,18 @@ export function Payroll() {
   );
   const [empDialog, setEmpDialog] = React.useState<Employee | 'new' | null>(null);
   const [profileFor, setProfileFor] = React.useState<Employee | null>(null);
+  const [eiFor, setEiFor] = React.useState<Employee | null>(null);
+  const detail = useApi<{
+    profiles: {
+      effectiveTo: string | null;
+      annualSalary: string | null;
+      hourlyRate: string | null;
+      ownershipPercentage: string | null;
+      eiEligibilityStatus: string;
+      eiReviewReason: string | null;
+    }[];
+  }>(corp && (profileFor || eiFor) ? corp.path(`/employees/${(profileFor ?? eiFor)!.id}`) : null);
+  const openProfile = detail.data?.profiles.find((p) => p.effectiveTo === null);
   const [remitFor, setRemitFor] = React.useState<Windows['windows'][number] | null>(null);
   const action = useAction();
   if (!corp) return null;
@@ -190,6 +202,15 @@ export function Payroll() {
       }),
     );
     if (ok) setProfileFor(null);
+  }
+  async function saveEi(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const v = formValues(e.currentTarget);
+    const path = corp!.path(`/employees/${eiFor!.id}/ei-review`);
+    const ok = await action.run(() =>
+      apiFetch('POST', path, { status: v.status, reason: v.reason ?? '' }),
+    );
+    if (ok) setEiFor(null);
   }
   async function remit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -351,7 +372,7 @@ export function Payroll() {
                         </StatusBadge>
                       </TableCell>
                       <TableCell className="text-right">
-                        {canWrite || corp.can('payroll.review') ? (
+                        {canWrite ? (
                           <Button
                             size="sm"
                             variant="outline"
@@ -361,6 +382,18 @@ export function Payroll() {
                             }}
                           >
                             Pay profile and EI
+                          </Button>
+                        ) : null}{' '}
+                        {corp.can('payroll.review') ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              action.reset();
+                              setEiFor(e);
+                            }}
+                          >
+                            Review EI
                           </Button>
                         ) : null}{' '}
                         {canWrite ? (
@@ -686,8 +719,13 @@ export function Payroll() {
           description="Salary details and the EI eligibility review. A new profile takes effect from the date you give; earlier ones are kept."
           wide
         >
-          <form onSubmit={saveProfile} className="flex flex-col gap-4">
+          <form
+            key={detail.data ? 'loaded' : 'loading'}
+            onSubmit={saveProfile}
+            className="flex flex-col gap-4"
+          >
             <FormError message={action.error} />
+            {detail.loading ? <p className="t-meta">Loading the current profile…</p> : null}
             <div className="grid gap-4 md:grid-cols-2">
               <TextField
                 name="effectiveFrom"
@@ -697,19 +735,30 @@ export function Payroll() {
                 defaultValue={todayIn(corp.timezone)}
                 error={action.fields.effectiveFrom}
               />
-              <TextField name="annualSalary" label="Annual salary" inputMode="decimal" />
-              <TextField name="hourlyRate" label="Hourly rate" inputMode="decimal" />
+              <TextField
+                name="annualSalary"
+                label="Annual salary"
+                inputMode="decimal"
+                defaultValue={openProfile?.annualSalary ?? ''}
+              />
+              <TextField
+                name="hourlyRate"
+                label="Hourly rate"
+                inputMode="decimal"
+                defaultValue={openProfile?.hourlyRate ?? ''}
+              />
               <TextField
                 name="ownershipPercentage"
                 label="Ownership percentage"
                 inputMode="decimal"
+                defaultValue={openProfile?.ownershipPercentage ?? ''}
                 hint="Entered for the EI review only."
               />
             </div>
             <SelectField
               name="eiEligibilityStatus"
               label="EI eligibility review"
-              defaultValue="unreviewed"
+              defaultValue={openProfile?.eiEligibilityStatus ?? 'unreviewed'}
               options={[
                 { value: 'unreviewed', label: 'Not reviewed yet (nothing is assumed)' },
                 { value: 'insurable', label: 'Insurable: EI applies' },
@@ -719,6 +768,7 @@ export function Payroll() {
             <AreaField
               name="eiReviewReason"
               label="Reason for the EI decision"
+              defaultValue={openProfile?.eiReviewReason ?? ''}
               hint="Required when you record a decision. Ask your accountant if you are not sure."
               error={action.fields.eiReviewReason}
             />
@@ -726,6 +776,53 @@ export function Payroll() {
               busy={action.busy}
               submitLabel="Save profile"
               onCancel={() => setProfileFor(null)}
+            />
+          </form>
+        </FormDialog>
+      ) : null}
+
+      {eiFor ? (
+        <FormDialog
+          open
+          onOpenChange={(o) => !o && setEiFor(null)}
+          title={`EI eligibility: ${eiFor.fullName}`}
+          description="Record whether this person's employment is insurable, and why. Nothing is assumed either way, including for a shareholder."
+        >
+          <form
+            key={detail.data ? 'loaded' : 'loading'}
+            onSubmit={saveEi}
+            className="flex flex-col gap-4"
+          >
+            <FormError message={action.error} />
+            <p className="text-sm">
+              Currently:{' '}
+              {{
+                unreviewed: 'not reviewed',
+                insurable: 'insurable',
+                not_insurable: 'not insurable',
+              }[openProfile?.eiEligibilityStatus ?? 'unreviewed'] ?? 'not reviewed'}
+              {openProfile?.eiReviewReason ? ` (${openProfile.eiReviewReason})` : ''}
+            </p>
+            <SelectField
+              name="status"
+              label="Decision *"
+              required
+              defaultValue={
+                openProfile?.eiEligibilityStatus === 'unreviewed'
+                  ? ''
+                  : (openProfile?.eiEligibilityStatus ?? '')
+              }
+              placeholder="Choose"
+              options={[
+                { value: 'insurable', label: 'Insurable: EI applies' },
+                { value: 'not_insurable', label: 'Not insurable: EI does not apply' },
+              ]}
+            />
+            <AreaField name="reason" label="Reason *" required error={action.fields.reason} />
+            <FormActions
+              busy={action.busy}
+              submitLabel="Record the decision"
+              onCancel={() => setEiFor(null)}
             />
           </form>
         </FormDialog>

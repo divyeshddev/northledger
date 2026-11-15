@@ -36,6 +36,17 @@ export const GET = withTenant({ capability: 'gst.read' }, async (_r, ctx) => {
   const ref = await ruleSet(ctx, today);
   const threshold = ref.rules.find((r) => r.rule_type === 'small_supplier_threshold');
   const limit = ref.rules.find((r) => r.rule_type === 'quick_method_eligibility_limit');
+  const methods = await rows(
+    table(ctx, 'corporation_gst_methods')
+      .select('method, effective_from, effective_to')
+      .eq('corporation_id', ctx.corporationId),
+  );
+  const isQuick = methods.some(
+    (m) =>
+      m.method === 'quick' &&
+      String(m.effective_from) <= today &&
+      (m.effective_to === null || String(m.effective_to) >= today),
+  );
   const meta = { calculatedAt: new Date().toISOString(), taxYear: Number(today.slice(0, 4)) };
   return json({
     smallSupplier: threshold
@@ -47,13 +58,15 @@ export const GET = withTenant({ capability: 'gst.read' }, async (_r, ctx) => {
           ...meta,
         })
       : null,
-    quickMethodLimit: limit
-      ? quickMethodLimitAdvisory({
-          quarters: q,
-          limit: String(limit.value),
-          ruleVersions: [ruleRef('quick_method_eligibility_limit', limit)],
-          ...meta,
-        })
-      : null,
+    // the Quick Method limit is only worth saying to a corporation that uses the method
+    quickMethodLimit:
+      limit && isQuick
+        ? quickMethodLimitAdvisory({
+            quarters: q,
+            limit: String(limit.value),
+            ruleVersions: [ruleRef('quick_method_eligibility_limit', limit)],
+            ...meta,
+          })
+        : null,
   });
 });

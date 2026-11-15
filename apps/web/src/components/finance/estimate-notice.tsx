@@ -8,7 +8,15 @@ import type { EstimateInfo } from '@northledger/domain/tax';
  * versions behind it and whether a person has verified them, when it was calculated, the assumptions, and the plain statement
  * that it is an estimate that no CPA has validated. A screen shows this next to any figure that is not a recorded fact.
  */
-export function EstimateNotice({ estimate }: { estimate: EstimateInfo }) {
+export function EstimateNotice({
+  estimate,
+  label = 'Estimate',
+  defaultOpen = false,
+}: {
+  estimate: EstimateInfo;
+  label?: string;
+  defaultOpen?: boolean;
+}) {
   const unverified = estimate.ruleVersions.filter(
     (r) => r.verificationStatus !== 'verified',
   ).length;
@@ -19,7 +27,7 @@ export function EstimateNotice({ estimate }: { estimate: EstimateInfo }) {
       className="rounded-md border border-border bg-card px-4 py-3 text-sm"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <StatusBadge tone="warning">Estimate</StatusBadge>
+        <StatusBadge tone="warning">{label}</StatusBadge>
         <span>
           {estimate.jurisdiction} · tax year {estimate.taxYear} · calculated {calculated}
         </span>
@@ -30,7 +38,7 @@ export function EstimateNotice({ estimate }: { estimate: EstimateInfo }) {
         </span>
       </div>
       <p className="mt-2">{estimate.statement}</p>
-      <details className="mt-2">
+      <details className="mt-2" open={defaultOpen}>
         <summary className="cursor-pointer text-muted-foreground">Rules and assumptions</summary>
         <div className="mt-2 grid gap-3 md:grid-cols-2">
           <div>
@@ -57,6 +65,9 @@ export function EstimateNotice({ estimate }: { estimate: EstimateInfo }) {
                       : r.verificationStatus === 'model_extracted'
                         ? 'read from the source by a tool, not yet checked by a person'
                         : 'unverified'}
+                    {r.effectiveFrom ? ` · in force from ${r.effectiveFrom}` : ''}
+                    {r.id ? ` · version ${r.id.slice(0, 8)}` : ''}
+                    {r.verifiedAt ? ` · checked ${r.verifiedAt}` : ''}
                     {' · '}
                     <a
                       className="underline"

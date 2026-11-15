@@ -11,6 +11,8 @@ export interface RuleVersionRef {
   verificationStatus: 'verified' | 'model_extracted' | 'unverified';
   sourceUrl: string;
   verifiedAt: string | null;
+  /** The date the rule version takes effect (inclusive). */
+  effectiveFrom?: string | null;
 }
 
 export interface EstimateInfo {
