@@ -1062,6 +1062,61 @@ describe('attribution under concurrency (real parallel requests)', () => {
   });
 });
 
+describe('replay under concurrency', () => {
+  it('the same filing request sent three times at once records one return and answers all three', async () => {
+    const c = await call(createCorporation, 'POST', '/x', {
+      token: alice.token,
+      params: { workspaceId: wsA },
+      body: {
+        legalName: 'Replay Corp',
+        fiscalYearEndMonth: fyEndMonth,
+        fiscalYearEndDay: fyEndDay,
+      },
+    });
+    const corpP = c.json.id as string;
+    expect(
+      (
+        await as(alice, setGstReg, C(corpP), {
+          body: {
+            registered: true,
+            gstHstNumber: '123456789RT0001',
+            filingFrequency: 'quarterly',
+            effectiveFrom: '2020-01-01',
+          },
+        })
+      ).status,
+    ).toBe(201);
+    const cl = (
+      await as(alice, createClient, C(corpP), { body: { name: 'Replayer', provinceForTax: 'ON' } })
+    ).json.id as string;
+    const inv = await as(alice, createInvoice, C(corpP), {
+      body: {
+        clientId: cl,
+        issueDate: plusDays(q1, 10),
+        lines: [{ description: 'Work', quantity: '1', unitPrice: '100.00', taxCode: 'gst_hst' }],
+      },
+    });
+    expect(
+      (await as(alice, issueInvoice, { ...C(corpP), invoiceId: inv.json.id }, { body: {} })).status,
+    ).toBe(200);
+    const pid = (
+      (await as(alice, listPeriods, C(corpP))).json.items as { id: string; periodStart: string }[]
+    ).find((p) => p.periodStart === iso(q1))!.id;
+    const body = {
+      filedOn: plusDays(q2, 1),
+      reviewed: { taxCollected: '13.00', itcClaimed: '0.00' },
+      clientRequestId: uuid(),
+    };
+    const res = await Promise.all(
+      [1, 2, 3].map(() => as(accountant, filePeriod, { ...C(corpP), periodId: pid }, { body })),
+    );
+    expect(res.map((r) => r.status)).toEqual([200, 200, 200]);
+    const after = (await as(accountant, getPeriod, { ...C(corpP), periodId: pid })).json;
+    expect(after.period.status).toBe('filed');
+    expect(after.period.netTax).toBe('13.00');
+  });
+});
+
 describe('tenant isolation of every new resource', () => {
   it('another workspace gets 404 on every path, and a foreign id is 404 inside mine', async () => {
     const other = C();
@@ -1088,6 +1143,15 @@ describe('tenant isolation of every new resource', () => {
       [getDividend, { ...other, dividendId }],
       [settleDividend, { ...other, dividendId }, {}],
       [cancelDividend, { ...other, dividendId }, {}],
+      [putRun, { ...other, runId }, {}],
+      [deleteRun, { ...other, runId }],
+      [patchDividend, { ...other, dividendId }, {}],
+      [getPeriod, { ...other, periodId: uuid() }],
+      [periodLines, { ...other, periodId: uuid() }],
+      [filePeriod, { ...other, periodId: uuid() }, {}],
+      [lockPeriod, { ...other, periodId: uuid() }, {}],
+      [unlockPeriod, { ...other, periodId: uuid() }, {}],
+      [yearEnd, { ...other, fiscalYearId: uuid() }],
       [listPeriods, other],
       [generatePeriods, other, {}],
       [listGstPayments, other],

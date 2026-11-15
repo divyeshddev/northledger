@@ -195,6 +195,24 @@ select throws_ok($$select workflow.record_payroll_remittance(tests.u('alice'), t
   jsonb_build_array(jsonb_build_object('system_key', 'payroll_deductions', 'debit', 10), jsonb_build_object('system_key', 'bank:' || md5('b1')::uuid, 'credit', 10)))$$, 'NL010', null, 'a remittance cannot be dated into a locked month');
 select tests.logout();
 
+
+-- ── 8b. a lock must not strand an open item: pay, settle and reverse in a later open month after the earlier month locked ──
+select tests.login_as_service();
+create temp table r5 as select workflow.save_payroll_run(tests.u('alice'), tests.corp('A1'), null, jsonb_build_object('pay_period_start', pg_temp.d(2) - 28, 'pay_period_end', pg_temp.d(2) - 1, 'payment_date', pg_temp.d(2),
+  'items', jsonb_build_array(pg_temp.item((select id from em1), 100, 10)))) as id;
+select lives_ok($$select workflow.approve_payroll_run(tests.u('alice'), tests.corp('A1'), (select id from r5), null, pg_temp.approve_lines(tests.corp('A1'), (select id from r5)))$$, 'a run is approved in its month');
+create temp table dv5 as select workflow.declare_dividend(tests.u('alice'), tests.corp('A1'), jsonb_build_object('shareholder_id', md5('s1')::uuid, 'declaration_date', pg_temp.d(2), 'payment_date', pg_temp.d(3), 'dividend_type', 'non_eligible', 'gross_amount', 50, 'client_request_id', md5('dv5')::uuid),
+  jsonb_build_array(jsonb_build_object('system_key', 'dividends_declared', 'debit', 50, 'shareholder_id', md5('s1')::uuid), jsonb_build_object('system_key', 'dividends_payable', 'credit', 50, 'shareholder_id', md5('s1')::uuid))) as id;
+select lives_ok($$select workflow.lock_period(tests.u('alice'), tests.corp('A1'), pg_temp.fp(tests.corp('A1'), pg_temp.d(2)), 'Month closed')$$, 'the month of the approval and the declaration is locked');
+select lives_ok($$select workflow.pay_payroll_run(tests.u('alice'), tests.corp('A1'), (select id from r5), pg_temp.d(3), 'bank_account', md5('b1')::uuid,
+  jsonb_build_array(jsonb_build_object('system_key', 'net_pay_payable', 'debit', 90.00), jsonb_build_object('system_key', 'bank:' || md5('b1')::uuid, 'credit', 90.00)))$$, 'the net pay can still be recorded as paid in the next open month');
+select lives_ok($$select workflow.settle_dividend(tests.u('alice'), tests.corp('A1'), (select id from dv5), pg_temp.d(3), 'bank_account', md5('b1')::uuid, null,
+  jsonb_build_array(jsonb_build_object('system_key', 'dividends_payable', 'debit', 50, 'shareholder_id', md5('s1')::uuid), jsonb_build_object('system_key', 'bank:' || md5('b1')::uuid, 'credit', 50)))$$, 'a declared dividend can still be paid in the next open month');
+select lives_ok($$select workflow.reverse_payroll_run(tests.u('alice'), tests.corp('A1'), (select id from r5), pg_temp.d(3), 'Reversed in the next open month')$$, 'a run can be reversed with a date in an open month (the reversal is dated there; the locked month is untouched)');
+select lives_ok($$select workflow.cancel_dividend(tests.u('alice'), tests.corp('A1'), (select id from dv5), pg_temp.d(3), 'Cancelled in the next open month')$$, 'a dividend can be cancelled the same way');
+select throws_ok($$select workflow.reverse_payroll_run(tests.u('alice'), tests.corp('A1'), (select id from r2), pg_temp.d(1), 'Back-dated into a locked month')$$, 'NL010', null, 'but a reversal dated into the locked month is refused');
+select tests.logout();
+
 -- ── 9. dividends: never an expense, never payroll ────────────────────────────────────────────────────────────────────────
 create temp table before_totals as select pg_temp.expense_total(tests.corp('A1')) as exp, pg_temp.bal(tests.corp('A1'), 'payroll_deductions') as ded, pg_temp.bal(tests.corp('A1'), 'net_pay_payable') as net,
   pg_temp.bal(tests.corp('A1'), 'salaries') as sal;

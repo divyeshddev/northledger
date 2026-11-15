@@ -561,7 +561,7 @@ export function RunEditor({ runId }: { runId: string }) {
           open
           onOpenChange={(o) => !o && setDialog(null)}
           title="Reverse this payroll run"
-          description="The books are corrected by an opposite entry; nothing is deleted. Enter a new run if the payroll was real."
+          description="The books are corrected by an opposite entry dated in an open month; nothing is deleted. If a remittance for this run was already recorded, the amounts owed to the CRA will show as overpaid (a debit): tell your accountant. Enter a new run if the payroll was real."
         >
           <form
             onSubmit={(e) => {

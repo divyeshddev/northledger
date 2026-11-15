@@ -153,7 +153,10 @@ export function Payroll() {
       eiReviewReason: string | null;
     }[];
   }>(corp && (profileFor || eiFor) ? corp.path(`/employees/${(profileFor ?? eiFor)!.id}`) : null);
-  const openProfile = detail.data?.profiles.find((p) => p.effectiveTo === null);
+  // useApi keeps the previous response while a new one loads: never prefill from it
+  const openProfile = detail.loading
+    ? undefined
+    : detail.data?.profiles.find((p) => p.effectiveTo === null);
   const [remitFor, setRemitFor] = React.useState<Windows['windows'][number] | null>(null);
   const action = useAction();
   if (!corp) return null;
@@ -720,7 +723,7 @@ export function Payroll() {
           wide
         >
           <form
-            key={detail.data ? 'loaded' : 'loading'}
+            key={`${(profileFor ?? eiFor)?.id}-${detail.loading ? 'loading' : 'loaded'}`}
             onSubmit={saveProfile}
             className="flex flex-col gap-4"
           >
@@ -773,7 +776,7 @@ export function Payroll() {
               error={action.fields.eiReviewReason}
             />
             <FormActions
-              busy={action.busy}
+              busy={action.busy || detail.loading}
               submitLabel="Save profile"
               onCancel={() => setProfileFor(null)}
             />
@@ -789,7 +792,7 @@ export function Payroll() {
           description="Record whether this person's employment is insurable, and why. Nothing is assumed either way, including for a shareholder."
         >
           <form
-            key={detail.data ? 'loaded' : 'loading'}
+            key={`${(profileFor ?? eiFor)?.id}-${detail.loading ? 'loading' : 'loaded'}`}
             onSubmit={saveEi}
             className="flex flex-col gap-4"
           >
@@ -820,7 +823,7 @@ export function Payroll() {
             />
             <AreaField name="reason" label="Reason *" required error={action.fields.reason} />
             <FormActions
-              busy={action.busy}
+              busy={action.busy || detail.loading}
               submitLabel="Record the decision"
               onCancel={() => setEiFor(null)}
             />

@@ -63,3 +63,6 @@ Known limits of the ledger as built. Each one is either a deliberate scope cut, 
 34. **Payroll and dividend reversals** reverse whole entries; there is no partial reversal and no amended run.
 35. **Nothing here has run against a hosted Supabase project** (stop gate 4): the new `nl_workflow` ownership of functions, `private.read_gate` owned by `nl_definer`, and the trigger on a ledger table rely on the same role setup as D-82.
 36. **The year-end checklist cannot see** bank reconciliation, prepaid expenses, open foreign-currency balances (not built); it counts uncreated GST/HST periods by walking the registration bounds day by day for the year.
+37. **An opening GST/HST payable or receivable has no exit** other than a payment of kind `prior_balance` (payable) or a refund return (receivable): filings exclude opening entries.
+38. **Reversing a payroll run after its remittance** leaves the CRA payroll accounts overpaid (a debit). The reverse dialog says so; nothing else flags it.
+

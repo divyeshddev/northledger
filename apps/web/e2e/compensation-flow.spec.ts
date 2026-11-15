@@ -89,7 +89,7 @@ test('a salary run and a dividend are recorded separately and stay apart everywh
   // what is owed to the CRA appears on Remittances, with a due date to confirm
   await page.goto('/payroll');
   await page.getByRole('tab', { name: 'Remittances' }).click();
-  await expect(page.getByText(/no CPA has validated/i)).toBeVisible();
+  await expect(page.getByText(/Due dates come from versioned rules/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Record a remittance' })).toBeVisible();
   await bothThemes(page, 'payroll-remittances');
 

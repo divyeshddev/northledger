@@ -1,6 +1,7 @@
 import { withTenant } from '@/server/api/guards';
 import { json } from '@/server/api/respond';
 import { Money } from '@northledger/domain/money';
+import { roleHas } from '@northledger/domain/permissions';
 
 import { workflow } from '@/server/services/workflows';
 import { rows } from '@/server/api/compensation';
@@ -40,6 +41,13 @@ export const GET = withTenant({ capability: 'corporation.read' }, async (_r, ctx
       nonShareholderEmployees: facts.non_shareholder_employees,
     }),
     shareholderLoanAdvisory(owing),
-  ].filter((a) => a !== null);
+  ]
+    .filter((a) => a !== null)
+    // the employee count is payroll data: a role without payroll.read is not shown it
+    .map((a) =>
+      roleHas(ctx.role, 'payroll.read')
+        ? a
+        : { ...a, facts: a.facts.filter((f) => !f.startsWith('Employees other than')) },
+    );
   return json({ items });
 });

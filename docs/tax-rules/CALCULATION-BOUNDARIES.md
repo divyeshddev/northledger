@@ -91,7 +91,7 @@ Legend — **Calc**: computed by NorthLedger. **Record**: user-entered/system-re
 10. Credit-note and overpayment postings (R4: `customer_credits`) and write-off GST handling (R5).
 11. Closing-entry and reopen mechanics; T4/T5 tax-year derivation (calendar year of payment/credit); per-km 5,000 km tier per recipient.
 
-Each is behind a feature flag defaulting to *recordkeeping-only* until its row in the CPA checklist (Phase 10) is signed. The CPA question list is OPEN-QUESTIONS OQ-22.
+Each is behind a feature flag defaulting to *recordkeeping-only* until its row in the CPA checklist (Phase 10) is signed. **Phase 5 status (D-115): no such flag exists.** The Quick Method estimate and the Quick Method income posting are live; the posting uses only the remittance the person enters, and the estimate is shown as a labelled, never pre-filled estimate (§7). The owner decides whether to add the flag. The CPA question list is OPEN-QUESTIONS OQ-22.
 
 ---
 

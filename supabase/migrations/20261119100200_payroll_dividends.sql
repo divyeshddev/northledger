@@ -265,11 +265,11 @@ create trigger payroll_run_items_e_guard before insert or update or delete on pu
 create trigger dividend_distributions_e_freeze before update or delete on public.dividend_distributions for each row execute function private.dividend_freeze();
 create trigger payroll_remittances_y_freeze before update or delete on public.payroll_remittances for each row execute function private.freeze_posted_row();
 create trigger payroll_runs_g_period before insert or update on public.payroll_runs
-  for each row execute function private.guard_period_locked('payment_date', 'payment_date', 'status');
+  for each row execute function private.guard_period_locked('payment_date', 'payment_date');
 create trigger payroll_remittances_g_period before insert or update on public.payroll_remittances
   for each row execute function private.guard_period_locked('payment_date', 'payment_date', 'deductions_amount', 'employer_amount');
 create trigger dividends_g_period before insert or update on public.dividend_distributions
-  for each row execute function private.guard_period_locked('declaration_date', 'declaration_date', 'gross_amount', 'shareholder_id', 'status');
+  for each row execute function private.guard_period_locked('declaration_date', 'declaration_date', 'gross_amount', 'shareholder_id');
 insert into ref.table_classes (table_name, class, posting_date_column) values
   ('public.employees', 'workflow_only', null), ('public.payroll_profiles', 'workflow_only', null), ('public.payroll_runs', 'workflow_only', 'payment_date'),
   ('public.payroll_run_items', 'workflow_only', null), ('public.payroll_remittances', 'workflow_only', 'payment_date'),

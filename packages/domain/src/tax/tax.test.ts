@@ -139,6 +139,35 @@ describe('Quick Method estimate', () => {
   });
 });
 
+describe('Quick Method estimate for every column of the services table (RC4058 Rev. 25 as seeded)', () => {
+  // rows are the applicable rate, columns are the supplier's column: 1 = GST 5%, 2 = HST 13%, 3 = HST 14%, 4 = HST 15%
+  const table: Record<number, Record<string, string>> = {
+    1: { '5': '3.6', '13': '10.5', '14': '11.3', '15': '12.0' },
+    2: { '5': '1.8', '13': '8.8', '14': '9.6', '15': '10.4' },
+    3: { '5': '1.6', '13': '8.6', '14': '9.4', '15': '10.2' },
+    4: { '5': '1.4', '13': '8.4', '14': '9.2', '15': '10.0' },
+  };
+  const all = Object.entries(table).flatMap(([col, rows]) =>
+    Object.entries(rows).map(([rate, pct]) => ({
+      rateColumn: Number(col),
+      applicableRate: rate,
+      remittancePercent: pct,
+    })),
+  );
+  for (const col of [1, 2, 3, 4]) {
+    it(`column ${col}: 1,000.00 of tax-included revenue at each applicable rate`, () => {
+      for (const rate of ['5', '13', '14', '15']) {
+        const f = figs({
+          revenueByCode: [{ taxCode: `gst_hst:XX:${rate}`.replace('XX', 'ON'), amount: '800.00' }],
+          taxByCode: [{ taxCode: `gst_hst:ON:${rate}`, amount: '200.00' }],
+        });
+        const q = estimateQuickMethod(f, quick({ rateColumn: col, rates: all }));
+        expect(q.groups[0]?.remittance).toBe((Number(table[col]![rate]) * 10).toFixed(2));
+      }
+    });
+  }
+});
+
 describe('worksheet', () => {
   const base = {
     provinceLabel: 'Ontario',
