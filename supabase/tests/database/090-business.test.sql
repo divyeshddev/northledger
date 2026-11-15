@@ -2,7 +2,7 @@
 -- references, mass assignment, the archive and time-entry rules, primary contact, GST/HST and payroll history, shareholdings,
 -- opening balances, documents, audit and read-only workspaces. World: tests.build_world() (see 000-setup-helpers.sql).
 begin;
-select plan(214);
+select plan(217);
 select tests.build_world();
 
 -- ── fixtures (as postgres) ────────────────────────────────────────────────────────────────────────────────────────
@@ -311,7 +311,10 @@ select results_eq($$select count(*)::int from public.opening_balance_lines where
 select results_eq($$select count(*)::int from public.opening_balance_sets where corporation_id = tests.corp('A1')$$, array[1], 'and there is still one draft set');
 select throws_ok($$select public.save_opening_balances(tests.corp('A1'), '2026-01-01', false, '[{"line_type":"receivables","amount":-1}]')$$, '22023', null, 'a negative amount is refused');
 select throws_ok($$select public.save_opening_balances(tests.corp('A1'), '2026-01-01', false, '[{"line_type":"receivables","amount":1.005}]')$$, '22023', null, 'a third decimal place is refused (no silent rounding)');
-select throws_ok($$select public.save_opening_balances(tests.corp('A1'), '2026-01-01', false, '[{"line_type":"receivables","amount":"10"}]')$$, '22023', null, 'a string amount is refused');
+select throws_ok($$select public.save_opening_balances(tests.corp('A1'), '2026-01-01', false, '[{"line_type":"receivables","amount":"abc"}]')$$, '22P02', null, 'a non-numeric string amount is refused');
+select lives_ok($$select public.save_opening_balances(tests.corp('A1'), '2026-01-01', false, '[{"line_type":"receivables","amount":"12345678901234567.89"}]')$$, 'a decimal string amount is accepted exactly');
+select results_eq($$select amount::text from public.opening_balance_lines where corporation_id = tests.corp('A1')$$, array['12345678901234567.89'], 'with every digit preserved (no float on the way)');
+select throws_ok($$select public.save_opening_balances(tests.corp('A1'), '2026-01-01', false, '[{"line_type":"receivables","amount":"1.005"}]')$$, '22023', null, 'and a string with three decimals is refused like a number');
 select throws_ok($$select public.save_opening_balances(tests.corp('A1'), '2026-01-01', false, '[{"line_type":"receivables","amount":1,"extra":1}]')$$, '22023', null, 'an unknown field is refused');
 select throws_ok($$select public.save_opening_balances(tests.corp('A1'), '2026-01-01', false, '[{"line_type":"bank_balance","amount":1}]')$$, '23514', null, 'a bank balance needs its bank account');
 select throws_ok($$select public.save_opening_balances(tests.corp('A1'), '2026-01-01', false, '[{"line_type":"mystery","amount":1}]')$$, '23514', null, 'an unknown line type is refused');

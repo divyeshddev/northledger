@@ -108,7 +108,7 @@ const clientShape = {
   notes: optText('notes', 4000),
   status: z.enum(['active', 'archived']),
 };
-export const createClientSchema = z.object({
+export const createClientSchema = z.strictObject({
   ...clientShape,
   companyName: clientShape.companyName.optional(),
   email: clientShape.email.optional(),
@@ -129,7 +129,7 @@ export const createClientSchema = z.object({
   status: clientShape.status.optional(),
   /** Optional first contact, created together with the client. */
   contact: z
-    .object({
+    .strictObject({
       name: text('contact name', 200),
       email: optEmail.optional(),
       phone: optText('phone number', 40).optional(),
@@ -143,7 +143,7 @@ export const clientListQuery = pageQuery.extend({
   status: z.enum(['active', 'archived', 'all']).default('active'),
 });
 
-export const createContactSchema = z.object({
+export const createContactSchema = z.strictObject({
   name: text('contact name', 200),
   email: optEmail.optional(),
   phone: optText('phone number', 40).optional(),
@@ -169,7 +169,7 @@ const supplierShape = {
   notes: optText('notes', 4000),
   status: z.enum(['active', 'archived']),
 };
-export const createSupplierSchema = z.object({
+export const createSupplierSchema = z.strictObject({
   name: supplierShape.name,
   email: supplierShape.email.optional(),
   phone: supplierShape.phone.optional(),
@@ -215,7 +215,7 @@ const contractShape = {
 };
 
 export const createContractSchema = z
-  .object({
+  .strictObject({
     ...contractShape,
     description: contractShape.description.optional(),
     hourlyRate: contractShape.hourlyRate.optional(),
@@ -256,7 +256,7 @@ const timeShape = {
   billable: z.boolean(),
 };
 export const createTimeEntrySchema = z
-  .object({
+  .strictObject({
     ...timeShape,
     description: timeShape.description.optional(),
     billable: timeShape.billable.default(true),
@@ -289,7 +289,7 @@ export const gstHstNumber = z
   .regex(/^[0-9]{9}RT[0-9]{4}$/, 'A GST/HST number is 9 digits, then RT, then 4 digits (for example 123456789RT0001).');
 
 export const setGstRegistrationSchema = z
-  .object({
+  .strictObject({
     registered: z.boolean(),
     gstHstNumber: gstHstNumber.nullable().optional(),
     filingFrequency: z.enum(['monthly', 'quarterly', 'annual']).nullable().optional(),
@@ -301,9 +301,9 @@ export const setGstRegistrationSchema = z
     if (v.registered && !v.filingFrequency)
       ctx.addIssue({ code: 'custom', path: ['filingFrequency'], message: 'Choose how often you file.' });
   });
-export const setGstMethodSchema = z.object({ method: z.enum(['regular', 'quick']), effectiveFrom: isoDate });
+export const setGstMethodSchema = z.strictObject({ method: z.enum(['regular', 'quick']), effectiveFrom: isoDate });
 export const setPayrollSettingsSchema = z
-  .object({
+  .strictObject({
     payrollAccountStatus: z.enum(['not_registered', 'registered', 'not_applicable']),
     remitterType: z.enum(['regular', 'quarterly', 'accelerated_1', 'accelerated_2']).nullable().optional(),
     effectiveFrom: isoDate,
@@ -331,7 +331,7 @@ export const corporationProfileSchema = patch({
 export const ONBOARDING_STEP_KEYS = [
   'profile', 'shareholders', 'tax', 'banks', 'first_client', 'first_contract', 'opening_balances',
 ] as const;
-export const setOnboardingStepSchema = z.object({
+export const setOnboardingStepSchema = z.strictObject({
   step: z.enum(ONBOARDING_STEP_KEYS),
   state: z.enum(['done', 'skipped', 'open']),
 });
@@ -353,7 +353,7 @@ const bankShape = {
   currency,
   status: z.enum(['active', 'archived']),
 };
-export const createBankAccountSchema = z.object({
+export const createBankAccountSchema = z.strictObject({
   name: bankShape.name,
   accountType: bankShape.accountType,
   institution: bankShape.institution.optional(),
@@ -362,11 +362,11 @@ export const createBankAccountSchema = z.object({
 });
 export const updateBankAccountSchema = patch(bankShape);
 
-export const createShareholderSchema = z.object({
+export const createShareholderSchema = z.strictObject({
   name: text('shareholder name', 200),
   /** Optional first holding, recorded together with the shareholder. */
   holding: z
-    .object({
+    .strictObject({
       shareClass: text('share class', 60),
       isVoting: z.boolean().default(true),
       ownershipPercentage: z.string().trim(),
@@ -383,7 +383,7 @@ const percentage = z
   .trim()
   .regex(/^\d{1,3}(\.\d{1,4})?$/, 'Enter a percentage such as 40 or 33.3333.')
   .refine((v) => Number(v) > 0 && Number(v) <= 100, 'A percentage must be more than 0 and at most 100.');
-export const setShareholdingSchema = z.object({
+export const setShareholdingSchema = z.strictObject({
   shareClass: text('share class', 60),
   isVoting: z.boolean().default(true),
   ownershipPercentage: percentage,
@@ -404,12 +404,12 @@ export const OPENING_LINE_TYPES = [
   'shareholder_loan_owed_to_shareholder', 'shareholder_loan_owed_by_shareholder', 'other_asset', 'other_liability',
 ] as const;
 export const saveOpeningBalancesSchema = z
-  .object({
+  .strictObject({
     asOfDate: isoDate,
     deferredToAccountant: z.boolean().default(false),
     lines: z
       .array(
-        z.object({
+        z.strictObject({
           lineType: z.enum(OPENING_LINE_TYPES),
           amount: moneyAmount,
           bankAccountId: uuid.nullable().optional(),
@@ -471,4 +471,4 @@ export const documentListQuery = pageQuery.extend({
   contractId: uuid.optional(),
   status: z.enum(['available', 'archived']).default('available'),
 });
-export const linkDocumentSchema = z.object({ documentId: uuid });
+export const linkDocumentSchema = z.strictObject({ documentId: uuid });

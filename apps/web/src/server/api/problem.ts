@@ -91,6 +91,8 @@ export function fromDbError(error: DbErrorLike): ApiProblem {
       return new ApiProblem(409, 'limit_reached', message);
     case '22023':
       return problems.invalid(message || 'Some of the values are not allowed.');
+    case '23P01':
+      return problems.conflict('These dates overlap an existing record.');
     case '23503':
     case '23514':
     case '22P02':

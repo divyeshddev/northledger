@@ -1,25 +1,44 @@
-import { createDocumentSchema } from '@northledger/validation';
-import { dbCall } from '@/server/api/db';
+import { createDocumentSchema, documentListQuery } from '@northledger/validation';
+import { dbCall, dbPage } from '@/server/api/db';
 import { withTenant } from '@/server/api/guards';
 import { RATES } from '@/server/api/rate-limit';
 import { json } from '@/server/api/respond';
-import { parseJson } from '@/server/api/validate';
+import { DOCUMENT_COLUMNS } from '@/server/api/resources';
+import { searchPattern, toApi } from '@/server/api/rows';
+import { parseJson, parseQuery } from '@/server/api/validate';
 import { signedUploadFor } from '@/server/services/documents';
 
-export const GET = withTenant({ capability: 'document.read' }, async (_request, ctx) => {
-  // explicit corporation predicate on every tenant query (TENANT-ISOLATION §2); RLS applies as well
-  const rows = await dbCall(
-    ctx.supabase
-      .from('documents')
-      .select(
-        'id, document_type, file_name, content_type, file_size, status, is_sensitive, created_at',
-      )
-      .eq('corporation_id', ctx.corporationId)
-      .eq('status', 'available')
-      .order('created_at', { ascending: false })
-      .limit(100),
+/**
+ * The library: search by name, description or tag; filter by type, tag, client, contract and status. RLS hides documents marked
+ * sensitive from roles that may not read them; the explicit corporation predicate is the second line.
+ */
+export const GET = withTenant({ capability: 'document.read' }, async (request, ctx) => {
+  const q = parseQuery(request, documentListQuery);
+  let ids: string[] | null = null;
+  if (q.clientId || q.contractId) {
+    const links = q.clientId
+      ? await dbCall(
+          ctx.supabase.from('client_documents').select('document_id').eq('corporation_id', ctx.corporationId).eq('client_id', q.clientId).limit(1000),
+        )
+      : await dbCall(
+          ctx.supabase.from('contract_documents').select('document_id').eq('corporation_id', ctx.corporationId).eq('contract_id', q.contractId!).limit(1000),
+        );
+    ids = links.map((l) => l.document_id);
+  }
+  let query = ctx.supabase
+    .from('documents')
+    .select(DOCUMENT_COLUMNS, { count: 'exact' })
+    .eq('corporation_id', ctx.corporationId)
+    .eq('status', q.status);
+  if (ids) query = query.in('id', ids.length ? ids : ['00000000-0000-0000-0000-000000000000']);
+  if (q.type) query = query.eq('document_type', q.type);
+  if (q.tag) query = query.contains('tags', [q.tag]);
+  const pattern = searchPattern(q.q);
+  if (pattern) query = query.or(`file_name.ilike.${pattern},description.ilike.${pattern}`);
+  const page = await dbPage(
+    query.order('created_at', { ascending: false }).range(q.offset, q.offset + q.limit - 1),
   );
-  return json({ items: rows });
+  return json({ items: page.data.map((r) => toApi(r)), total: page.count });
 });
 
 /**

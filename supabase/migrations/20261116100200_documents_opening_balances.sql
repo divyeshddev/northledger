@@ -158,7 +158,8 @@ begin
 end $$;
 
 -- Replaces the draft's date, flag and lines in ONE transaction. `p_lines` is a JSON array of
--- {line_type, amount, bank_account_id?, shareholder_id?, memo?}; amounts are exact decimals with at most two places.
+-- {line_type, amount, bank_account_id?, shareholder_id?, memo?}; amounts are exact decimals (a JSON number or a decimal string,
+-- which is what the API sends so that no float is ever involved) with at most two places.
 create function public.save_opening_balances(p_corporation_id uuid, p_as_of_date date, p_deferred boolean, p_lines jsonb)
 returns uuid
 language plpgsql security definer set search_path = '' as $$
@@ -191,7 +192,7 @@ begin
     values (v_corp.workspace_id, p_corporation_id, p_as_of_date, p_deferred, v_uid, v_uid) returning * into v_set;
   end if;
   for v_line in select * from jsonb_array_elements(p_lines) loop
-    if jsonb_typeof(v_line) <> 'object' or jsonb_typeof(v_line -> 'amount') <> 'number'
+    if jsonb_typeof(v_line) <> 'object' or jsonb_typeof(v_line -> 'amount') not in ('number', 'string')
        or exists (select 1 from jsonb_object_keys(v_line) k
                   where k not in ('line_type', 'amount', 'bank_account_id', 'shareholder_id', 'memo')) then
       raise exception 'Each balance needs a type and an amount.' using errcode = '22023';

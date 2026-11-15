@@ -1,5 +1,7 @@
 import { updateCorporationSettingsSchema } from '@northledger/validation';
 import { dbCall } from '@/server/api/db';
+import { CORPORATION_COLUMNS } from '@/server/api/resources';
+import { toApi } from '@/server/api/rows';
 import { withTenant } from '@/server/api/guards';
 import { json } from '@/server/api/respond';
 import { parseJson } from '@/server/api/validate';
@@ -8,13 +10,11 @@ export const GET = withTenant({ capability: 'corporation.read' }, async (_reques
   const row = await dbCall(
     ctx.supabase
       .from('corporations')
-      .select(
-        'id, workspace_id, legal_name, operating_name, business_number, province, incorporation_date, fiscal_year_end_month, fiscal_year_end_day, timezone, functional_currency, status',
-      )
+      .select(CORPORATION_COLUMNS)
       .eq('id', ctx.corporationId)
       .maybeSingle(),
   );
-  return json({ ...row, role: ctx.role });
+  return json({ ...toApi(row ?? {}), role: ctx.role });
 });
 
 const COLUMN = {
@@ -28,6 +28,14 @@ const COLUMN = {
   functionalCurrency: 'functional_currency',
   operatingName: 'operating_name',
   settings: 'settings',
+  addressLine1: 'address_line1',
+  addressLine2: 'address_line2',
+  city: 'city',
+  postalCode: 'postal_code',
+  industry: 'industry',
+  website: 'website',
+  reportingPreference: 'reporting_preference',
+  invoicesOtherCurrencies: 'invoices_other_currencies',
 } as const;
 
 export const PATCH = withTenant(
