@@ -14,7 +14,21 @@ export const publicRoutes = [
 ] as const;
 
 /** Pages behind sign-in. Run with the saved "owner" session (global-setup.ts). */
-export const appRoutes = ['/dashboard', '/settings/team', '/settings/security'] as const;
+export const appRoutes = [
+  '/dashboard',
+  '/clients',
+  '/contracts',
+  '/time',
+  '/suppliers',
+  '/documents',
+  '/setup',
+  '/settings/corporation',
+  '/settings/shareholders',
+  '/settings/bank-accounts',
+  '/settings/opening-balances',
+  '/settings/team',
+  '/settings/security',
+] as const;
 /** The onboarding page needs a user with no workspace: the saved "fresh" session. */
 export const onboardingRoutes = ['/onboarding'] as const;
 

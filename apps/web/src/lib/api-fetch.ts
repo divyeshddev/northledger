@@ -8,6 +8,8 @@ export class ApiRequestError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    /** Field-level messages from validation (`details.fields`), keyed by field name. */
+    readonly fields: Record<string, string> = {},
   ) {
     super(message);
   }
@@ -24,7 +26,8 @@ export async function apiFetch<T>(method: string, path: string, body?: unknown):
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await res.text();
-  let data: { code?: string; message?: string } | undefined;
+  let data:
+    { code?: string; message?: string; details?: { fields?: Record<string, string> } } | undefined;
   try {
     data = text ? JSON.parse(text) : undefined;
   } catch {
@@ -35,6 +38,7 @@ export async function apiFetch<T>(method: string, path: string, body?: unknown):
       res.status,
       data?.code ?? 'unknown_error',
       data?.message ?? 'Something went wrong. Please try again.',
+      data?.details?.fields ?? {},
     );
   return data as T;
 }

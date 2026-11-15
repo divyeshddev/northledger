@@ -56,6 +56,19 @@ describe('database errors become plain-language API errors', () => {
       code: 'not_found',
     });
     expect(fromDbError({ code: '28000', message: 'You need to sign in.' }).status).toBe(401);
+    // ledger errors that a business route can reach (an opening-balance date): plain 409s, never 500s
+    expect(fromDbError({ code: 'NL010', message: 'period locked' })).toMatchObject({
+      status: 409,
+      code: 'period_locked',
+    });
+    expect(fromDbError({ code: 'NL011', message: 'year closed' })).toMatchObject({
+      status: 409,
+      code: 'fiscal_year_closed',
+    });
+    expect(fromDbError({ code: 'NL012', message: 'no period' })).toMatchObject({
+      status: 409,
+      code: 'no_fiscal_period',
+    });
     expect(
       fromDbError({ code: '42501', message: 'permission denied for table workspaces' }),
     ).toMatchObject({ status: 403, message: 'You do not have permission to do that.' });

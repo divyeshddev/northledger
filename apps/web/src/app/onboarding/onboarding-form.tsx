@@ -52,7 +52,7 @@ export function OnboardingForm({ existingWorkspaceId }: { existingWorkspaceId: s
         fiscalYearEndMonth: Number(val('fyMonth')),
         fiscalYearEndDay: Number(val('fyDay')),
       });
-      router.replace('/dashboard');
+      router.replace('/setup');
       router.refresh();
     } catch (err) {
       setBusy(false);

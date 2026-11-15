@@ -3,6 +3,531 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      bank_accounts: {
+        Row: {
+          account_type: string;
+          corporation_id: string;
+          created_at: string;
+          created_by: string | null;
+          currency: string;
+          id: string;
+          institution: string | null;
+          last_four: string | null;
+          name: string;
+          status: string;
+          updated_at: string;
+          updated_by: string | null;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          account_type: string;
+          corporation_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          currency?: string;
+          id?: string;
+          institution?: string | null;
+          last_four?: string | null;
+          name: string;
+          status?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          workspace_id: string;
+        };
+        Update: {
+          account_type?: string;
+          corporation_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          currency?: string;
+          id?: string;
+          institution?: string | null;
+          last_four?: string | null;
+          name?: string;
+          status?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'bank_accounts_workspace_id_corporation_id_fkey';
+            columns: ['workspace_id', 'corporation_id'];
+            isOneToOne: false;
+            referencedRelation: 'corporations';
+            referencedColumns: ['workspace_id', 'id'];
+          },
+        ];
+      };
+      client_contacts: {
+        Row: {
+          client_id: string;
+          corporation_id: string;
+          created_at: string;
+          created_by: string | null;
+          email: string | null;
+          id: string;
+          is_primary: boolean;
+          name: string;
+          phone: string | null;
+          position: string | null;
+          updated_at: string;
+          updated_by: string | null;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          client_id: string;
+          corporation_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          email?: string | null;
+          id?: string;
+          is_primary?: boolean;
+          name: string;
+          phone?: string | null;
+          position?: string | null;
+          updated_at?: string;
+          updated_by?: string | null;
+          workspace_id: string;
+        };
+        Update: {
+          client_id?: string;
+          corporation_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          email?: string | null;
+          id?: string;
+          is_primary?: boolean;
+          name?: string;
+          phone?: string | null;
+          position?: string | null;
+          updated_at?: string;
+          updated_by?: string | null;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'client_contacts_corporation_id_client_id_fkey';
+            columns: ['corporation_id', 'client_id'];
+            isOneToOne: false;
+            referencedRelation: 'clients';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'client_contacts_workspace_id_corporation_id_fkey';
+            columns: ['workspace_id', 'corporation_id'];
+            isOneToOne: false;
+            referencedRelation: 'corporations';
+            referencedColumns: ['workspace_id', 'id'];
+          },
+        ];
+      };
+      client_documents: {
+        Row: {
+          client_id: string;
+          corporation_id: string;
+          created_at: string;
+          created_by: string | null;
+          document_id: string;
+          id: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          client_id: string;
+          corporation_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          document_id: string;
+          id?: string;
+          workspace_id: string;
+        };
+        Update: {
+          client_id?: string;
+          corporation_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          document_id?: string;
+          id?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'client_documents_corporation_id_client_id_fkey';
+            columns: ['corporation_id', 'client_id'];
+            isOneToOne: false;
+            referencedRelation: 'clients';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'client_documents_corporation_id_document_id_fkey';
+            columns: ['corporation_id', 'document_id'];
+            isOneToOne: false;
+            referencedRelation: 'documents';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'client_documents_workspace_id_corporation_id_fkey';
+            columns: ['workspace_id', 'corporation_id'];
+            isOneToOne: false;
+            referencedRelation: 'corporations';
+            referencedColumns: ['workspace_id', 'id'];
+          },
+        ];
+      };
+      clients: {
+        Row: {
+          billing_address_line1: string | null;
+          billing_address_line2: string | null;
+          billing_city: string | null;
+          billing_country: string;
+          billing_postal_code: string | null;
+          billing_region: string | null;
+          company_name: string | null;
+          corporation_id: string;
+          created_at: string;
+          created_by: string | null;
+          currency: string;
+          email: string | null;
+          id: string;
+          is_non_resident: boolean;
+          name: string;
+          notes: string | null;
+          payment_terms_days: number;
+          phone: string | null;
+          province_for_tax: string | null;
+          status: string;
+          tax_identifier: string | null;
+          updated_at: string;
+          updated_by: string | null;
+          website: string | null;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          billing_address_line1?: string | null;
+          billing_address_line2?: string | null;
+          billing_city?: string | null;
+          billing_country?: string;
+          billing_postal_code?: string | null;
+          billing_region?: string | null;
+          company_name?: string | null;
+          corporation_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          currency?: string;
+          email?: string | null;
+          id?: string;
+          is_non_resident?: boolean;
+          name: string;
+          notes?: string | null;
+          payment_terms_days?: number;
+          phone?: string | null;
+          province_for_tax?: string | null;
+          status?: string;
+          tax_identifier?: string | null;
+          updated_at?: string;
+          updated_by?: string | null;
+          website?: string | null;
+          workspace_id: string;
+        };
+        Update: {
+          billing_address_line1?: string | null;
+          billing_address_line2?: string | null;
+          billing_city?: string | null;
+          billing_country?: string;
+          billing_postal_code?: string | null;
+          billing_region?: string | null;
+          company_name?: string | null;
+          corporation_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          currency?: string;
+          email?: string | null;
+          id?: string;
+          is_non_resident?: boolean;
+          name?: string;
+          notes?: string | null;
+          payment_terms_days?: number;
+          phone?: string | null;
+          province_for_tax?: string | null;
+          status?: string;
+          tax_identifier?: string | null;
+          updated_at?: string;
+          updated_by?: string | null;
+          website?: string | null;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'clients_workspace_id_corporation_id_fkey';
+            columns: ['workspace_id', 'corporation_id'];
+            isOneToOne: false;
+            referencedRelation: 'corporations';
+            referencedColumns: ['workspace_id', 'id'];
+          },
+        ];
+      };
+      contract_documents: {
+        Row: {
+          contract_id: string;
+          corporation_id: string;
+          created_at: string;
+          created_by: string | null;
+          document_id: string;
+          id: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          contract_id: string;
+          corporation_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          document_id: string;
+          id?: string;
+          workspace_id: string;
+        };
+        Update: {
+          contract_id?: string;
+          corporation_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          document_id?: string;
+          id?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'contract_documents_corporation_id_contract_id_fkey';
+            columns: ['corporation_id', 'contract_id'];
+            isOneToOne: false;
+            referencedRelation: 'contracts';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'contract_documents_corporation_id_document_id_fkey';
+            columns: ['corporation_id', 'document_id'];
+            isOneToOne: false;
+            referencedRelation: 'documents';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'contract_documents_workspace_id_corporation_id_fkey';
+            columns: ['workspace_id', 'corporation_id'];
+            isOneToOne: false;
+            referencedRelation: 'corporations';
+            referencedColumns: ['workspace_id', 'id'];
+          },
+        ];
+      };
+      contracts: {
+        Row: {
+          billing_frequency: string | null;
+          billing_model: string;
+          client_id: string;
+          contract_number: string;
+          contract_type: string;
+          corporation_id: string;
+          created_at: string;
+          created_by: string | null;
+          currency: string;
+          daily_rate: number | null;
+          description: string | null;
+          end_date: string | null;
+          expected_hours: number | null;
+          fixed_amount: number | null;
+          hourly_rate: number | null;
+          id: string;
+          monthly_retainer: number | null;
+          payment_terms_days: number | null;
+          recurring_cadence: string | null;
+          recurring_interval_days: number | null;
+          recurring_next_date: string | null;
+          renewal_reminder_days: number | null;
+          start_date: string | null;
+          status: string;
+          title: string;
+          updated_at: string;
+          updated_by: string | null;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          billing_frequency?: string | null;
+          billing_model: string;
+          client_id: string;
+          contract_number: string;
+          contract_type: string;
+          corporation_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          currency?: string;
+          daily_rate?: number | null;
+          description?: string | null;
+          end_date?: string | null;
+          expected_hours?: number | null;
+          fixed_amount?: number | null;
+          hourly_rate?: number | null;
+          id?: string;
+          monthly_retainer?: number | null;
+          payment_terms_days?: number | null;
+          recurring_cadence?: string | null;
+          recurring_interval_days?: number | null;
+          recurring_next_date?: string | null;
+          renewal_reminder_days?: number | null;
+          start_date?: string | null;
+          status?: string;
+          title: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          workspace_id: string;
+        };
+        Update: {
+          billing_frequency?: string | null;
+          billing_model?: string;
+          client_id?: string;
+          contract_number?: string;
+          contract_type?: string;
+          corporation_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          currency?: string;
+          daily_rate?: number | null;
+          description?: string | null;
+          end_date?: string | null;
+          expected_hours?: number | null;
+          fixed_amount?: number | null;
+          hourly_rate?: number | null;
+          id?: string;
+          monthly_retainer?: number | null;
+          payment_terms_days?: number | null;
+          recurring_cadence?: string | null;
+          recurring_interval_days?: number | null;
+          recurring_next_date?: string | null;
+          renewal_reminder_days?: number | null;
+          start_date?: string | null;
+          status?: string;
+          title?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'contracts_corporation_id_client_id_fkey';
+            columns: ['corporation_id', 'client_id'];
+            isOneToOne: false;
+            referencedRelation: 'clients';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'contracts_workspace_id_corporation_id_fkey';
+            columns: ['workspace_id', 'corporation_id'];
+            isOneToOne: false;
+            referencedRelation: 'corporations';
+            referencedColumns: ['workspace_id', 'id'];
+          },
+        ];
+      };
+      corporation_gst_methods: {
+        Row: {
+          corporation_id: string;
+          created_at: string;
+          created_by: string | null;
+          effective_from: string;
+          effective_to: string | null;
+          id: string;
+          method: string;
+          updated_at: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          corporation_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          effective_from: string;
+          effective_to?: string | null;
+          id?: string;
+          method: string;
+          updated_at?: string;
+          workspace_id: string;
+        };
+        Update: {
+          corporation_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          effective_from?: string;
+          effective_to?: string | null;
+          id?: string;
+          method?: string;
+          updated_at?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'corporation_gst_methods_workspace_id_corporation_id_fkey';
+            columns: ['workspace_id', 'corporation_id'];
+            isOneToOne: false;
+            referencedRelation: 'corporations';
+            referencedColumns: ['workspace_id', 'id'];
+          },
+        ];
+      };
+      corporation_gst_registrations: {
+        Row: {
+          corporation_id: string;
+          created_at: string;
+          created_by: string | null;
+          effective_from: string;
+          effective_to: string | null;
+          filing_frequency: string | null;
+          gst_hst_number: string | null;
+          id: string;
+          registered: boolean;
+          updated_at: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          corporation_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          effective_from: string;
+          effective_to?: string | null;
+          filing_frequency?: string | null;
+          gst_hst_number?: string | null;
+          id?: string;
+          registered: boolean;
+          updated_at?: string;
+          workspace_id: string;
+        };
+        Update: {
+          corporation_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          effective_from?: string;
+          effective_to?: string | null;
+          filing_frequency?: string | null;
+          gst_hst_number?: string | null;
+          id?: string;
+          registered?: boolean;
+          updated_at?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'corporation_gst_registrations_workspace_id_corporation_id_fkey';
+            columns: ['workspace_id', 'corporation_id'];
+            isOneToOne: false;
+            referencedRelation: 'corporations';
+            referencedColumns: ['workspace_id', 'id'];
+          },
+        ];
+      };
       corporation_members: {
         Row: {
           corporation_id: string;
@@ -49,9 +574,60 @@ export type Database = {
           },
         ];
       };
+      corporation_payroll_settings: {
+        Row: {
+          corporation_id: string;
+          created_at: string;
+          created_by: string | null;
+          effective_from: string;
+          effective_to: string | null;
+          id: string;
+          payroll_account_status: string;
+          remitter_type: string | null;
+          updated_at: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          corporation_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          effective_from: string;
+          effective_to?: string | null;
+          id?: string;
+          payroll_account_status: string;
+          remitter_type?: string | null;
+          updated_at?: string;
+          workspace_id: string;
+        };
+        Update: {
+          corporation_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          effective_from?: string;
+          effective_to?: string | null;
+          id?: string;
+          payroll_account_status?: string;
+          remitter_type?: string | null;
+          updated_at?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'corporation_payroll_settings_workspace_id_corporation_id_fkey';
+            columns: ['workspace_id', 'corporation_id'];
+            isOneToOne: false;
+            referencedRelation: 'corporations';
+            referencedColumns: ['workspace_id', 'id'];
+          },
+        ];
+      };
       corporations: {
         Row: {
+          address_line1: string | null;
+          address_line2: string | null;
           business_number: string | null;
+          city: string | null;
           created_at: string;
           created_by: string | null;
           fiscal_year_end_day: number;
@@ -59,18 +635,27 @@ export type Database = {
           functional_currency: string;
           id: string;
           incorporation_date: string | null;
+          industry: string | null;
+          invoices_other_currencies: boolean;
           legal_name: string;
+          onboarding_steps: NonNullable<Json>;
           operating_name: string | null;
+          postal_code: string | null;
           province: string;
+          reporting_preference: string;
           settings: NonNullable<Json>;
           status: string;
           timezone: string;
           updated_at: string;
+          website: string | null;
           workspace_id: string;
         };
         ComputedFields: never;
         Insert: {
+          address_line1?: string | null;
+          address_line2?: string | null;
           business_number?: string | null;
+          city?: string | null;
           created_at?: string;
           created_by?: string | null;
           fiscal_year_end_day: number;
@@ -78,17 +663,26 @@ export type Database = {
           functional_currency?: string;
           id?: string;
           incorporation_date?: string | null;
+          industry?: string | null;
+          invoices_other_currencies?: boolean;
           legal_name: string;
+          onboarding_steps?: NonNullable<Json>;
           operating_name?: string | null;
+          postal_code?: string | null;
           province?: string;
+          reporting_preference?: string;
           settings?: NonNullable<Json>;
           status?: string;
           timezone?: string;
           updated_at?: string;
+          website?: string | null;
           workspace_id: string;
         };
         Update: {
+          address_line1?: string | null;
+          address_line2?: string | null;
           business_number?: string | null;
+          city?: string | null;
           created_at?: string;
           created_by?: string | null;
           fiscal_year_end_day?: number;
@@ -96,13 +690,19 @@ export type Database = {
           functional_currency?: string;
           id?: string;
           incorporation_date?: string | null;
+          industry?: string | null;
+          invoices_other_currencies?: boolean;
           legal_name?: string;
+          onboarding_steps?: NonNullable<Json>;
           operating_name?: string | null;
+          postal_code?: string | null;
           province?: string;
+          reporting_preference?: string;
           settings?: NonNullable<Json>;
           status?: string;
           timezone?: string;
           updated_at?: string;
+          website?: string | null;
           workspace_id?: string;
         };
         Relationships: [
@@ -121,6 +721,7 @@ export type Database = {
           content_type: string;
           corporation_id: string;
           created_at: string;
+          description: string | null;
           document_type: string;
           file_name: string;
           file_size: number;
@@ -129,6 +730,7 @@ export type Database = {
           sha256: string | null;
           status: string;
           storage_path: string;
+          tags: string[];
           updated_at: string;
           uploaded_by: string | null;
           workspace_id: string;
@@ -139,6 +741,7 @@ export type Database = {
           content_type: string;
           corporation_id: string;
           created_at?: string;
+          description?: string | null;
           document_type?: string;
           file_name: string;
           file_size: number;
@@ -147,6 +750,7 @@ export type Database = {
           sha256?: string | null;
           status?: string;
           storage_path: string;
+          tags?: string[];
           updated_at?: string;
           uploaded_by?: string | null;
           workspace_id: string;
@@ -156,6 +760,7 @@ export type Database = {
           content_type?: string;
           corporation_id?: string;
           created_at?: string;
+          description?: string | null;
           document_type?: string;
           file_name?: string;
           file_size?: number;
@@ -164,6 +769,7 @@ export type Database = {
           sha256?: string | null;
           status?: string;
           storage_path?: string;
+          tags?: string[];
           updated_at?: string;
           uploaded_by?: string | null;
           workspace_id?: string;
@@ -321,6 +927,126 @@ export type Database = {
           },
         ];
       };
+      opening_balance_lines: {
+        Row: {
+          amount: number;
+          bank_account_id: string | null;
+          corporation_id: string;
+          created_at: string;
+          id: string;
+          line_type: string;
+          memo: string | null;
+          opening_balance_set_id: string;
+          shareholder_id: string | null;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          bank_account_id?: string | null;
+          corporation_id: string;
+          created_at?: string;
+          id?: string;
+          line_type: string;
+          memo?: string | null;
+          opening_balance_set_id: string;
+          shareholder_id?: string | null;
+          workspace_id: string;
+        };
+        Update: {
+          amount?: number;
+          bank_account_id?: string | null;
+          corporation_id?: string;
+          created_at?: string;
+          id?: string;
+          line_type?: string;
+          memo?: string | null;
+          opening_balance_set_id?: string;
+          shareholder_id?: string | null;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'opening_balance_lines_corporation_id_bank_account_id_fkey';
+            columns: ['corporation_id', 'bank_account_id'];
+            isOneToOne: false;
+            referencedRelation: 'bank_accounts';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'opening_balance_lines_corporation_id_opening_balance_set_i_fkey';
+            columns: ['corporation_id', 'opening_balance_set_id'];
+            isOneToOne: false;
+            referencedRelation: 'opening_balance_sets';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'opening_balance_lines_corporation_id_shareholder_id_fkey';
+            columns: ['corporation_id', 'shareholder_id'];
+            isOneToOne: false;
+            referencedRelation: 'shareholders';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'opening_balance_lines_workspace_id_corporation_id_fkey';
+            columns: ['workspace_id', 'corporation_id'];
+            isOneToOne: false;
+            referencedRelation: 'corporations';
+            referencedColumns: ['workspace_id', 'id'];
+          },
+        ];
+      };
+      opening_balance_sets: {
+        Row: {
+          as_of_date: string;
+          corporation_id: string;
+          created_at: string;
+          created_by: string | null;
+          deferred_to_accountant: boolean;
+          id: string;
+          posted_entry_id: string | null;
+          status: string;
+          updated_at: string;
+          updated_by: string | null;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          as_of_date: string;
+          corporation_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          deferred_to_accountant?: boolean;
+          id?: string;
+          posted_entry_id?: string | null;
+          status?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          workspace_id: string;
+        };
+        Update: {
+          as_of_date?: string;
+          corporation_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          deferred_to_accountant?: boolean;
+          id?: string;
+          posted_entry_id?: string | null;
+          status?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'opening_balance_sets_workspace_id_corporation_id_fkey';
+            columns: ['workspace_id', 'corporation_id'];
+            isOneToOne: false;
+            referencedRelation: 'corporations';
+            referencedColumns: ['workspace_id', 'id'];
+          },
+        ];
+      };
       profiles: {
         Row: {
           created_at: string;
@@ -351,6 +1077,242 @@ export type Database = {
           updated_at?: string;
         };
         Relationships: [];
+      };
+      shareholders: {
+        Row: {
+          corporation_id: string;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          name: string;
+          status: string;
+          updated_at: string;
+          updated_by: string | null;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          corporation_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          name: string;
+          status?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          workspace_id: string;
+        };
+        Update: {
+          corporation_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          name?: string;
+          status?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'shareholders_workspace_id_corporation_id_fkey';
+            columns: ['workspace_id', 'corporation_id'];
+            isOneToOne: false;
+            referencedRelation: 'corporations';
+            referencedColumns: ['workspace_id', 'id'];
+          },
+        ];
+      };
+      shareholdings: {
+        Row: {
+          class_is_voting: boolean;
+          corporation_id: string;
+          created_at: string;
+          created_by: string | null;
+          effective_from: string;
+          effective_to: string | null;
+          id: string;
+          ownership_percentage: number;
+          share_class: string;
+          shareholder_id: string;
+          updated_at: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          class_is_voting?: boolean;
+          corporation_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          effective_from: string;
+          effective_to?: string | null;
+          id?: string;
+          ownership_percentage: number;
+          share_class: string;
+          shareholder_id: string;
+          updated_at?: string;
+          workspace_id: string;
+        };
+        Update: {
+          class_is_voting?: boolean;
+          corporation_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          effective_from?: string;
+          effective_to?: string | null;
+          id?: string;
+          ownership_percentage?: number;
+          share_class?: string;
+          shareholder_id?: string;
+          updated_at?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'shareholdings_corporation_id_shareholder_id_fkey';
+            columns: ['corporation_id', 'shareholder_id'];
+            isOneToOne: false;
+            referencedRelation: 'shareholders';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'shareholdings_workspace_id_corporation_id_fkey';
+            columns: ['workspace_id', 'corporation_id'];
+            isOneToOne: false;
+            referencedRelation: 'corporations';
+            referencedColumns: ['workspace_id', 'id'];
+          },
+        ];
+      };
+      suppliers: {
+        Row: {
+          corporation_id: string;
+          created_at: string;
+          created_by: string | null;
+          email: string | null;
+          id: string;
+          name: string;
+          notes: string | null;
+          phone: string | null;
+          status: string;
+          tax_number: string | null;
+          updated_at: string;
+          updated_by: string | null;
+          website: string | null;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          corporation_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          email?: string | null;
+          id?: string;
+          name: string;
+          notes?: string | null;
+          phone?: string | null;
+          status?: string;
+          tax_number?: string | null;
+          updated_at?: string;
+          updated_by?: string | null;
+          website?: string | null;
+          workspace_id: string;
+        };
+        Update: {
+          corporation_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          email?: string | null;
+          id?: string;
+          name?: string;
+          notes?: string | null;
+          phone?: string | null;
+          status?: string;
+          tax_number?: string | null;
+          updated_at?: string;
+          updated_by?: string | null;
+          website?: string | null;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'suppliers_workspace_id_corporation_id_fkey';
+            columns: ['workspace_id', 'corporation_id'];
+            isOneToOne: false;
+            referencedRelation: 'corporations';
+            referencedColumns: ['workspace_id', 'id'];
+          },
+        ];
+      };
+      time_entries: {
+        Row: {
+          client_request_id: string | null;
+          contract_id: string;
+          corporation_id: string;
+          created_at: string;
+          created_by: string | null;
+          description: string | null;
+          entry_date: string;
+          id: string;
+          is_billable: boolean;
+          quantity: number;
+          status: string;
+          unit: string;
+          updated_at: string;
+          updated_by: string | null;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          client_request_id?: string | null;
+          contract_id: string;
+          corporation_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          description?: string | null;
+          entry_date: string;
+          id?: string;
+          is_billable?: boolean;
+          quantity: number;
+          status?: string;
+          unit: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          workspace_id: string;
+        };
+        Update: {
+          client_request_id?: string | null;
+          contract_id?: string;
+          corporation_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          description?: string | null;
+          entry_date?: string;
+          id?: string;
+          is_billable?: boolean;
+          quantity?: number;
+          status?: string;
+          unit?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'time_entries_corporation_id_contract_id_fkey';
+            columns: ['corporation_id', 'contract_id'];
+            isOneToOne: false;
+            referencedRelation: 'contracts';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'time_entries_workspace_id_corporation_id_fkey';
+            columns: ['workspace_id', 'corporation_id'];
+            isOneToOne: false;
+            referencedRelation: 'corporations';
+            referencedColumns: ['workspace_id', 'id'];
+          },
+        ];
       };
       workspace_entitlements: {
         Row: {
@@ -579,6 +1541,29 @@ export type Database = {
       remove_member: { Args: { p_user_id: string; p_workspace_id: string }; Returns: undefined };
       revoke_invitation: { Args: { p_invitation_id: string }; Returns: undefined };
       revoke_support_access: { Args: { p_grant_id: string }; Returns: undefined };
+      save_opening_balances: {
+        Args: {
+          p_as_of_date: string;
+          p_corporation_id: string;
+          p_deferred: boolean;
+          p_lines: Json;
+        };
+        Returns: string;
+      };
+      set_gst_method: {
+        Args: { p_corporation_id: string; p_effective_from: string; p_method: string };
+        Returns: string;
+      };
+      set_gst_registration: {
+        Args: {
+          p_corporation_id: string;
+          p_effective_from: string;
+          p_filing_frequency: string;
+          p_gst_hst_number: string;
+          p_registered: boolean;
+        };
+        Returns: string;
+      };
       set_member_scope: {
         Args: {
           p_corporation_ids?: string[];
@@ -588,12 +1573,40 @@ export type Database = {
         };
         Returns: undefined;
       };
+      set_onboarding_step: {
+        Args: { p_corporation_id: string; p_state: string; p_step: string };
+        Returns: undefined;
+      };
+      set_payroll_settings: {
+        Args: {
+          p_corporation_id: string;
+          p_effective_from: string;
+          p_payroll_account_status: string;
+          p_remitter_type: string;
+        };
+        Returns: string;
+      };
+      set_shareholding: {
+        Args: {
+          p_class_is_voting: boolean;
+          p_corporation_id: string;
+          p_effective_from: string;
+          p_ownership_percentage: number;
+          p_share_class: string;
+          p_shareholder_id: string;
+        };
+        Returns: string;
+      };
       transfer_ownership: {
         Args: { p_to_user_id: string; p_workspace_id: string };
         Returns: undefined;
       };
       update_corporation_settings: {
         Args: { p_corporation_id: string; p_patch: Json };
+        Returns: undefined;
+      };
+      update_document: {
+        Args: { p_corporation_id: string; p_document_id: string; p_patch: Json };
         Returns: undefined;
       };
       update_workspace: {

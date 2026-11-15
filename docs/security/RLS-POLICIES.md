@@ -1,6 +1,6 @@
 # NorthLedger — RLS Policies and Permission Matrix
 
-**Status: matches the migrations of Phase 2a** (`supabase/migrations/20261114100000` to `…100700`), checked against the live local database by `supabase/tests/database/010-catalog.test.sql`. Phase 0's draft of this file is in git history; where it differed, see `docs/architecture/DECISIONS.md` D-50 to D-59. The ledger tables of Phase 2b are in §2 and §8; business workflow tables (Phase 3 onward) are not here yet.
+**Status: matches the migrations of Phase 2a** (`supabase/migrations/20261114100000` to `…100700`), checked against the live local database by `supabase/tests/database/010-catalog.test.sql`. Phase 0's draft of this file is in git history; where it differed, see `docs/architecture/DECISIONS.md` D-50 to D-59. The ledger tables of Phase 2b are in §2 and §8; the Phase 3 business tables are in §9; financial workflow tables (Phase 4 onward) are not here yet.
 
 ## 1. Strategy as deployed
 
@@ -106,3 +106,25 @@ Single write path: `ledger.post_entry` (owner `nl_workflow`, executable by nobod
 | `tests/integration/src/ledger-concurrency.test.ts` | 50 parallel posts one key, 35 direct connections one key, payload race, 20 lock races and 10 unlock races (snapshot = settled ledger), parallel numbering, close racing posts, line appended by a later transaction |
 | `tests/integration/src/*` | the same over real HTTP sessions: exposed schemas, JWT, claims, secret key, storage flow, Realtime RLS, cross-tenant REST, removed member with a pre-removal token, real TOTP enrolment, matrix drift |
 | `apps/web/src/server/api/*` | route manifest, CSRF, error mapping, redirects, CSP, and the API integration suite (tenant resolution, roles, validation, cookie sessions, invitations, rate limit, documents) |
+
+## 9. Business records (Phase 3)
+
+**Write model (DECISIONS D-74).** `authenticated` writes these tables through the Data API with **column-level grants only** and RLS policies whose USING and WITH CHECK use the capability helper (write capabilities are empty for suspended, closed and lapsed workspaces). `workspace_id` is set from the corporation by trigger; `workspace_id`, `corporation_id` and `id` cannot change; `created_by`, `updated_by` and `updated_at` come from the verified subject (`private.stamp_actor`); every change is audited (`private.audit_row`: changed columns only, long text shortened, parent ids in `metadata`). The catalog test pins the exact writable columns (84), the only tables with DELETE (contacts, document links, time entries), and that every writable table has the audit, stamp and workspace triggers and a policy for each privilege.
+
+| Table | Read capability | Write capability | Notes |
+|---|---|---|---|
+| `clients`, `client_contacts` | `client.read` (all roles) | `client.write` (Owner, Admin, Bookkeeper) | archive needs `record.archive` (`guard_archive`); one main contact kept by trigger; contacts and document links are deletable |
+| `contracts` | `contract.read` (all) | `contract.write` (Owner, Admin) | archive needs `record.archive`; rate and model CHECKs |
+| `time_entries` | `time.read` (all) | `time.write` (Owner, Admin, Bookkeeper) | `status` not writable (trigger-derived); `invoiced` only for `nl_workflow`, frozen; unit and billability rules in `private.time_entries_rules` (invoker: reads the contract under the caller's RLS; the matrix test pins `time.write ⊆ contract.read`) |
+| `suppliers` | `supplier.read` (all) | `supplier.write` (Owner, Admin, Bookkeeper) | archive needs `record.archive` |
+| `bank_accounts` | `bank_account.read` (Owner, Admin, Bookkeeper, Accountant) | `bank_account.write` (Owner, Admin, Accountant) | last four digits only (CHECK) |
+| `shareholders` | `shareholder.read` (Owner, Admin, Accountant) | `shareholder.write` (same) | holdings: read-only table, `public.set_shareholding` |
+| `corporation_gst_registrations`, `…_gst_methods`, `…_payroll_settings`, `shareholdings` | `corporation.read` (all) / `shareholder.read` | RPC only (`corporation.legal_settings`, `shareholder.write`) | dated history, exclusion constraints, no DML grant |
+| `client_documents`, `contract_documents` | `client.read` / `contract.read` **and** the document must be visible to the caller | `document.write` | a link row is invisible unless its document is |
+| `documents` (extended) | unchanged | `public.update_document` (`document.write`) | status and storage fields cannot be edited |
+| `opening_balance_sets`, `opening_balance_lines` | `report.read` (Owner, Admin, Bookkeeper, Accountant) | RPC only (`opening_balance.write`: Owner, Admin, Accountant) | draftable; period guard on `as_of_date`; a posted set is immutable |
+
+New user-callable functions (all `SECURITY DEFINER`, owner `nl_definer`, no actor parameter): `set_onboarding_step`, `set_gst_registration`, `set_gst_method`, `set_payroll_settings`, `set_shareholding`, `update_document`, `save_opening_balances`; `update_corporation_settings` gains the profile keys. No new `workflow.*` function and no new `service_role` privilege.
+
+Tests: `090-business.test.sql` (225 assertions: cross-corporation parents, role matrix, tenants, mass assignment, archive, primary contact, time rules, contract rules, read-only workspaces, history, shareholdings, opening balances, documents, settings, audit), `010-catalog.test.sql` extended (49 assertions), `apps/web/src/server/api/business.integration.test.ts` (every handler against another workspace, every resource's roles and validation).
+

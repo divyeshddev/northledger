@@ -584,3 +584,40 @@ Called with everything committed and the suites green locally. Verdict: **not co
 | — | Untested list; 083's short-first-year case compared `current_date` with the corporation's Toronto date | Listed in STATUS; 083 now uses the Toronto date; the catalog test pins the `nl_workflow` update columns |
 
 Rejected findings: none.
+
+## Review 13 — Phase 3 design, before any SQL (2026-11-14)
+
+Sequencing, stated plainly: called **after** reading the Phase 3 prompt, the spec parts, SCHEMA, the 2a/2b migrations, the API guards and the UI patterns, with the design written out in the transcript, and **before the first line of SQL**. The advisor had not been shown the departures from SCHEMA listed in Review 14 finding 8 (they were decided while writing the migrations); that is why they are reviewed after the fact in Review 14.
+
+| # | Finding | Resolution |
+|---|---|---|
+| 1 | Read `010-catalog`, `050-data-api-guard`, the body of `guard_period_locked`, ACCOUNTING-MODEL §5.1 and the 2b hand-over first | Done for the first three and the hand-over; §5.1 was **not** read then (Review 14 finding 7) |
+| 2 | Shareholders and bank accounts may not be plain CRUD (SCHEMA gives each a `ledger_account_id`; only `nl_workflow` writes the ledger) | Decided: no ledger account in Phase 3, created by the Phase 4 posting workflows (D-81) |
+| 3 | The `journal_lines.shareholder_id` foreign key may break the 2b tests that post made-up shareholder ids | It did (one pgTAP fixture, 081); the fixture now creates the shareholder. Disclosed in STATUS |
+| 4 | Direct DML leaves holes: archive is `record.archive` (Owner, Admin) but Bookkeepers hold `client.write`; Zod is bypassed by PostgREST; `created_by` and `invoiced` must be unreachable; pin privileges per column | `guard_archive` trigger; every rule is also a CHECK; column grants only; stamp trigger; `invoiced` only for `nl_workflow`; the catalog test pins all 84 writable columns (D-74) |
+| 5 | Keep both `contract_type` and `billing_model` | Kept, with a vocabulary (D-76); owner to confirm |
+| 6 | The period-guard catalog check must be able to fail; decide `time_entries` explicitly | Registry column, a check proven to fail on a throw-away table, `time_entries` exempt with the reason (D-79) |
+| 7 | Preview: read the row through RLS before storage; serve the stored type with `nosniff`; prove image and PDF render under the CSP | Done (D-78); image in e2e, PDF in a real Chromium |
+| 8 | Hide the activity tab without `audit.read`; child rows carry the parent id; reporting preference is undefined in the spec | Done; OQ-27 |
+
+Rejected findings: none.
+
+## Review 14 — Phase 3 completion check (2026-11-14)
+
+Called with everything committed and pushed and the suites green locally (843 pgTAP assertions, 68 + 46 integration tests, 232 e2e tests at that point). Verdict: **not complete**.
+
+| # | Finding | Resolution |
+|---|---|---|
+| 1 | NL010/NL011 reached the API unmapped: an opening-balance date in a locked period was a 500 | Mapped to plain 409s (D-75); a handler test locks the current month through the workflow and expects `period_locked` |
+| 2 | Setup step 4 passed `onCancel={() => undefined}` to the client and contract forms: a button that did nothing | `onCancel` is optional; the button is not rendered there |
+| 3 | `timeListQuery.clientId` was accepted and ignored | Implemented through the client's contracts; tested |
+| 4 | CI runs the e2e job with `--grep-invert screenshot` and the populated-page axe test had "screenshots" in its title, so it would never have run in CI | Split: `data pages: axe …` runs in CI, `screenshot data pages …` does not |
+| 5 | "Tenant check on every one" covered only some handlers | A test calls **every** handler under `/corporations/[corporationId]` (46) as a user of another workspace and expects 404 |
+| 6 | Exit criteria not shown: only about nine screenshots viewed; time grid at mobile width never viewed; no error state exercised | The mobile timesheet was a seven-column table needing sideways scrolling: replaced by per-day cards below 640 px (viewed). Error states (unknown client, duplicate number, field error) and the Viewer and Bookkeeper views are e2e tests. The count of screenshots actually opened is in STATUS |
+| 7 | ACCOUNTING-MODEL §5.1 unread when the bank and shareholder account deferral was decided | Read: §2 names `bank:<id>` and `shareholder_loan:<id>` as per-record accounts and §5.1 does not say when they are created; the deferral does not contradict it. Phase 4 requirement recorded (D-81) |
+| 8 | Departures from SCHEMA never put to review: no `ledger_account_id` or `employee_id`; no `number_sequences`; `tags text[]`; the billing-model vocabulary, `recurring_interval_days` and `archived` contract status; no supplier defaults or `fiscal_year_basis`; the opening-balance tables | Recorded (D-76, D-78, D-80, D-81) and listed for the owner; the advisor judged them acceptable for Phase 3 if recorded |
+| 9 | Disclose changes to Phase 2 artefacts; list what is not built; list unverified items | STATUS |
+| 10 | `gst_period_start` gives the wrong quarter for a year end on the 29th to 31st that is not a month end; deregistering on a method's start day left the method open; the setup card copy contradicted its logic; README and banner stale | Quarters tested for month-end year ends and the limit documented (D-77); deregistering is refused while a method starts on or after that date (3 assertions); copy and a Guided setup menu item added; README and banner updated |
+
+Rejected findings: none.
+

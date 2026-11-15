@@ -102,7 +102,21 @@ test.describe('honest, working sign-in and navigation', () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/dashboard');
     const links = page.getByRole('navigation', { name: 'Main' }).getByRole('link');
-    await expect(links).toHaveText(['Dashboard', 'Team', 'Security']);
+    await expect(links).toHaveText([
+      'Dashboard',
+      'Guided setup',
+      'Clients',
+      'Contracts',
+      'Time',
+      'Suppliers',
+      'Documents',
+      'Corporation',
+      'Shareholders',
+      'Bank accounts',
+      'Opening balances',
+      'Team',
+      'Security',
+    ]);
   });
 
   test('the responsibility notice is shown in the app', async ({ page }) => {

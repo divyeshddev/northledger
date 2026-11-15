@@ -83,3 +83,10 @@ export async function finalizeDocument(
     });
   if (error) throw error.code === 'P0002' ? problems.notFound() : problems.internal();
 }
+
+/** The bytes of a stored document, for the same-origin preview route (no signed URL leaves the server). */
+export async function downloadDocumentBytes(path: string): Promise<Uint8Array> {
+  const { data, error } = await privilegedClient().storage.from(BUCKET).download(path);
+  if (error || !data) throw problems.notFound();
+  return new Uint8Array(await data.arrayBuffer());
+}

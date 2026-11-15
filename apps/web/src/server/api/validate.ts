@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import { uuid } from '@northledger/validation';
 import { problems } from './problem';
 
 const MAX_BODY_BYTES = 64 * 1024;
@@ -31,4 +32,11 @@ export function parseValue<S extends z.ZodType>(raw: unknown, schema: S): z.infe
   throw problems.invalid(Object.values(fields)[0] ?? 'Some of the values are not allowed.', {
     fields,
   });
+}
+
+/** A UUID path parameter; anything else is a 404 (an id that cannot exist must not be distinguishable from one you cannot see). */
+export function idParam(params: Record<string, string>, name: string): string {
+  const parsed = uuid.safeParse(params[name]);
+  if (!parsed.success) throw problems.notFound();
+  return parsed.data;
 }

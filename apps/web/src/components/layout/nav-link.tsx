@@ -2,7 +2,22 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, ShieldCheck, Users, type LucideIcon } from 'lucide-react';
+import {
+  Briefcase,
+  Building2,
+  Clock,
+  FileText,
+  FolderOpen,
+  Landmark,
+  LayoutDashboard,
+  ListChecks,
+  PieChart,
+  Scale,
+  ShieldCheck,
+  Store,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { NavIconName, NavItem } from '@/lib/navigation';
 
@@ -10,6 +25,16 @@ const ICONS: Record<NavIconName, LucideIcon> = {
   dashboard: LayoutDashboard,
   team: Users,
   security: ShieldCheck,
+  clients: Briefcase,
+  contracts: FileText,
+  time: Clock,
+  suppliers: Store,
+  documents: FolderOpen,
+  corporation: Building2,
+  shareholders: PieChart,
+  bank: Landmark,
+  balances: Scale,
+  setup: ListChecks,
 };
 
 export function NavLink({

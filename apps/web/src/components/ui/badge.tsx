@@ -4,7 +4,7 @@ import { AlertTriangle, CheckCircle2, Circle, Info, XCircle } from 'lucide-react
 import { cn } from '@/lib/utils';
 
 const badgeVariants = cva(
-  'inline-flex items-center gap-1.5 rounded-pill px-2.5 py-0.5 text-xs font-medium',
+  'inline-flex items-center gap-1.5 rounded-pill px-2.5 py-0.5 text-xs font-medium whitespace-nowrap',
   {
     variants: {
       tone: {

@@ -34,10 +34,17 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const canManageTeam = me.workspaces.some(
     (w) => w.corporationScope === 'all' && roleHas(w.role, 'member.read'),
   );
+  const role = selected?.role;
 
   return (
     <AppShell
-      navigation={buildAppNavigation({ canManageTeam })}
+      navigation={buildAppNavigation({
+        canManageTeam,
+        canRunSetup: !!role && roleHas(role, 'corporation.operational_settings'),
+        canReadShareholders: !!role && roleHas(role, 'shareholder.read'),
+        canReadBankAccounts: !!role && roleHas(role, 'bank_account.read'),
+        canReadOpeningBalances: !!role && roleHas(role, 'report.read'),
+      })}
       corporations={me.corporations.map((c) => ({
         id: c.id,
         label: c.operatingName ?? c.legalName,

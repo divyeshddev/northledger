@@ -1,5 +1,18 @@
 /** Icons are named, not passed: this data crosses from Server Components to Client Components. */
-export type NavIconName = 'dashboard' | 'team' | 'security';
+export type NavIconName =
+  | 'dashboard'
+  | 'team'
+  | 'security'
+  | 'clients'
+  | 'contracts'
+  | 'time'
+  | 'suppliers'
+  | 'documents'
+  | 'corporation'
+  | 'shareholders'
+  | 'bank'
+  | 'balances'
+  | 'setup';
 
 export interface NavItem {
   label: string;
@@ -16,16 +29,61 @@ export interface NavGroup {
  * (Business, Finances, Insights, Organization) are added by the phase that builds each page. Hiding a link is a
  * convenience only: the page, the API and the database each enforce access themselves.
  */
-export function buildAppNavigation({ canManageTeam }: { canManageTeam: boolean }): NavGroup[] {
+export interface NavAccess {
+  canManageTeam: boolean;
+  canRunSetup: boolean;
+  canReadShareholders: boolean;
+  canReadBankAccounts: boolean;
+  canReadOpeningBalances: boolean;
+}
+
+export function buildAppNavigation(access: NavAccess): NavGroup[] {
   return [
     {
       label: 'Workspace',
-      items: [{ label: 'Dashboard', href: '/dashboard', icon: 'dashboard' }],
+      items: [
+        { label: 'Dashboard', href: '/dashboard', icon: 'dashboard' },
+        ...(access.canRunSetup
+          ? [{ label: 'Guided setup', href: '/setup', icon: 'setup' as const }]
+          : []),
+      ],
+    },
+    {
+      label: 'Business',
+      items: [
+        { label: 'Clients', href: '/clients', icon: 'clients' },
+        { label: 'Contracts', href: '/contracts', icon: 'contracts' },
+        { label: 'Time', href: '/time', icon: 'time' },
+        { label: 'Suppliers', href: '/suppliers', icon: 'suppliers' },
+        { label: 'Documents', href: '/documents', icon: 'documents' },
+      ],
     },
     {
       label: 'Settings',
       items: [
-        ...(canManageTeam
+        { label: 'Corporation', href: '/settings/corporation', icon: 'corporation' },
+        ...(access.canReadShareholders
+          ? [
+              {
+                label: 'Shareholders',
+                href: '/settings/shareholders',
+                icon: 'shareholders' as const,
+              },
+            ]
+          : []),
+        ...(access.canReadBankAccounts
+          ? [{ label: 'Bank accounts', href: '/settings/bank-accounts', icon: 'bank' as const }]
+          : []),
+        ...(access.canReadOpeningBalances
+          ? [
+              {
+                label: 'Opening balances',
+                href: '/settings/opening-balances',
+                icon: 'balances' as const,
+              },
+            ]
+          : []),
+        ...(access.canManageTeam
           ? [{ label: 'Team', href: '/settings/team', icon: 'team' as const }]
           : []),
         { label: 'Security', href: '/settings/security', icon: 'security' as const },

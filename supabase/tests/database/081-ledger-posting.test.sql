@@ -127,6 +127,8 @@ select throws_ok(format($f$select workflow.zz_post_free(%L, %L, 'zz_plain', gen_
 select lives_ok(format($f$select workflow.zz_post_free(%L, %L, 'zz_free', gen_random_uuid(), %L, '[{"system_key":"dividends_declared","debit":75},{"system_key":"dividends_payable","credit":75}]')$f$,
   tests.u('alice'), tests.corp('A1'), pg_temp.d(0)), 'a registered source marked may_post_restricted can (the dividend workflow of the future)');
 select tests.logout();
+-- Phase 3: journal_lines.shareholder_id now has a composite foreign key, so the shareholder must exist (fixture-only change).
+insert into public.shareholders (id, corporation_id, name) values (md5('sam')::uuid, tests.corp('A1'), 'Sam');
 select pg_temp.as_wf(format($f$insert into ledger.accounts (workspace_id, corporation_id, code, name, account_type, is_system, system_key, is_active)
   values (%L, %L, '7001', 'Retired', 'expense', true, 'zz_retired', false),
          (%L, %L, '2611', 'Loan: Sam', 'liability', true, 'shareholder_loan:%s', true)$f$,
