@@ -9,6 +9,8 @@ create function pg_temp.bal(p_corp uuid, p_key text) returns numeric language sq
 create function pg_temp.cat_bal(p_corp uuid, p_name text) returns numeric language sql security definer as $$
   select coalesce(sum(l.debit - l.credit), 0) from ledger.journal_lines l join public.expense_categories c on c.corporation_id = l.corporation_id and c.ledger_account_id = l.account_id
    where l.corporation_id = p_corp and c.name = p_name $$;
+create function pg_temp.cat_acct(p_name text) returns uuid language sql security definer as $$ select ledger_account_id from public.expense_categories where corporation_id = tests.corp('A1') and name = p_name $$;
+grant execute on function pg_temp.cat_acct(text) to public;
 create function pg_temp.cat(p_name text) returns uuid language sql security definer as $$ select id from public.expense_categories where corporation_id = tests.corp('A1') and name = p_name $$;
 create function pg_temp.exp(p_req text, p_extra jsonb) returns uuid language sql as $$
   select workflow.save_expense_draft(tests.u('alice'), tests.corp('A1'), null, jsonb_build_object('client_request_id', md5(p_req)::uuid, 'expense_date', pg_temp.d(0),
@@ -126,5 +128,28 @@ select lives_ok($$select workflow.review_expense(tests.u('frank'), tests.corp('A
 select throws_ok($$select workflow.post_expense(tests.u('alice'), tests.corp('A2'), (select id from e1))$$, 'P0002', null, 'an expense of another corporation is not found');
 select throws_ok($$select workflow.post_expense(tests.u('heidi'), tests.corp('A1'), (select id from e1))$$, 'P0002', null, 'another workspace sees nothing');
 select tests.logout();
+
+-- 10. verifiers refuse what the rules forbid (Review 15)
+select tests.login_as_service();
+select throws_ok($$select workflow.post_expense(tests.u('alice'), tests.corp('A1'), pg_temp.exp('itc-too-big', jsonb_build_object('itc_amount', '13.00', 'expense_amount', '100.00',
+  'business_use_percentage', '50')))$$, '22023', null, 'an ITC larger than tax x ITC percent x business use is refused');
+select throws_ok($$select workflow.post_expense(tests.u('alice'), tests.corp('A1'), pg_temp.exp('personal-wrong', jsonb_build_object('business_use_percentage', '50', 'expense_amount', '50.00',
+  'itc_amount', '6.50', 'personal_amount', '56.50', 'personal_share_treatment', 'corporation_bears_review')))$$, '22023', null, 'a personal share borne by the corporation needs a review flag');
+-- 11. opening balances and adjustments
+select tests.logout();
+insert into public.opening_balance_sets (id, corporation_id, as_of_date) values (md5('ob1')::uuid, tests.corp('A1'), pg_temp.d(0) - 40);
+insert into public.opening_balance_lines (corporation_id, opening_balance_set_id, line_type, amount, bank_account_id) values (tests.corp('A1'), md5('ob1')::uuid, 'bank_balance', 1000.00, md5('b2')::uuid);
+insert into public.opening_balance_lines (corporation_id, opening_balance_set_id, line_type, amount, shareholder_id) values (tests.corp('A1'), md5('ob1')::uuid, 'shareholder_loan_owed_to_shareholder', 400.00, md5('s1')::uuid);
+select tests.login_as_service();
+select lives_ok($$select workflow.post_opening_balances(tests.u('alice'), tests.corp('A1'), md5('ob1')::uuid)$$, 'opening balances post');
+select lives_ok($$select workflow.post_opening_balances(tests.u('alice'), tests.corp('A1'), md5('ob1')::uuid)$$, 'and posting again is an idempotent replay');
+select throws_ok($$select workflow.post_adjustment(tests.u('dave'), tests.corp('A1'), md5('adj0')::uuid, current_date, 'bookkeeper tries it', '[]'::jsonb)$$, '42501', null, 'a Bookkeeper cannot post an adjusting entry');
+select throws_ok($$select workflow.post_adjustment(tests.u('frank'), tests.corp('A1'), md5('adj1')::uuid, current_date, 'touching a control account', jsonb_build_array(
+  jsonb_build_object('system_key', 'ar', 'debit', 10), jsonb_build_object('system_key', 'revenue_services', 'credit', 10)))$$, '42501', null, 'an adjustment cannot touch a control account');
+select lives_ok($$select workflow.post_adjustment(tests.u('frank'), tests.corp('A1'), md5('adj2')::uuid, current_date, 'reclass a cost to bank charges', jsonb_build_array(
+  jsonb_build_object('account_id', pg_temp.cat_acct('Bank charges'), 'debit', 10), jsonb_build_object('account_id', pg_temp.cat_acct('Office supplies'), 'credit', 10)))$$, 'the Accountant can post a balanced adjustment');
+select tests.logout();
+select is(pg_temp.bal(tests.corp('A1'), 'opening_balance_equity'), -600.00, 'the opening difference sits in opening balance equity');
+select is((select sum(debit) - sum(credit) from ledger.trial_balance where corporation_id = tests.corp('A1')), 0.00, 'the trial balance still sums to zero');
 select * from finish();
 rollback;

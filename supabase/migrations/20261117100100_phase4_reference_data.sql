@@ -74,39 +74,6 @@ from (values
   ('9225','Telephone and telecommunications'),('9281','Vehicle expenses')
 ) as v (c, d);
 
--- Map accounts. A code is applied only when it is in ref.gifi_codes. Not mapped: capital asset classes, bad debts, amortization,
--- loans from shareholders (no printed CRA description), payroll and tax accounts: left for the accountant.
-create function ledger.apply_gifi_defaults(p_corporation uuid) returns void
-language plpgsql set search_path = '' as $$
-begin
-  update ledger.accounts a set gifi_code = m.code
-  from (values ('ar','1060'),('itc_receivable','1066'),('ap','2620'),('gst_collected','2680'),('gst_net_payable','2680'),
-    ('share_capital','3500'),('retained_earnings','3600'),('dividends_declared','3700'),('revenue_services','8000'),
-    ('other_income','8230'),('fx_gain','8231'),('fx_loss','8231'),('salaries','9060')) m (key, code)
-  where a.corporation_id = p_corporation and a.system_key = m.key and a.gifi_code is null;
-  update ledger.accounts a set gifi_code = m.gifi
-  from (values ('6200','8910'),('6300','8860'),('6310','8860'),('6320','8860'),('6330','8760'),('6340','8690'),
-    ('6220','8810'),('6230','9220'),('6240','9225'),('6250','9225'),('6260','8960'),('6600','9224'),('6610','9281'),
-    ('6620','9281'),('6630','9281'),('6640','9281'),('6650','9281'),('6720','9200'),('6730','9200'),('6740','9200'),
-    ('6750','9200'),('6760','9200'),('6800','8523'),('6810','8523'),('6820','8523'),('6830','8523'),
-    ('6500','8521'),('6510','8521'),('6520','8521'),('6870','8710'),('6871','8710'),('6872','8871')) m (code, gifi)
-  where a.corporation_id = p_corporation and a.code = m.code and not a.is_system and a.gifi_code is null;
-end $$;
-
--- the provisioning trigger now also applies the defaults (it runs after the chart and the categories exist)
-set role nl_workflow;
-create or replace function ledger.provision_categories_trigger() returns trigger
-language plpgsql security definer set search_path = '' as $$
-begin
-  perform ledger.seed_default_categories(new.id, new.workspace_id);
-  perform ledger.apply_gifi_defaults(new.id);
-  return null;
-end $$;
-reset role;
-do $$
-declare c record;
-begin
-  for c in select id from public.corporations loop perform ledger.apply_gifi_defaults(c.id); end loop;
-end $$;
-alter function ledger.apply_gifi_defaults(uuid) owner to nl_workflow;
+-- Accounts are NOT mapped automatically: the codes above came from the HTML page through a summarising tool, not from the PDF, and
+-- the account-to-code choices are judgment calls. They wait for the accountant or a PDF check (ACCOUNTING-MODEL §2).
 revoke create on schema ledger, public from nl_workflow;

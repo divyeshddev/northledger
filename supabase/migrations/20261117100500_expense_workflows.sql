@@ -12,7 +12,7 @@ $$;
 -- identities of a stored expense (control totals)
 create function private.assert_expense_totals(p_corporation uuid, p_expense uuid) returns void
 language plpgsql set search_path = '' as $$
-declare e public.expenses; c public.expense_categories; v_meal_cap numeric;
+declare e public.expenses; c public.expense_categories; v_meal_cap numeric; v_exp_itc numeric; v_exp_personal numeric; v_quick boolean;
 begin
   select * into e from public.expenses x where x.corporation_id = p_corporation and x.id = p_expense;
   if not found then raise exception 'Not found.' using errcode = 'P0002'; end if;
@@ -30,6 +30,22 @@ begin
     if e.review_status = 'none' then
       raise exception 'Meals and entertainment must be marked for review.' using errcode = '22023';
     end if;
+  end if;
+  v_exp_itc := pg_catalog.round(e.tax_amount * e.itc_eligible_percentage / 100 * e.business_use_percentage / 100, 2);
+  if abs(e.itc_amount - v_exp_itc) > 0.01 then
+    raise exception 'The input tax credit % does not match tax x ITC percent x business use (%).', e.itc_amount, v_exp_itc using errcode = '22023';
+  end if;
+  v_exp_personal := pg_catalog.round(e.total_amount * (100 - e.business_use_percentage) / 100, 2);
+  if abs(e.personal_amount - v_exp_personal) > 0.01 then
+    raise exception 'The personal share % does not match the business-use percentage (%).', e.personal_amount, v_exp_personal using errcode = '22023';
+  end if;
+  select exists (select 1 from public.corporation_gst_methods m where m.corporation_id = p_corporation and m.method = 'quick'
+    and e.expense_date between m.effective_from and coalesce(m.effective_to, date '9999-12-31')) into v_quick;
+  if v_quick and e.classification = 'operating' and e.itc_amount <> 0 then
+    raise exception 'Under the Quick Method no input tax credit is claimed on operating expenses.' using errcode = '22023';
+  end if;
+  if e.personal_amount > 0 and e.paid_by_type <> 'shareholder' and e.personal_share_treatment = 'corporation_bears_review' and e.review_status = 'none' then
+    raise exception 'A personal share borne by the corporation must be flagged for accountant review.' using errcode = '22023';
   end if;
   if e.business_use_percentage = 100 and e.personal_amount <> 0 then
     raise exception 'A fully business expense has no personal share.' using errcode = '22023';

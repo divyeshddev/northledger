@@ -278,3 +278,13 @@ create view public.shareholder_loan_statement with (security_invoker = true) as
 grant select on public.shareholder_loan_statement to authenticated;
 revoke create on schema private, public from nl_workflow;
 grant select on public.expense_balances, public.invoice_balances, public.payment_unapplied, public.credit_note_unapplied to nl_workflow;
+
+do $$
+declare t text;
+begin
+  for t in select unnest(array['payments', 'payment_allocations', 'credit_note_applications', 'expense_payments', 'other_income',
+      'bank_transfers', 'shareholder_loan_transactions'])
+  loop
+    execute format('create trigger %1$s_y_freeze before update or delete on public.%1$s for each row execute function private.freeze_posted_row()', t);
+  end loop;
+end $$;

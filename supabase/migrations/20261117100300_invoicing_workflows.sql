@@ -24,7 +24,7 @@ begin
     select coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(l)), '[]'::jsonb) into v_lines
       from public.invoice_lines l where l.corporation_id = p_corporation and l.invoice_id = p_id;
   else
-    select pg_catalog.jsonb_build_object('subtotal', c.subtotal, 'tax_total', c.tax_total, 'total', c.total, 'date', c.issue_date,
+    select pg_catalog.jsonb_build_object('subtotal', c.subtotal, 'tax_total', c.tax_total, 'total', c.total, 'date', i.issue_date,
            'prov', i.place_of_supply_province) into v_head
       from public.credit_notes c join public.invoices i on i.corporation_id = c.corporation_id and i.id = c.invoice_id
      where c.corporation_id = p_corporation and c.id = p_id;
@@ -307,7 +307,8 @@ begin
     if v_acct is null then
       select a.id into v_acct from ledger.accounts a where a.corporation_id = p_corporation_id and a.system_key = 'revenue_services';
     end if;
-    if not exists (select 1 from ledger.accounts a where a.corporation_id = p_corporation_id and a.id = v_acct and a.account_type = 'revenue' and a.is_active) then
+    if not exists (select 1 from ledger.accounts a where a.corporation_id = p_corporation_id and a.id = v_acct and a.account_type = 'revenue' and a.is_active
+                    and (a.system_key in ('revenue_services', 'other_income') or not a.is_system)) then
       raise exception 'Line % needs an active revenue account.', v_n using errcode = '22023';
     end if;
     insert into public.invoice_lines (workspace_id, corporation_id, invoice_id, line_no, description, quantity, unit_price, line_total,
@@ -569,6 +570,9 @@ begin
   if not found or v_inv.status <> 'issued' then
     raise exception 'A credit note refers to an issued invoice.' using errcode = '22023';
   end if;
+  if (p_payload ->> 'issue_date')::date < v_inv.issue_date then
+    raise exception 'A credit note cannot be dated before its invoice.' using errcode = '22023';
+  end if;
   if v_id is null then
     select c.id into v_id from public.credit_notes c where c.corporation_id = p_corporation_id and c.client_request_id = nullif(p_payload ->> 'client_request_id', '')::uuid;
     if found then return v_id; end if;
@@ -600,7 +604,8 @@ begin
     end loop;
     v_acct := nullif(v_line ->> 'revenue_account_id', '')::uuid;
     if v_acct is null then select a.id into v_acct from ledger.accounts a where a.corporation_id = p_corporation_id and a.system_key = 'revenue_services'; end if;
-    if not exists (select 1 from ledger.accounts a where a.corporation_id = p_corporation_id and a.id = v_acct and a.account_type = 'revenue' and a.is_active) then
+    if not exists (select 1 from ledger.accounts a where a.corporation_id = p_corporation_id and a.id = v_acct and a.account_type = 'revenue' and a.is_active
+                    and (a.system_key in ('revenue_services', 'other_income') or not a.is_system)) then
       raise exception 'Line % needs an active revenue account.', v_n using errcode = '22023';
     end if;
     insert into public.credit_note_lines (workspace_id, corporation_id, credit_note_id, line_no, description, quantity, unit_price, line_total,

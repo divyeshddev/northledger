@@ -147,13 +147,24 @@ create function private.ensure_record_account(p_corporation uuid, p_kind text, p
 language plpgsql security definer set search_path = '' as $$
 declare
   v_ws uuid; v_name text; v_type text; v_existing uuid; v_id uuid;
-  v_key text; v_acct_type text; v_from integer; v_to integer; v_label text;
+  v_key text; v_acct_type text; v_from integer; v_to integer; v_label text; v_cur text;
 begin
+  if p_kind = 'bank' then
+    select b.ledger_account_id into v_existing from public.bank_accounts b where b.corporation_id = p_corporation and b.id = p_record;
+  elsif p_kind = 'shareholder' then
+    select s.ledger_account_id into v_existing from public.shareholders s where s.corporation_id = p_corporation and s.id = p_record;
+  end if;
+  if v_existing is not null then
+    return v_existing;
+  end if;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ledger_account:' || p_corporation::text, 0));
   if p_kind = 'bank' then
-    select b.ledger_account_id, b.workspace_id, b.name, b.account_type into v_existing, v_ws, v_name, v_type
+    select b.ledger_account_id, b.workspace_id, b.name, b.account_type, b.currency into v_existing, v_ws, v_name, v_type, v_cur
       from public.bank_accounts b where b.corporation_id = p_corporation and b.id = p_record for update;
     if not found then raise exception 'Not found.' using errcode = 'P0002'; end if;
+    if v_cur <> 'CAD' then
+      raise exception 'Only Canadian-dollar accounts can be used for now. Foreign-currency accounts are not supported yet.' using errcode = '22023';
+    end if;
     if v_type in ('credit_card', 'line_of_credit') then
       v_key := 'card:' || p_record::text; v_acct_type := 'liability'; v_from := 2170; v_to := 2199; v_label := 'Card';
     else
@@ -465,10 +476,10 @@ returns uuid language plpgsql security definer set search_path = '' as $$
 declare v_ws uuid; v_id uuid := p_category_id; v_type text; v_active boolean;
 begin
   select g.workspace_id into v_ws from private.workflow_gate(p_actor_user_id, p_corporation_id, 'expense.write') g;
-  select a.account_type, a.is_active into v_type, v_active from ledger.accounts a
+  select a.account_type, a.is_active and not a.is_system into v_type, v_active from ledger.accounts a
    where a.corporation_id = p_corporation_id and a.id = p_ledger_account_id;
   if not found or v_type <> 'expense' or not v_active then
-    raise exception 'A category must use an active expense account of this corporation.' using errcode = '22023';
+    raise exception 'A category must use an active, non-system expense account of this corporation.' using errcode = '22023';
   end if;
   if p_default_classification not in ('operating', 'capital') or p_status not in ('active', 'archived') then
     raise exception 'Invalid category settings.' using errcode = '22023';
@@ -495,6 +506,21 @@ end $$;
 grant execute on function workflow.create_account(uuid, uuid, text, text, text, text),
   workflow.update_account(uuid, uuid, uuid, text, boolean, text),
   workflow.save_expense_category(uuid, uuid, uuid, text, text, uuid, boolean, text, text) to service_role;
+
+-- ── freeze: once a workflow row has its ledger entry it can never change or disappear (even for nl_workflow) ──────────────
+create function private.freeze_posted_row() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if tg_op = 'DELETE' then
+    if to_jsonb(old) ->> 'entry_id' is not null then raise exception 'A recorded transaction cannot be deleted.' using errcode = '42501'; end if;
+    return old;
+  end if;
+  if to_jsonb(old) ->> 'entry_id' is not null and (to_jsonb(new) - 'updated_at' - 'updated_by') is distinct from (to_jsonb(old) - 'updated_at' - 'updated_by') then
+    raise exception 'A recorded transaction cannot be changed.' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+grant execute on function private.freeze_posted_row() to postgres;
 
 -- ── 10. ownership: workflow functions and their helpers belong to nl_workflow ──────────────────────────────────────────
 do $$
