@@ -95,9 +95,9 @@ export function ChartSection() {
         ) : null}
       </div>
       <p className="t-meta">
-        System accounts are required by the books and cannot be changed. GIFI codes are optional and
-        are not filled in for you: the codes on file have not been checked against the official
-        guide.
+        System accounts are required by the books and cannot be changed. GIFI codes are optional.
+        The codes shown for the standard accounts are suggestions taken from the CRA guide RC4088
+        (Rev. 23); confirm them with your accountant, and change or clear any that do not fit.
       </p>
       <LoadState loading={api.loading} error={api.error} hasData={!!api.data} onRetry={api.reload}>
         <Table label="Chart of accounts">

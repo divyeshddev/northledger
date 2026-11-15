@@ -81,7 +81,7 @@ select is((select period_start from ledger.fiscal_periods where corporation_id =
 select is((select count(*)::int from ledger.fiscal_years where corporation_id = tests.corp('short')), 2, 'the short first year is followed by one full year');
 
 -- the chart: system keys are unique, GIFI codes are empty until verified, and a user cannot delete a system account
-select is((select count(*)::int from ledger.accounts where corporation_id = tests.corp('dec') and gifi_code is not null), 0, 'no GIFI code is seeded (they stay empty until verified against the CRA list)');
+select is((select count(*)::int from ledger.accounts a where a.corporation_id = tests.corp('dec') and a.gifi_code is not null and not exists (select 1 from ref.gifi_account_defaults d where d.gifi_code = a.gifi_code and ((d.match_kind = 'system_key' and d.match_value = a.system_key) or (d.match_kind = 'account_name' and d.match_value = a.name)))), 0, 'a seeded GIFI code is only ever one from the verified defaults table (RC4088 Rev.23, checked 2026-11-15)');
 select is((select count(distinct system_key)::int from ledger.accounts where corporation_id = tests.corp('dec') and is_system), 38, 'the 38 system keys are distinct');
 select is((select count(*)::int from ledger.accounts where corporation_id = tests.corp('dec') and normal_side = 'credit' and account_type = 'asset'), 1, 'accumulated amortization is the one contra asset (credit normal side)');
 select is((select count(*)::int from ledger.accounts where corporation_id = tests.corp('dec') and account_type in ('asset', 'expense') and normal_side <> 'debit' and not is_contra), 0, 'assets and expenses are debit-normal unless contra');
