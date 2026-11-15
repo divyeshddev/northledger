@@ -29,7 +29,9 @@ const m = (v: string) => Money.parse(v);
 
 /** Gross less every employee deduction. The amount a net pay must equal for the run to post. */
 export function expectedNetPay(i: PayrollItemInput): Money {
-  return m(i.grossWages).sub(Money.sum([i.federalTax, i.provincialTax, i.cpp, i.cpp2, i.ei, i.otherDeductions].map(m)));
+  return m(i.grossWages).sub(
+    Money.sum([i.federalTax, i.provincialTax, i.cpp, i.cpp2, i.ei, i.otherDeductions].map(m)),
+  );
 }
 
 export function netPayMatches(i: PayrollItemInput): boolean {
@@ -52,7 +54,14 @@ export interface PayrollTotals {
 export function payrollTotals(items: readonly PayrollItemInput[]): PayrollTotals {
   const s = (f: (i: PayrollItemInput) => Money) => Money.sum(items.map(f));
   const gross = s((i) => m(i.grossWages));
-  const empDed = s((i) => m(i.federalTax).add(m(i.provincialTax)).add(m(i.cpp)).add(m(i.cpp2)).add(m(i.ei)).add(m(i.otherDeductions)));
+  const empDed = s((i) =>
+    m(i.federalTax)
+      .add(m(i.provincialTax))
+      .add(m(i.cpp))
+      .add(m(i.cpp2))
+      .add(m(i.ei))
+      .add(m(i.otherDeductions)),
+  );
   const erCost = s((i) => m(i.employerCpp).add(m(i.employerEi)).add(m(i.employerBenefits)));
   return {
     gross: gross.toString(),
@@ -60,7 +69,9 @@ export function payrollTotals(items: readonly PayrollItemInput[]): PayrollTotals
     net: s((i) => m(i.netPay)).toString(),
     employerCost: erCost.toString(),
     totalPayrollCost: gross.add(erCost).toString(),
-    craSourceDeductions: s((i) => m(i.federalTax).add(m(i.provincialTax)).add(m(i.cpp)).add(m(i.cpp2)).add(m(i.ei))).toString(),
+    craSourceDeductions: s((i) =>
+      m(i.federalTax).add(m(i.provincialTax)).add(m(i.cpp)).add(m(i.cpp2)).add(m(i.ei)),
+    ).toString(),
     craEmployer: s((i) => m(i.employerCpp).add(m(i.employerEi))).toString(),
     notCra: s((i) => m(i.otherDeductions).add(m(i.employerBenefits))).toString(),
   };
@@ -70,8 +81,10 @@ export function payrollTotals(items: readonly PayrollItemInput[]): PayrollTotals
 export function buildPayrollApprove(items: readonly PayrollItemInput[]): PostingLine[] {
   const t = payrollTotals(items);
   const out: PostingLine[] = [];
-  const dr = (key: string, v: Money) => v.isPositive() && out.push({ systemKey: key, debit: v.toString() });
-  const cr = (key: string, v: Money) => v.isPositive() && out.push({ systemKey: key, credit: v.toString() });
+  const dr = (key: string, v: Money) =>
+    v.isPositive() && out.push({ systemKey: key, debit: v.toString() });
+  const cr = (key: string, v: Money) =>
+    v.isPositive() && out.push({ systemKey: key, credit: v.toString() });
   dr('salaries', m(t.gross));
   dr('employer_cpp', Money.sum(items.map((i) => m(i.employerCpp))));
   dr('employer_ei', Money.sum(items.map((i) => m(i.employerEi))));
@@ -91,17 +104,33 @@ export function buildPayrollPay(i: {
   byShareholder?: readonly { shareholderId: string; amount: string }[];
 }): PostingLine[] {
   const out: PostingLine[] = [{ systemKey: 'net_pay_payable', debit: i.net }];
-  if (i.method === 'bank_account') out.push({ systemKey: `bank:${i.bankAccountId}`, credit: i.net });
-  else for (const s of i.byShareholder ?? []) out.push({ systemKey: `shareholder_loan:${s.shareholderId}`, credit: s.amount, shareholderId: s.shareholderId });
+  if (i.method === 'bank_account')
+    out.push({ systemKey: `bank:${i.bankAccountId}`, credit: i.net });
+  else
+    for (const s of i.byShareholder ?? [])
+      out.push({
+        systemKey: `shareholder_loan:${s.shareholderId}`,
+        credit: s.amount,
+        shareholderId: s.shareholderId,
+      });
   return out;
 }
 
 /** R11c: remit what is owed to the CRA. Dr source deductions payable and employer contributions payable, Cr bank. */
-export function buildPayrollRemittance(i: { bankAccountId: string; deductions: string; employer: string }): PostingLine[] {
+export function buildPayrollRemittance(i: {
+  bankAccountId: string;
+  deductions: string;
+  employer: string;
+}): PostingLine[] {
   const out: PostingLine[] = [];
-  if (m(i.deductions).isPositive()) out.push({ systemKey: 'payroll_deductions', debit: i.deductions });
-  if (m(i.employer).isPositive()) out.push({ systemKey: 'employer_contrib_payable', debit: i.employer });
-  out.push({ systemKey: `bank:${i.bankAccountId}`, credit: m(i.deductions).add(m(i.employer)).toString() });
+  if (m(i.deductions).isPositive())
+    out.push({ systemKey: 'payroll_deductions', debit: i.deductions });
+  if (m(i.employer).isPositive())
+    out.push({ systemKey: 'employer_contrib_payable', debit: i.employer });
+  out.push({
+    systemKey: `bank:${i.bankAccountId}`,
+    credit: m(i.deductions).add(m(i.employer)).toString(),
+  });
   return out;
 }
 
@@ -146,29 +175,67 @@ export function payrollItemWarnings(i: {
   }
   if (m(it.ei).isPositive() || m(it.employerEi).isPositive()) {
     if (i.eiStatus === 'not_insurable')
-      w.push({ code: 'ei_not_insurable', blocksApproval: false, message: 'EI is entered but this employee is marked not insurable on the payroll profile. Check one of them.' });
+      w.push({
+        code: 'ei_not_insurable',
+        blocksApproval: false,
+        message:
+          'EI is entered but this employee is marked not insurable on the payroll profile. Check one of them.',
+      });
     if (i.eiStatus === 'unreviewed' && i.isShareholder)
-      w.push({ code: 'ei_unreviewed', blocksApproval: false, message: 'EI is entered for a shareholder whose EI eligibility has not been reviewed. NorthLedger assumes nothing either way: ask your accountant.' });
+      w.push({
+        code: 'ei_unreviewed',
+        blocksApproval: false,
+        message:
+          'EI is entered for a shareholder whose EI eligibility has not been reviewed. NorthLedger assumes nothing either way: ask your accountant.',
+      });
   }
-  if (m(it.ei).isZero() && m(it.employerEi).isZero() && i.eiStatus === 'insurable' && m(it.grossWages).isPositive())
-    w.push({ code: 'ei_missing', blocksApproval: false, message: 'No EI is entered but this employee is marked insurable.' });
+  if (
+    m(it.ei).isZero() &&
+    m(it.employerEi).isZero() &&
+    i.eiStatus === 'insurable' &&
+    m(it.grossWages).isPositive()
+  )
+    w.push({
+      code: 'ei_missing',
+      blocksApproval: false,
+      message: 'No EI is entered but this employee is marked insurable.',
+    });
   if (i.reference) {
     const r = i.reference;
     if (r.cppMaxEmployee && m(i.ytdBefore.cpp).add(m(it.cpp)).compare(m(r.cppMaxEmployee)) > 0)
-      w.push({ code: 'cpp_over_max', blocksApproval: false, message: `Year-to-date CPP would be above the ${r.taxYear} employee maximum of ${r.cppMaxEmployee} (${r.verificationStatus === 'verified' ? 'verified' : 'unverified reference figure'}).` });
+      w.push({
+        code: 'cpp_over_max',
+        blocksApproval: false,
+        message: `Year-to-date CPP would be above the ${r.taxYear} employee maximum of ${r.cppMaxEmployee} (${r.verificationStatus === 'verified' ? 'verified' : 'unverified reference figure'}).`,
+      });
     if (r.eiMaxInsurable && r.eiEmployeeRatePercent) {
-      const eiMax = m(r.eiMaxInsurable).times(r.eiEmployeeRatePercent).dividedBy('100').round('HALF_UP_CENTS');
+      const eiMax = m(r.eiMaxInsurable)
+        .times(r.eiEmployeeRatePercent)
+        .dividedBy('100')
+        .round('HALF_UP_CENTS');
       if (m(i.ytdBefore.ei).add(m(it.ei)).compare(eiMax) > 0)
-        w.push({ code: 'ei_over_max', blocksApproval: false, message: `Year-to-date EI would be above about ${eiMax.toString()}, the ${r.taxYear} maximum premium worked out from the reference figures (${r.verificationStatus === 'verified' ? 'verified' : 'unverified reference figure'}).` });
+        w.push({
+          code: 'ei_over_max',
+          blocksApproval: false,
+          message: `Year-to-date EI would be above about ${eiMax.toString()}, the ${r.taxYear} maximum premium worked out from the reference figures (${r.verificationStatus === 'verified' ? 'verified' : 'unverified reference figure'}).`,
+        });
     }
     if (r.eiEmployerMultiple && m(it.ei).isPositive()) {
       const expected = m(it.ei).times(r.eiEmployerMultiple).round('HALF_UP_CENTS');
       if (expected.sub(m(it.employerEi)).abs().compare(m('0.05')) > 0)
-        w.push({ code: 'employer_ei_ratio', blocksApproval: false, message: `Employer EI is usually ${r.eiEmployerMultiple} times the employee EI (about ${expected.toString()}). Check the amount.` });
+        w.push({
+          code: 'employer_ei_ratio',
+          blocksApproval: false,
+          message: `Employer EI is usually ${r.eiEmployerMultiple} times the employee EI (about ${expected.toString()}). Check the amount.`,
+        });
     }
   }
   if (m(it.employerCpp).sub(m(it.cpp)).abs().compare(m('0.05')) > 0 && m(it.cpp).isPositive())
-    w.push({ code: 'employer_cpp_ratio', blocksApproval: false, message: 'Employer CPP normally equals the employee CPP. Check the amounts.' });
+    w.push({
+      code: 'employer_cpp_ratio',
+      blocksApproval: false,
+      message: 'Employer CPP normally equals the employee CPP. Check the amounts.',
+    });
   return w;
 }
 
@@ -203,7 +270,11 @@ function addMonthClamped(year: number, month: number, offset: number, day: numbe
  * The remittance window a payment date falls in, and its due date from the versioned rule rows. Quarterly remitting and
  * accelerated 2 are handled honestly: quarterly uses its (unverified) rule; accelerated 2 has no rule, so no due date is given.
  */
-export function remittanceWindow(payDate: IsoDate, remitterType: string, rules: readonly DueRule[]): RemittanceWindow {
+export function remittanceWindow(
+  payDate: IsoDate,
+  remitterType: string,
+  rules: readonly DueRule[],
+): RemittanceWindow {
   const { year, month, day } = toYMD(payDate);
   const mine = rules.filter((r) => r.remitterType === remitterType);
   const first = mine[0];
@@ -213,7 +284,7 @@ export function remittanceWindow(payDate: IsoDate, remitterType: string, rules: 
       windowEnd: lastDayOfMonth(year, month),
       dueDate: null,
       confirmDueDate: true,
-      note: 'NorthLedger does not calculate due dates for this remitter type. Check the CRA\'s schedule.',
+      note: "NorthLedger does not calculate due dates for this remitter type. Check the CRA's schedule.",
       verificationStatus: null,
     };
   }
@@ -228,20 +299,26 @@ export function remittanceWindow(payDate: IsoDate, remitterType: string, rules: 
   } else if (first.windowKind === 'half_month') {
     const rule = mine.find((r) => day >= r.fromDay && day <= r.toDay) ?? first;
     start = fromYMD({ year, month, day: rule.fromDay });
-    end = rule.toDay >= 28 ? lastDayOfMonth(year, month) : fromYMD({ year, month, day: rule.toDay });
+    end =
+      rule.toDay >= 28 ? lastDayOfMonth(year, month) : fromYMD({ year, month, day: rule.toDay });
   } else {
     start = fromYMD({ year, month, day: 1 });
     end = lastDayOfMonth(year, month);
   }
-  const rule = first.windowKind === 'half_month' ? (mine.find((r) => day >= r.fromDay && day <= r.toDay) ?? first) : first;
+  const rule =
+    first.windowKind === 'half_month'
+      ? (mine.find((r) => day >= r.fromDay && day <= r.toDay) ?? first)
+      : first;
   const due = addMonthClamped(year, lastMonth, rule.monthOffset, rule.dueDay);
   return {
     windowStart: start,
     windowEnd: end,
     dueDate: due,
     confirmDueDate: true,
-    note: rule.verificationStatus === 'unverified' ? 'The rule behind this due date is unverified, including who may remit quarterly.' : null,
+    note:
+      rule.verificationStatus === 'unverified'
+        ? 'The rule behind this due date is unverified, including who may remit quarterly.'
+        : null,
     verificationStatus: rule.verificationStatus,
   };
 }
-

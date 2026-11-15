@@ -77,29 +77,51 @@ export interface QuickEstimate {
 export function estimateQuickMethod(f: WorksheetFigures, q: QuickInputs): QuickEstimate {
   const byCode = new Map<string, Money>();
   for (const r of f.revenueByCode) {
-    if (parseTaxCode(r.taxCode)) byCode.set(r.taxCode, (byCode.get(r.taxCode) ?? Money.zero()).add(Money.parse(r.amount)));
+    if (parseTaxCode(r.taxCode))
+      byCode.set(r.taxCode, (byCode.get(r.taxCode) ?? Money.zero()).add(Money.parse(r.amount)));
   }
   for (const t of f.taxByCode) {
-    if (parseTaxCode(t.taxCode)) byCode.set(t.taxCode, (byCode.get(t.taxCode) ?? Money.zero()).add(Money.parse(t.amount)));
+    if (parseTaxCode(t.taxCode))
+      byCode.set(t.taxCode, (byCode.get(t.taxCode) ?? Money.zero()).add(Money.parse(t.amount)));
   }
   const groups: QuickGroup[] = [];
   let total = Money.zero();
   let gross = Money.zero();
   let missing: string | null = null;
-  for (const [code, base] of [...byCode.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+  for (const [code, base] of [...byCode.entries()].sort(([a], [b]) =>
+    a < b ? -1 : a > b ? 1 : 0,
+  )) {
     const parts = parseTaxCode(code)!;
-    const rate = q.rateColumn == null ? undefined : q.rates.find((r) => r.rateColumn === q.rateColumn && Number(r.applicableRate) === Number(parts.rate));
+    const rate =
+      q.rateColumn == null
+        ? undefined
+        : q.rates.find(
+            (r) => r.rateColumn === q.rateColumn && Number(r.applicableRate) === Number(parts.rate),
+          );
     total = total.add(base);
     if (!rate) {
-      missing ??= q.rateColumn == null
-        ? 'The province of your permanent establishment has no Quick Method column on file for this period.'
-        : `No Quick Method remittance rate is on file for supplies taxed at ${parts.rate}% in column ${q.rateColumn}.`;
-      groups.push({ taxCode: code, applicableRate: parts.rate, taxIncludedBase: base.toString(), remittancePercent: null, remittance: null });
+      missing ??=
+        q.rateColumn == null
+          ? 'The province of your permanent establishment has no Quick Method column on file for this period.'
+          : `No Quick Method remittance rate is on file for supplies taxed at ${parts.rate}% in column ${q.rateColumn}.`;
+      groups.push({
+        taxCode: code,
+        applicableRate: parts.rate,
+        taxIncludedBase: base.toString(),
+        remittancePercent: null,
+        remittance: null,
+      });
       continue;
     }
     const remit = base.times(rate.remittancePercent).dividedBy('100').round(QUICK_GROUP_ROUNDING);
     gross = gross.add(remit);
-    groups.push({ taxCode: code, applicableRate: parts.rate, taxIncludedBase: base.toString(), remittancePercent: rate.remittancePercent, remittance: remit.toString() });
+    groups.push({
+      taxCode: code,
+      applicableRate: parts.rate,
+      taxIncludedBase: base.toString(),
+      remittancePercent: rate.remittancePercent,
+      remittance: remit.toString(),
+    });
   }
   // The 1% credit applies to the first $30,000 of tax-included eligible revenue in each fiscal year, across periods.
   const before = Money.parse(f.quickTaxableBefore);
@@ -196,13 +218,24 @@ function side(amount: Money, positiveIs: 'debit' | 'credit', key: string): Posti
  * remittance the user entered from the return. Regular: Dr X collected, Cr Y ITC, net X - Y to payable. Quick: income X - R,
  * payable R - Y. A negative amount flips its side, so a refund (Y > X) and a nil return work. Returns [] for a nil return.
  */
-export function buildGstHstFiling(i: { taxCollected: string; itcClaimed: string; method: 'regular' | 'quick'; quickRemittance?: string | null }): PostingLine[] {
+export function buildGstHstFiling(i: {
+  taxCollected: string;
+  itcClaimed: string;
+  method: 'regular' | 'quick';
+  quickRemittance?: string | null;
+}): PostingLine[] {
   const x = money(i.taxCollected);
   const y = money(i.itcClaimed);
-  const lines: PostingLine[] = [...side(x, 'debit', 'gst_collected'), ...side(y, 'credit', 'itc_receivable')];
+  const lines: PostingLine[] = [
+    ...side(x, 'debit', 'gst_collected'),
+    ...side(y, 'credit', 'itc_receivable'),
+  ];
   if (i.method === 'quick') {
     const r = money(i.quickRemittance ?? '0.00');
-    lines.push(...side(x.sub(r), 'credit', 'quick_method_income'), ...side(r.sub(y), 'credit', 'gst_net_payable'));
+    lines.push(
+      ...side(x.sub(r), 'credit', 'quick_method_income'),
+      ...side(r.sub(y), 'credit', 'gst_net_payable'),
+    );
   } else {
     lines.push(...side(x.sub(y), 'credit', 'gst_net_payable'));
   }
@@ -210,11 +243,21 @@ export function buildGstHstFiling(i: { taxCollected: string; itcClaimed: string;
 }
 
 /** R13b: a remittance or instalment (Dr payable, Cr bank) or a refund received (Dr bank, Cr payable). */
-export function buildGstHstPayment(i: { kind: 'remittance' | 'refund_received' | 'instalment'; bankAccountId: string; amount: string }): PostingLine[] {
+export function buildGstHstPayment(i: {
+  kind: 'remittance' | 'refund_received' | 'instalment';
+  bankAccountId: string;
+  amount: string;
+}): PostingLine[] {
   const bank = `bank:${i.bankAccountId}`;
   return i.kind === 'refund_received'
-    ? [{ systemKey: bank, debit: i.amount }, { systemKey: 'gst_net_payable', credit: i.amount }]
-    : [{ systemKey: 'gst_net_payable', debit: i.amount }, { systemKey: bank, credit: i.amount }];
+    ? [
+        { systemKey: bank, debit: i.amount },
+        { systemKey: 'gst_net_payable', credit: i.amount },
+      ]
+    : [
+        { systemKey: 'gst_net_payable', debit: i.amount },
+        { systemKey: bank, credit: i.amount },
+      ];
 }
 
 export interface QuarterRevenue {
@@ -248,7 +291,10 @@ export function smallSupplierAdvisory(i: {
 }): ThresholdAdvisory {
   const sorted = [...i.quarters].sort((a, b) => (a.quarterStart < b.quarterStart ? -1 : 1));
   const last4 = trailing(sorted, 4, false);
-  const single = sorted.reduce((m, q) => (money(q.revenue).compare(m) > 0 ? money(q.revenue) : m), Money.zero());
+  const single = sorted.reduce(
+    (m, q) => (money(q.revenue).compare(m) > 0 ? money(q.revenue) : m),
+    Money.zero(),
+  );
   const worst = last4.compare(single) > 0 ? last4 : single;
   const over = worst.compare(money(i.threshold)) > 0;
   return {
@@ -266,7 +312,10 @@ export function smallSupplierAdvisory(i: {
       taxYear: i.taxYear,
       ruleVersions: i.ruleVersions,
       calculatedAt: i.calculatedAt,
-      assumptions: ['Revenue is taken from your ledger revenue accounts, tax excluded, by calendar quarter.', 'Only this corporation is counted, not associated businesses.'],
+      assumptions: [
+        'Revenue is taken from your ledger revenue accounts, tax excluded, by calendar quarter.',
+        'Only this corporation is counted, not associated businesses.',
+      ],
     }),
   };
 }
@@ -294,7 +343,9 @@ export function quickMethodLimitAdvisory(i: {
       taxYear: i.taxYear,
       ruleVersions: i.ruleVersions,
       calculatedAt: i.calculatedAt,
-      assumptions: ['The CRA test uses fiscal quarters and includes associated businesses; this uses calendar quarters and this corporation only.'],
+      assumptions: [
+        'The CRA test uses fiscal quarters and includes associated businesses; this uses calendar quarters and this corporation only.',
+      ],
     }),
   };
 }
@@ -310,7 +361,16 @@ export interface DatedRate {
  * The rate in force for a jurisdiction on a date (effective-dated, inclusive at both ends). A rate change on a date changes
  * only documents dated on or after it: this is the one lookup the API uses for invoices and credit notes.
  */
-export function pickRate(rows: readonly DatedRate[], jurisdiction: string, date: string): string | null {
-  const hit = rows.find((r) => r.scope === jurisdiction && r.effectiveFrom <= date && (r.effectiveTo === null || r.effectiveTo >= date));
+export function pickRate(
+  rows: readonly DatedRate[],
+  jurisdiction: string,
+  date: string,
+): string | null {
+  const hit = rows.find(
+    (r) =>
+      r.scope === jurisdiction &&
+      r.effectiveFrom <= date &&
+      (r.effectiveTo === null || r.effectiveTo >= date),
+  );
   return hit ? hit.value : null;
 }

@@ -19,7 +19,13 @@ const rates = [
   { rateColumn: 2, applicableRate: '5', remittancePercent: '1.8' },
   { rateColumn: 2, applicableRate: '14', remittancePercent: '9.6' },
 ];
-const quick = (over: Partial<QuickInputs> = {}): QuickInputs => ({ rateColumn: 2, rates, creditPercent: '1', creditCap: '30000', ...over });
+const quick = (over: Partial<QuickInputs> = {}): QuickInputs => ({
+  rateColumn: 2,
+  rates,
+  creditPercent: '1',
+  creditCap: '30000',
+  ...over,
+});
 const figs = (over: Partial<WorksheetFigures> = {}): WorksheetFigures => ({
   taxCollected: '1300.00',
   itcClaimed: '0.00',
@@ -80,40 +86,72 @@ describe('Quick Method estimate', () => {
     const q = estimateQuickMethod(figs({ quickTaxableBefore: '29000.00' }), quick());
     expect(q.creditBase).toBe('1000.00');
     expect(q.credit).toBe('10.00');
-    expect(estimateQuickMethod(figs({ quickTaxableBefore: '30000.00' }), quick()).credit).toBe('0.00');
-    expect(estimateQuickMethod(figs({ quickTaxableBefore: '45000.00' }), quick()).credit).toBe('0.00');
+    expect(estimateQuickMethod(figs({ quickTaxableBefore: '30000.00' }), quick()).credit).toBe(
+      '0.00',
+    );
+    expect(estimateQuickMethod(figs({ quickTaxableBefore: '45000.00' }), quick()).credit).toBe(
+      '0.00',
+    );
   });
   it('rounds each rate group half up to the cent', () => {
     // 100.05 x 8.8% = 8.8044 -> 8.80 ; 100.06 x 8.8% = 8.80528 -> 8.81
-    const a = estimateQuickMethod(figs({ revenueByCode: [{ taxCode: 'gst_hst:ON:13', amount: '88.55' }], taxByCode: [{ taxCode: 'gst_hst:ON:13', amount: '11.51' }] }), quick());
+    const a = estimateQuickMethod(
+      figs({
+        revenueByCode: [{ taxCode: 'gst_hst:ON:13', amount: '88.55' }],
+        taxByCode: [{ taxCode: 'gst_hst:ON:13', amount: '11.51' }],
+      }),
+      quick(),
+    );
     expect(a.groups[0]?.remittance).toBe('8.81');
   });
   it('handles supplies at different rates in the same period', () => {
     const f = figs({
-      revenueByCode: [{ taxCode: 'gst_hst:ON:13', amount: '1000.00' }, { taxCode: 'gst_hst:AB:5', amount: '1000.00' }],
-      taxByCode: [{ taxCode: 'gst_hst:ON:13', amount: '130.00' }, { taxCode: 'gst_hst:AB:5', amount: '50.00' }],
+      revenueByCode: [
+        { taxCode: 'gst_hst:ON:13', amount: '1000.00' },
+        { taxCode: 'gst_hst:AB:5', amount: '1000.00' },
+      ],
+      taxByCode: [
+        { taxCode: 'gst_hst:ON:13', amount: '130.00' },
+        { taxCode: 'gst_hst:AB:5', amount: '50.00' },
+      ],
     });
     const q = estimateQuickMethod(f, quick());
     expect(q.groups.map((g) => g.remittance)).toEqual(['18.90', '99.44']);
   });
   it('ignores zero-rated and exempt revenue', () => {
-    const f = figs({ revenueByCode: [{ taxCode: 'zero_rated', amount: '5000.00' }], taxByCode: [], taxCollected: '0.00' });
+    const f = figs({
+      revenueByCode: [{ taxCode: 'zero_rated', amount: '5000.00' }],
+      taxByCode: [],
+      taxCollected: '0.00',
+    });
     const q = estimateQuickMethod(f, quick());
     expect(q.taxIncludedTotal).toBe('0.00');
     expect(q.estimatedRemittance).toBe('0.00');
   });
   it('says it is unavailable rather than guessing when a rate or column is missing', () => {
     expect(estimateQuickMethod(figs(), quick({ rateColumn: null })).available).toBe(false);
-    const noRate = estimateQuickMethod(figs({ revenueByCode: [{ taxCode: 'gst_hst:ON:15', amount: '100.00' }], taxByCode: [] }), quick());
+    const noRate = estimateQuickMethod(
+      figs({ revenueByCode: [{ taxCode: 'gst_hst:ON:15', amount: '100.00' }], taxByCode: [] }),
+      quick(),
+    );
     expect(noRate.available).toBe(false);
     expect(noRate.estimatedRemittance).toBeNull();
   });
 });
 
 describe('worksheet', () => {
-  const base = { provinceLabel: 'Ontario', taxYear: 2026, calculatedAt: '2026-11-15T12:00:00Z', ruleVersions: [] };
+  const base = {
+    provinceLabel: 'Ontario',
+    taxYear: 2026,
+    calculatedAt: '2026-11-15T12:00:00Z',
+    ruleVersions: [],
+  };
   it('regular method: collected less credits, with the estimate block', () => {
-    const w = buildWorksheet({ ...base, method: 'regular', figures: figs({ itcClaimed: '200.00' }) });
+    const w = buildWorksheet({
+      ...base,
+      method: 'regular',
+      figures: figs({ itcClaimed: '200.00' }),
+    });
     expect(w.estimatedNetTax).toBe('1100.00');
     expect(w.estimate.isEstimate).toBe(true);
     expect(w.estimate.cpaValidated).toBe(false);
@@ -121,7 +159,12 @@ describe('worksheet', () => {
     expect(w.estimate.jurisdiction).toBe('Ontario');
   });
   it('quick method: estimated remittance less capital credits', () => {
-    const w = buildWorksheet({ ...base, method: 'quick', figures: figs({ itcClaimed: '50.00' }), quick: quick() });
+    const w = buildWorksheet({
+      ...base,
+      method: 'quick',
+      figures: figs({ itcClaimed: '50.00' }),
+      quick: quick(),
+    });
     expect(w.estimatedNetTax).toBe('831.40');
   });
 });
@@ -130,9 +173,18 @@ describe('R13 filing lines always balance', () => {
   const cases: [string, Parameters<typeof buildGstHstFiling>[0]][] = [
     ['regular, owing', { taxCollected: '1300.00', itcClaimed: '200.00', method: 'regular' }],
     ['regular, refund', { taxCollected: '100.00', itcClaimed: '400.00', method: 'regular' }],
-    ['regular, credit notes exceed sales', { taxCollected: '-50.00', itcClaimed: '10.00', method: 'regular' }],
-    ['quick, owing', { taxCollected: '1300.00', itcClaimed: '0.00', method: 'quick', quickRemittance: '881.40' }],
-    ['quick, capital ITC larger than remittance', { taxCollected: '130.00', itcClaimed: '100.00', method: 'quick', quickRemittance: '88.00' }],
+    [
+      'regular, credit notes exceed sales',
+      { taxCollected: '-50.00', itcClaimed: '10.00', method: 'regular' },
+    ],
+    [
+      'quick, owing',
+      { taxCollected: '1300.00', itcClaimed: '0.00', method: 'quick', quickRemittance: '881.40' },
+    ],
+    [
+      'quick, capital ITC larger than remittance',
+      { taxCollected: '130.00', itcClaimed: '100.00', method: 'quick', quickRemittance: '88.00' },
+    ],
   ];
   for (const [name, input] of cases) {
     it(name, () => {
@@ -141,25 +193,44 @@ describe('R13 filing lines always balance', () => {
     });
   }
   it('a nil return posts nothing', () => {
-    expect(buildGstHstFiling({ taxCollected: '0.00', itcClaimed: '0.00', method: 'regular' })).toEqual([]);
+    expect(
+      buildGstHstFiling({ taxCollected: '0.00', itcClaimed: '0.00', method: 'regular' }),
+    ).toEqual([]);
   });
   it('regular owing: payable is credited with net tax', () => {
-    const l = buildGstHstFiling({ taxCollected: '1300.00', itcClaimed: '200.00', method: 'regular' });
+    const l = buildGstHstFiling({
+      taxCollected: '1300.00',
+      itcClaimed: '200.00',
+      method: 'regular',
+    });
     expect(l).toContainEqual({ systemKey: 'gst_net_payable', credit: '1100.00' });
     expect(l).toContainEqual({ systemKey: 'gst_collected', debit: '1300.00' });
   });
   it('a refund debits the payable account', () => {
-    const l = buildGstHstFiling({ taxCollected: '100.00', itcClaimed: '400.00', method: 'regular' });
+    const l = buildGstHstFiling({
+      taxCollected: '100.00',
+      itcClaimed: '400.00',
+      method: 'regular',
+    });
     expect(l).toContainEqual({ systemKey: 'gst_net_payable', debit: '300.00' });
   });
   it('quick method books the retained difference as income', () => {
-    const l = buildGstHstFiling({ taxCollected: '1300.00', itcClaimed: '0.00', method: 'quick', quickRemittance: '881.40' });
+    const l = buildGstHstFiling({
+      taxCollected: '1300.00',
+      itcClaimed: '0.00',
+      method: 'quick',
+      quickRemittance: '881.40',
+    });
     expect(l).toContainEqual({ systemKey: 'quick_method_income', credit: '418.60' });
     expect(l).toContainEqual({ systemKey: 'gst_net_payable', credit: '881.40' });
   });
   it('payments and refunds are mirror images', () => {
-    expect(buildGstHstPayment({ kind: 'remittance', bankAccountId: 'b', amount: '5.00' })[0]).toEqual({ systemKey: 'gst_net_payable', debit: '5.00' });
-    expect(buildGstHstPayment({ kind: 'refund_received', bankAccountId: 'b', amount: '5.00' })[0]).toEqual({ systemKey: 'bank:b', debit: '5.00' });
+    expect(
+      buildGstHstPayment({ kind: 'remittance', bankAccountId: 'b', amount: '5.00' })[0],
+    ).toEqual({ systemKey: 'gst_net_payable', debit: '5.00' });
+    expect(
+      buildGstHstPayment({ kind: 'refund_received', bankAccountId: 'b', amount: '5.00' })[0],
+    ).toEqual({ systemKey: 'bank:b', debit: '5.00' });
   });
 });
 
@@ -167,20 +238,51 @@ describe('advisories are advisories', () => {
   const meta = { ruleVersions: [], calculatedAt: '2026-11-15T00:00:00Z', taxYear: 2026 };
   const q = (n: string, revenue: string) => ({ quarterStart: n, revenue, tax: '0.00' });
   it('small supplier: a single quarter above the threshold', () => {
-    const a = smallSupplierAdvisory({ ...meta, threshold: '30000', registered: false, quarters: [q('2026-01-01', '31000.00'), q('2026-04-01', '1000.00')] });
+    const a = smallSupplierAdvisory({
+      ...meta,
+      threshold: '30000',
+      registered: false,
+      quarters: [q('2026-01-01', '31000.00'), q('2026-04-01', '1000.00')],
+    });
     expect(a.level).toBe('notice');
     expect(a.message).toMatch(/not a determination/);
   });
   it('small supplier: nothing for a registered corporation', () => {
-    expect(smallSupplierAdvisory({ ...meta, threshold: '30000', registered: true, quarters: [q('2026-01-01', '90000.00')] }).level).toBe('none');
+    expect(
+      smallSupplierAdvisory({
+        ...meta,
+        threshold: '30000',
+        registered: true,
+        quarters: [q('2026-01-01', '90000.00')],
+      }).level,
+    ).toBe('none');
   });
   it('small supplier: four quarters adding up', () => {
-    const a = smallSupplierAdvisory({ ...meta, threshold: '30000', registered: false, quarters: ['2025-10-01', '2026-01-01', '2026-04-01', '2026-07-01'].map((d) => q(d, '8000.00')) });
+    const a = smallSupplierAdvisory({
+      ...meta,
+      threshold: '30000',
+      registered: false,
+      quarters: ['2025-10-01', '2026-01-01', '2026-04-01', '2026-07-01'].map((d) =>
+        q(d, '8000.00'),
+      ),
+    });
     expect(a.level).toBe('notice');
     expect(a.amount).toBe('32000.00');
   });
   it('quick method limit', () => {
-    expect(quickMethodLimitAdvisory({ ...meta, limit: '400000', quarters: [q('2026-01-01', '500000.00')] }).level).toBe('notice');
-    expect(quickMethodLimitAdvisory({ ...meta, limit: '400000', quarters: [q('2026-01-01', '100000.00')] }).level).toBe('none');
+    expect(
+      quickMethodLimitAdvisory({
+        ...meta,
+        limit: '400000',
+        quarters: [q('2026-01-01', '500000.00')],
+      }).level,
+    ).toBe('notice');
+    expect(
+      quickMethodLimitAdvisory({
+        ...meta,
+        limit: '400000',
+        quarters: [q('2026-01-01', '100000.00')],
+      }).level,
+    ).toBe('none');
   });
 });

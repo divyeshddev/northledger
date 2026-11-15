@@ -47,7 +47,9 @@ export function buildEstimate(i: {
     assumptions: [
       ...i.assumptions,
       ...(unverified
-        ? ['At least one rate or rule used here has not been confirmed by a person against the official source.']
+        ? [
+            'At least one rate or rule used here has not been confirmed by a person against the official source.',
+          ]
         : []),
       'No CPA has validated this calculation.',
     ],

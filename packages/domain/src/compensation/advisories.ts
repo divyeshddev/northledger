@@ -18,7 +18,8 @@ export interface Advisory {
 }
 
 export function personalServicesAdvisory(f: AdvisoryFacts): Advisory | null {
-  if (f.invoices12m === 0 || f.clientsInvoiced12m !== 1 || f.nonShareholderEmployees > 0) return null;
+  if (f.invoices12m === 0 || f.clientsInvoiced12m !== 1 || f.nonShareholderEmployees > 0)
+    return null;
   return {
     id: 'personal_services_business',
     title: 'Worth discussing with your accountant: personal services business rules',
@@ -30,7 +31,9 @@ export function personalServicesAdvisory(f: AdvisoryFacts): Advisory | null {
   };
 }
 
-export function shareholderLoanAdvisory(balancesOwedByShareholder: readonly { name: string; balance: string }[]): Advisory | null {
+export function shareholderLoanAdvisory(
+  balancesOwedByShareholder: readonly { name: string; balance: string }[],
+): Advisory | null {
   if (balancesOwedByShareholder.length === 0) return null;
   return {
     id: 'shareholder_loan',

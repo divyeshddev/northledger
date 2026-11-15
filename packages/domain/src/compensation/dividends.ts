@@ -13,12 +13,24 @@ export function buildDividendDeclare(i: { amount: string; shareholderId: string 
   ];
 }
 
-export function buildDividendSettle(i: { amount: string; shareholderId: string; method: 'bank_account' | 'shareholder_loan'; bankAccountId?: string }): PostingLine[] {
+export function buildDividendSettle(i: {
+  amount: string;
+  shareholderId: string;
+  method: 'bank_account' | 'shareholder_loan';
+  bankAccountId?: string;
+}): PostingLine[] {
   const credit: PostingLine =
     i.method === 'bank_account'
       ? { systemKey: `bank:${i.bankAccountId}`, credit: i.amount }
-      : { systemKey: `shareholder_loan:${i.shareholderId}`, credit: i.amount, shareholderId: i.shareholderId };
-  return [{ systemKey: 'dividends_payable', debit: i.amount, shareholderId: i.shareholderId }, credit];
+      : {
+          systemKey: `shareholder_loan:${i.shareholderId}`,
+          credit: i.amount,
+          shareholderId: i.shareholderId,
+        };
+  return [
+    { systemKey: 'dividends_payable', debit: i.amount, shareholderId: i.shareholderId },
+    credit,
+  ];
 }
 
 export const ELIGIBLE_DIVIDEND_NOTE =
