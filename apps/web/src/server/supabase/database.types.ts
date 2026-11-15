@@ -3429,6 +3429,7 @@ export type Database = {
           p_client_request_id: string;
           p_corporation_id: string;
           p_invoice_id: string;
+          p_lines: Json;
           p_payment_id: string;
         };
         Returns: string;
@@ -3442,6 +3443,7 @@ export type Database = {
           p_corporation_id: string;
           p_credit_note_id: string;
           p_invoice_id: string;
+          p_lines: Json;
         };
         Returns: string;
       };
@@ -3510,6 +3512,7 @@ export type Database = {
           p_corporation_id: string;
           p_credit_note_id: string;
           p_expected_row_version?: number;
+          p_lines: Json;
         };
         Returns: string;
       };
@@ -3519,6 +3522,7 @@ export type Database = {
           p_corporation_id: string;
           p_expected_row_version?: number;
           p_invoice_id: string;
+          p_lines: Json;
         };
         Returns: string;
       };
@@ -3547,6 +3551,7 @@ export type Database = {
           p_client_request_id: string;
           p_corporation_id: string;
           p_expense_id: string;
+          p_lines: Json;
           p_payment_date: string;
           p_reference: string;
         };
@@ -3569,11 +3574,17 @@ export type Database = {
           p_corporation_id: string;
           p_expected_row_version?: number;
           p_expense_id: string;
+          p_lines: Json;
         };
         Returns: string;
       };
       post_opening_balances: {
-        Args: { p_actor_user_id: string; p_corporation_id: string; p_set_id: string };
+        Args: {
+          p_actor_user_id: string;
+          p_corporation_id: string;
+          p_lines: Json;
+          p_set_id: string;
+        };
         Returns: string;
       };
       rate_limit_hit: {
@@ -3588,17 +3599,18 @@ export type Database = {
           p_corporation_id: string;
           p_date: string;
           p_from: string;
+          p_lines: Json;
           p_memo: string;
           p_to: string;
         };
         Returns: string;
       };
       record_other_income: {
-        Args: { p_actor_user_id: string; p_corporation_id: string; p_payload: Json };
+        Args: { p_actor_user_id: string; p_corporation_id: string; p_lines: Json; p_payload: Json };
         Returns: string;
       };
       record_payment: {
-        Args: { p_actor_user_id: string; p_corporation_id: string; p_payload: Json };
+        Args: { p_actor_user_id: string; p_corporation_id: string; p_lines: Json; p_payload: Json };
         Returns: string;
       };
       relock_period: {
@@ -3680,6 +3692,7 @@ export type Database = {
           p_client_request_id: string;
           p_corporation_id: string;
           p_date: string;
+          p_lines: Json;
           p_memo: string;
           p_shareholder_id: string;
         };
