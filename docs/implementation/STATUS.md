@@ -2,7 +2,7 @@
 
 ## Phase 4 — PARTLY BUILT (invoices, payments, expenses, shareholder loan), not complete
 
-**Updated:** 2026-11-14 · **Branch:** `phase-4-invoicing`, cut from `phase-3-core-business` (`0e1c9e4`). **It sits on top of the unmerged Phase 3 and Phase 2b branches (both owner-accepted, neither merged to `main`). Nothing was merged and no pull request was opened.** · **CI:** see the last line of this section.
+**Updated:** 2026-11-14 · **Branch:** `phase-4-invoicing`, cut from `phase-3-core-business` (`0e1c9e4`). **It sits on top of the unmerged Phase 3 and Phase 2b branches (both owner-accepted, neither merged to `main`). Nothing was merged and no pull request was opened.** · **CI:** GitHub Actions run 43679663631 on `a6a5894` (the last code commit; a later commit changes only this line): `verify`, `database` and `e2e` all success.
 
 **Owner decision needed first (D-85, OQ-29 item 0):** posting lines are built in SQL from stored rows, not in `packages/domain/accounting` as the prompt and ACCOUNTING-MODEL §1.3 require. Fable called this blocking (Review 16 item 1); it was not changed and the question to the session that started this work was not sent. Keep or move it before Phase 5 adds more rules.
 
