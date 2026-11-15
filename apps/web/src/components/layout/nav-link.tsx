@@ -3,12 +3,14 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
+  Banknote,
   BookOpen,
   Briefcase,
   Building2,
   Clock,
   HandCoins,
   Car,
+  FileMinus,
   Receipt,
   ReceiptText,
   FileText,
@@ -47,6 +49,8 @@ const ICONS: Record<NavIconName, LucideIcon> = {
   mileage: Car,
   ledger: BookOpen,
   adjust: PencilLine,
+  receipts: Banknote,
+  credits: FileMinus,
 };
 
 export function NavLink({

@@ -111,6 +111,8 @@ test.describe('honest, working sign-in and navigation', () => {
       'Suppliers',
       'Documents',
       'Invoices',
+      'Receipts',
+      'Credit notes',
       'Expenses',
       'Mileage',
       'Adjusting entry',

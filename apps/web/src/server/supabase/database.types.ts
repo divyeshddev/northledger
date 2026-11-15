@@ -3642,6 +3642,7 @@ export type Database = {
           updated_at: string;
           void_reason: string | null;
           voided_at: string | null;
+          written_off: string | null;
         };
         ComputedFields: never;
         Relationships: [

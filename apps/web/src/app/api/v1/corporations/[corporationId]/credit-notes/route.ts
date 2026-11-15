@@ -18,7 +18,16 @@ export const GET = withTenant({ capability: 'invoice.read' }, async (request, ct
     .eq('corporation_id', ctx.corporationId);
   if (q.invoiceId) query = query.eq('invoice_id', q.invoiceId);
   const rows = await dbCall(query.order('created_at', { ascending: false }).limit(200));
-  return json({ items: (rows ?? []).map((r) => toApi(r)) });
+  const un = await dbCall(
+    ctx.supabase
+      .from('credit_note_unapplied')
+      .select('credit_note_id, unapplied::text')
+      .eq('corporation_id', ctx.corporationId),
+  );
+  const map = new Map((un ?? []).map((u) => [u.credit_note_id, String(u.unapplied)]));
+  return json({
+    items: (rows ?? []).map((r) => ({ ...toApi(r), unapplied: map.get(r.id) ?? '0.00' })),
+  });
 });
 export const POST = withTenant({ capability: 'invoice.void' }, async (request, ctx) => {
   const body = await parseJson(request, creditNoteDraftSchema);

@@ -9,6 +9,7 @@ const INVOICE: Record<
   partially_paid: { label: 'Partially paid', tone: 'warning' },
   paid: { label: 'Paid', tone: 'positive' },
   overdue: { label: 'Overdue', tone: 'negative' },
+  written_off: { label: 'Written off', tone: 'neutral' },
   void: { label: 'Void', tone: 'neutral' },
 };
 

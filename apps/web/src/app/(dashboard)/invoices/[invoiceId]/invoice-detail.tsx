@@ -59,6 +59,7 @@ interface Invoice {
   total: string;
   paid: string;
   credited: string;
+  writtenOff: string;
   balance: string;
   sentAt: string | null;
   voidReason: string | null;
@@ -150,8 +151,9 @@ function InvoiceView({
   );
   const [notes, setNotes] = React.useState(inv.notes ?? '');
   const [issueDate, setIssueDate] = React.useState(inv.issueDate);
-  const [dialog, setDialog] = React.useState<'pay' | 'void' | 'credit' | null>(null);
+  const [dialog, setDialog] = React.useState<'pay' | 'void' | 'credit' | 'writeoff' | null>(null);
   const api = { reload };
+  const [writeOffRequestId] = React.useState(newId);
 
   if (!corp) return null;
   const canWrite = corp.can('invoice.write');
@@ -221,6 +223,23 @@ function InvoiceView({
     if (
       await action.run(() =>
         apiFetch('POST', `${base}/void`, { voidDate: v.voidDate, reason: v.reason }),
+      )
+    ) {
+      setDialog(null);
+      api.reload();
+    }
+  }
+  async function submitWriteOff(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const v = formValues(e.currentTarget);
+    if (
+      await action.run(() =>
+        apiFetch('POST', `${base}/write-off`, {
+          amount: v.amount,
+          writtenOffOn: v.writtenOffOn,
+          reason: v.reason,
+          clientRequestId: writeOffRequestId,
+        }),
       )
     ) {
       setDialog(null);
@@ -303,10 +322,22 @@ function InvoiceView({
                   <FileMinus aria-hidden /> Credit note
                 </Button>
               ) : null}
+              {inv.status === 'issued' && canVoid && Number(inv.balance) > 0 ? (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    action.reset();
+                    setDialog('writeoff');
+                  }}
+                >
+                  Write off
+                </Button>
+              ) : null}
               {inv.status === 'issued' &&
               canVoid &&
               Number(inv.paid) === 0 &&
-              Number(inv.credited) === 0 ? (
+              Number(inv.credited) === 0 &&
+              Number(inv.writtenOff) === 0 ? (
                 <Button
                   variant="outline"
                   onClick={() => {
@@ -324,6 +355,13 @@ function InvoiceView({
         {inv.sentAt ? <p className="t-meta">Marked as sent on {inv.sentAt.slice(0, 10)}.</p> : null}
         {inv.status === 'void' ? (
           <Alert tone="info">This invoice was voided: {inv.voidReason}</Alert>
+        ) : null}
+        {Number(inv.writtenOff) > 0 ? (
+          <Alert tone="info">
+            Part of this invoice was written off as a bad debt. A write-off is flagged for your
+            accountant to review. This app does not adjust the GST/HST on a write-off; ask your
+            accountant whether a bad-debt adjustment applies.
+          </Alert>
         ) : null}
 
         <Table label="Invoice lines">
@@ -499,6 +537,14 @@ function InvoiceView({
               <dd className="text-right">
                 <Money value={inv.credited} />
               </dd>
+              {Number(inv.writtenOff) > 0 ? (
+                <>
+                  <dt>Written off</dt>
+                  <dd className="text-right">
+                    <Money value={inv.writtenOff} />
+                  </dd>
+                </>
+              ) : null}
               <dt className="font-semibold">Balance</dt>
               <dd className="text-right font-semibold">
                 <Money value={inv.balance} />
@@ -614,6 +660,37 @@ function InvoiceView({
             <FormActions
               busy={action.busy}
               submitLabel="Void invoice"
+              onCancel={() => setDialog(null)}
+            />
+          </form>
+        </FormDialog>
+        <FormDialog
+          open={dialog === 'writeoff'}
+          onOpenChange={(o) => !o && setDialog(null)}
+          title="Write off a bad debt"
+          description="Use this when the client will not pay. The amount moves from receivables to bad debts and is flagged for your accountant to review. The GST/HST is not adjusted."
+        >
+          <form onSubmit={submitWriteOff} className="flex flex-col gap-4">
+            <FormError message={action.error} />
+            <TextField
+              name="amount"
+              label="Amount to write off *"
+              required
+              inputMode="decimal"
+              defaultValue={inv.balance}
+              hint={`The balance is ${inv.balance}.`}
+            />
+            <TextField
+              name="writtenOffOn"
+              label="Date *"
+              type="date"
+              required
+              defaultValue={todayIn(corp.timezone)}
+            />
+            <AreaField name="reason" label="Reason *" required minLength={5} />
+            <FormActions
+              busy={action.busy}
+              submitLabel="Write off"
               onCancel={() => setDialog(null)}
             />
           </form>

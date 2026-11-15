@@ -18,7 +18,9 @@ export type NavIconName =
   | 'loan'
   | 'mileage'
   | 'ledger'
-  | 'adjust';
+  | 'adjust'
+  | 'receipts'
+  | 'credits';
 
 export interface NavItem {
   label: string;
@@ -72,6 +74,8 @@ export function buildAppNavigation(access: NavAccess): NavGroup[] {
       label: 'Finances',
       items: [
         { label: 'Invoices', href: '/invoices', icon: 'invoices' },
+        { label: 'Receipts', href: '/receipts', icon: 'receipts' },
+        { label: 'Credit notes', href: '/credit-notes', icon: 'credits' },
         { label: 'Expenses', href: '/expenses', icon: 'expenses' },
         ...(access.canReadMileage
           ? [{ label: 'Mileage', href: '/mileage', icon: 'mileage' as const }]

@@ -122,6 +122,72 @@ test('time → invoice → issue → PDF → partial payment → balance; person
   await axe(page, 'shareholder loan');
 });
 
+test('receipts: void a payment, refund an unapplied one, write off the rest of the invoice', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await page.context().addCookies(seeded.cookies);
+  await page.goto('/receipts');
+  await expect(page.getByRole('heading', { name: 'Receipts' })).toBeVisible();
+  const first = page.getByRole('row').filter({ hasText: 'e-Transfer' });
+  await expect(first.first()).toBeVisible();
+  await axe(page, 'receipts');
+  await page.screenshot({ path: 'test-results/screens/finance-receipts.png', fullPage: true });
+
+  // void the 100.00 payment: the invoice owes the money again
+  await first.first().getByRole('button', { name: 'Void' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Reason *').fill('Recorded against the wrong invoice');
+  await dialog.getByRole('button', { name: 'Void receipt' }).click();
+  await expect(page.getByText('Voided').first()).toBeVisible();
+
+  // a new receipt that is not applied to the invoice, then refund it
+  await page.goto('/invoices');
+  await page
+    .getByRole('link', { name: /INV-\d{4}/ })
+    .first()
+    .click();
+  await expect(page.getByText('Unpaid').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Record payment' }).click();
+  await page.getByLabel('Received into *').selectOption({ label: 'Business chequing' });
+  await page.getByLabel('Amount received *').fill('50.00');
+  await page.getByLabel('Apply to this invoice').fill('0');
+  await page.getByLabel('Method *').selectOption('etransfer');
+  await page.getByRole('button', { name: 'Record payment' }).last().click();
+  await page.goto('/receipts');
+  await expect(page.getByText('Part not applied').first()).toBeVisible();
+  await page
+    .getByRole('row')
+    .filter({ hasText: 'Part not applied' })
+    .getByRole('button', { name: 'Refund' })
+    .click();
+  const refund = page.getByRole('dialog');
+  await refund.getByLabel('Paid from *').selectOption({ label: 'Business chequing' });
+  await expect(refund.getByLabel('Amount *')).toHaveValue('50.00');
+  await refund.getByLabel('Method *').selectOption('etransfer');
+  await refund.getByRole('button', { name: 'Refund' }).click();
+  await expect(page.getByRole('heading', { name: 'Refunds' })).toBeVisible();
+  await axe(page, 'receipts with a refund');
+
+  await page.goto('/credit-notes');
+  await expect(page.getByRole('heading', { name: 'Credit notes' })).toBeVisible();
+  await axe(page, 'credit notes');
+
+  // write off what the client still owes
+  await page.goto('/invoices');
+  await page
+    .getByRole('link', { name: /INV-\d{4}/ })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'Write off' }).click();
+  const wo = page.getByRole('dialog');
+  await wo.getByLabel('Reason *').fill('Client closed the business');
+  await wo.getByRole('button', { name: 'Write off' }).click();
+  await expect(page.getByText(/flagged for your accountant to review/)).toBeVisible();
+  await expect(page.getByText('Written off').first()).toBeVisible();
+  await axe(page, 'invoice written off');
+});
+
 test('add an account, then post an adjusting entry that uses it', async ({ page }) => {
   test.setTimeout(120_000);
   await page.context().addCookies(seeded.cookies);
@@ -156,6 +222,8 @@ for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
     for (const path of [
       '/invoices',
+      '/receipts',
+      '/credit-notes',
       '/expenses',
       '/shareholder-loan',
       '/mileage',

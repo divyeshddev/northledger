@@ -18,6 +18,8 @@ const PROTECTED = [
   '/suppliers',
   '/documents',
   '/invoices',
+  '/receipts',
+  '/credit-notes',
   '/expenses',
   '/shareholder-loan',
   '/mileage',
