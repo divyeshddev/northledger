@@ -11,7 +11,7 @@ declare
   v_n integer; v_amt numeric; v_loans jsonb; v_unfiled integer; v_missing_periods integer; v_ded numeric; v_er numeric; v_open_periods integer;
   v_registered boolean;
 begin
-  perform 1 from private.workflow_gate(p_actor_user_id, p_corporation_id, 'report.read');
+  perform private.read_gate(p_actor_user_id, p_corporation_id, 'report.read');
   select * into fy from ledger.fiscal_years x where x.corporation_id = p_corporation_id and x.id = p_fiscal_year_id;
   if not found then raise exception 'Not found.' using errcode = 'P0002'; end if;
 

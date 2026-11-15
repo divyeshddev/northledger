@@ -816,7 +816,7 @@ create function workflow.advisory_facts(p_actor_user_id uuid, p_corporation_id u
 language plpgsql security definer set search_path = '' as $$
 declare v_clients integer; v_total_invoices integer; v_employees integer; v_loans jsonb;
 begin
-  perform 1 from private.workflow_gate(p_actor_user_id, p_corporation_id, 'corporation.read');
+  perform private.read_gate(p_actor_user_id, p_corporation_id, 'corporation.read');
   select count(distinct i.client_id), count(*) into v_clients, v_total_invoices from public.invoices i
    where i.corporation_id = p_corporation_id and i.status <> 'draft' and i.status <> 'void' and i.issue_date > (p_asof - interval '12 months')::date and i.issue_date <= p_asof;
   select count(*) into v_employees from public.employees e where e.corporation_id = p_corporation_id and e.status = 'active' and e.shareholder_id is null

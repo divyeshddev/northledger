@@ -9,6 +9,23 @@
 --    transaction, taking the fiscal-month locks first and the period row second (the same order posting uses).
 
 grant create on schema private, public, workflow, ledger to nl_workflow;
+grant create on schema private to nl_definer;
+
+-- The gate for READ-only workflows (the ledger is not exposed to every role that may see a figure built from it). The write gate
+-- refuses read capabilities on purpose; this one checks the capability the caller was given through membership and nothing else.
+create function private.read_gate(p_actor uuid, p_corporation uuid, p_capability text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v_ws uuid;
+begin
+  if p_actor is null or p_corporation is null or not (p_corporation = any (private.user_corporations_with(p_actor, p_capability))) then
+    raise exception 'Not found.' using errcode = 'P0002';
+  end if;
+  select c.workspace_id into v_ws from public.corporations c where c.id = p_corporation;
+  return v_ws;
+end $$;
+grant execute on function private.read_gate(uuid, uuid, text) to nl_workflow;
+alter function private.read_gate(uuid, uuid, text) owner to nl_definer;
+revoke create on schema private from nl_definer;
 
 -- ── tables ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 create table public.gst_hst_periods (
@@ -287,7 +304,7 @@ create function workflow.gst_hst_worksheet_data(p_actor_user_id uuid, p_corporat
 language plpgsql security definer set search_path = '' as $$
 declare v_method text; p public.gst_hst_periods;
 begin
-  perform 1 from private.workflow_gate(p_actor_user_id, p_corporation_id, 'gst.read');
+  perform private.read_gate(p_actor_user_id, p_corporation_id, 'gst.read');
   select * into p from public.gst_hst_periods x where x.corporation_id = p_corporation_id and x.id = p_period_id;
   if not found then raise exception 'Not found.' using errcode = 'P0002'; end if;
   select m.method into v_method from public.corporation_gst_methods m
@@ -299,7 +316,7 @@ create function workflow.gst_hst_period_lines(p_actor_user_id uuid, p_corporatio
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare p public.gst_hst_periods; v_out jsonb;
 begin
-  perform 1 from private.workflow_gate(p_actor_user_id, p_corporation_id, 'gst.read');
+  perform private.read_gate(p_actor_user_id, p_corporation_id, 'gst.read');
   if p_kind not in ('collected', 'itc', 'sales') then raise exception 'Choose collected, itc or sales.' using errcode = '22023'; end if;
   select * into p from public.gst_hst_periods x where x.corporation_id = p_corporation_id and x.id = p_period_id;
   if not found then raise exception 'Not found.' using errcode = 'P0002'; end if;
@@ -323,7 +340,7 @@ create function workflow.gst_hst_threshold_data(p_actor_user_id uuid, p_corporat
 language plpgsql security definer set search_path = '' as $$
 declare v_out jsonb;
 begin
-  perform 1 from private.workflow_gate(p_actor_user_id, p_corporation_id, 'gst.read');
+  perform private.read_gate(p_actor_user_id, p_corporation_id, 'gst.read');
   select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('quarter_start', q.qs, 'revenue', q.rev, 'tax', q.tax) order by q.qs), '[]'::jsonb) into v_out
   from (
     select pg_catalog.date_trunc('quarter', l.entry_date)::date as qs,
