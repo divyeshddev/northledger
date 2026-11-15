@@ -18,7 +18,8 @@ test.beforeAll(async () => {
 async function axe(page: Page, label: string) {
   const r = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   const summary = r.violations.map(
-    (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`,
+    (v) =>
+      `${v.id}: ${v.nodes.map((n) => `${n.target.join(' ')} ${n.html.slice(0, 160)} ${JSON.stringify(n.any.map((a) => a.data))}`).join(' | ')}`,
   );
   expect(summary, `${label}\n${summary.join('\n')}`).toEqual([]);
 }
@@ -26,6 +27,7 @@ async function bothThemes(page: Page, name: string) {
   for (const scheme of ['light', 'dark'] as const) {
     await page.setViewportSize({ width: 390, height: 900 });
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await page.waitForTimeout(400); // let colour transitions settle: axe must not sample mid-fade
     await axe(page, `${name} mobile ${scheme}`);
     (await import('node:fs')).mkdirSync('test-results/screens', { recursive: true });
     await page.screenshot({
@@ -35,6 +37,7 @@ async function bothThemes(page: Page, name: string) {
   }
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.emulateMedia({ colorScheme: 'light' });
+  await page.waitForTimeout(400);
   await axe(page, `${name} desktop`);
 }
 
@@ -62,13 +65,13 @@ test('a salary run and a dividend are recorded separately and stay apart everywh
   await page.getByLabel('Pay period ends').fill(seeded.q1Dates.invoice1);
   await page.getByLabel('Payment date').fill(seeded.q1Dates.invoice1);
   await page.getByRole('button', { name: 'Add an employee line' }).click();
-  await page.getByLabel('Gross pay, Ann Worker').fill('4000.00');
-  await page.getByLabel('Federal tax, Ann Worker').fill('500.00');
-  await page.getByLabel('CPP, Ann Worker').fill('200.00');
-  await page.getByLabel('Net pay, Ann Worker').fill('3000.00');
+  await page.getByLabel('Gross pay, Ann Worker', { exact: true }).fill('4000.00');
+  await page.getByLabel('Federal tax, Ann Worker', { exact: true }).fill('500.00');
+  await page.getByLabel('CPP, Ann Worker', { exact: true }).fill('200.00');
+  await page.getByLabel('Net pay, Ann Worker', { exact: true }).fill('3000.00');
   await expect(page.getByText(/Gross less deductions is 3300\.00/)).toBeVisible(); // a warning, not a correction
   await page.getByRole('button', { name: 'Net = gross less deductions' }).click();
-  await expect(page.getByLabel('Net pay, Ann Worker')).toHaveValue('3300.00');
+  await expect(page.getByLabel('Net pay, Ann Worker', { exact: true })).toHaveValue('3300.00');
   await axe(page, 'payroll run editor');
   await page.getByRole('button', { name: 'Save run' }).click();
   await expect(page).toHaveURL(/\/payroll\/runs\/[0-9a-f-]{36}$/);
@@ -142,8 +145,8 @@ test('a GST/HST period is worked out from the books, recorded as filed, and lock
   await expect(page.getByRole('heading', { name: /GST\/HST \d{4}-\d{2}-\d{2} to/ })).toBeVisible();
   // an estimate says what it is
   await expect(page.getByText('Estimate', { exact: true })).toBeVisible();
-  await expect(page.getByText(/no CPA has validated this calculation/i)).toBeVisible();
-  await expect(page.getByRole('row', { name: /GST\/HST collected/ })).toContainText('390.00'); // 13% of 2,000 + 1,000
+  await expect(page.getByText(/not validated by a CPA/i)).toBeVisible();
+  await expect(page.getByRole('row', { name: /^GST\/HST collected/ })).toContainText('390.00'); // 13% of 2,000 + 1,000
   await page.getByRole('tab', { name: 'Tax collected' }).click();
   await expect(page.getByRole('link', { name: 'Invoice' }).first()).toBeVisible();
   await bothThemes(page, 'gst-worksheet');

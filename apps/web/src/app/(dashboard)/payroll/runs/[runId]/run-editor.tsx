@@ -187,7 +187,10 @@ export function RunEditor({ runId }: { runId: string }) {
       <PageIntro
         title={isNew ? 'New payroll run' : 'Payroll run'}
         lead={
-          <Link className="underline" href="/payroll">
+          <Link
+            className="inline-flex min-h-6 items-center text-foreground underline"
+            href="/payroll"
+          >
             Back to payroll
           </Link>
         }
@@ -254,7 +257,12 @@ export function RunEditor({ runId }: { runId: string }) {
           />
         </div>
 
-        <div className="overflow-x-auto rounded-md border border-border">
+        <div
+          className="overflow-x-auto rounded-md border border-border"
+          role="region"
+          aria-label="Payroll amounts by employee"
+          tabIndex={0}
+        >
           <table className="w-full min-w-[1100px] text-sm">
             <caption className="sr-only">Amounts for each employee, entered by hand</caption>
             <thead>

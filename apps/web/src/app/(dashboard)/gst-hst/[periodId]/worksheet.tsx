@@ -198,7 +198,10 @@ export function Worksheet({ periodId }: { periodId: string }) {
       <PageIntro
         title={d ? `GST/HST ${d.period.periodStart} to ${d.period.periodEnd}` : 'GST/HST worksheet'}
         lead={
-          <Link className="underline" href="/gst-hst">
+          <Link
+            className="inline-flex min-h-6 items-center text-foreground underline"
+            href="/gst-hst"
+          >
             Back to GST/HST
           </Link>
         }
