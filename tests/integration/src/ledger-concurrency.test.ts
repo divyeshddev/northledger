@@ -97,13 +97,14 @@ describe('provisioning through the real RPC', () => {
   it('create_corporation provisions the chart and two fiscal years in the same transaction', async () => {
     const r = await db((c) =>
       c.query(
-        `select (select count(*) from ledger.accounts where corporation_id = $1)::int as accounts,
+        `select (select count(*) from ledger.accounts where corporation_id = $1 and is_system)::int as accounts,
+                (select count(*) from public.expense_categories where corporation_id = $1)::int as categories,
                 (select count(*) from ledger.fiscal_years where corporation_id = $1)::int as years,
                 (select count(*) from ledger.fiscal_periods where corporation_id = $1)::int as periods`,
         [w.corpA],
       ),
     );
-    expect(r.rows[0]).toEqual({ accounts: 38, years: 2, periods: 24 });
+    expect(r.rows[0]).toEqual({ accounts: 38, categories: 40, years: 2, periods: 24 });
   });
 });
 

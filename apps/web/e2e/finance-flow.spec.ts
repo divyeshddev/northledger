@@ -17,19 +17,30 @@ test.beforeAll(async () => {
 
 async function axe(page: Page, label: string) {
   const r = await new AxeBuilder({ page }).withTags(TAGS).analyze();
-  const summary = r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`);
+  const summary = r.violations.map(
+    (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`,
+  );
   expect(summary, `${label}\n${summary.join('\n')}`).toEqual([]);
 }
 
-test('time → invoice → issue → PDF → partial payment → balance; personal expense → loan statement', async ({ page }) => {
+test('time → invoice → issue → PDF → partial payment → balance; personal expense → loan statement', async ({
+  page,
+}) => {
   test.setTimeout(240_000);
   await page.context().addCookies(seeded.cookies);
   await page.goto('/invoices');
   // place of supply for the client (the seed leaves it empty) through the app's own API
-  await page.evaluate(async ([corp, client]) => {
-    const r = await fetch(`/api/v1/corporations/${corp}/clients/${client}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ provinceForTax: 'ON' }) });
-    if (!r.ok) throw new Error(await r.text());
-  }, [seeded.corporationId, seeded.clientId]);
+  await page.evaluate(
+    async ([corp, client]) => {
+      const r = await fetch(`/api/v1/corporations/${corp}/clients/${client}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ provinceForTax: 'ON' }),
+      });
+      if (!r.ok) throw new Error(await r.text());
+    },
+    [seeded.corporationId, seeded.clientId],
+  );
   await page.reload();
 
   await expect(page.getByRole('heading', { name: 'Invoices' })).toBeVisible();
@@ -69,7 +80,9 @@ test('time → invoice → issue → PDF → partial payment → balance; person
   await page.goto('/expenses');
   await page.getByRole('button', { name: 'New expense' }).first().click();
   await page.getByLabel('Description *').fill('Router for the home office');
-  await page.getByLabel('Category *').selectOption({ label: 'Office and operating: Office supplies' });
+  await page
+    .getByLabel('Category *')
+    .selectOption({ label: 'Office and operating: Office supplies' });
   await page.getByLabel('Amount before tax *').fill('100.00');
   await page.getByLabel('GST/HST on the receipt').fill('13.00');
   await page.getByLabel('Business use %').fill('50');
@@ -78,19 +91,25 @@ test('time → invoice → issue → PDF → partial payment → balance; person
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.getByText('Router for the home office')).toBeVisible();
   await page.getByRole('button', { name: 'Post' }).click();
-  await expect(page.getByRole('row', { name: /Router for the home office/ }).getByText('Posted')).toBeVisible();
+  await expect(
+    page.getByRole('row', { name: /Router for the home office/ }).getByText('Posted'),
+  ).toBeVisible();
   await axe(page, 'expenses');
 
   await page.goto('/shareholder-loan');
   await expect(page.getByRole('heading', { name: 'Shareholder loan' })).toBeVisible();
-  await page.getByRole('combobox', { name: 'Shareholder' }).selectOption({ label: 'Morgan Contractor' });
+  await page
+    .getByRole('combobox', { name: 'Shareholder' })
+    .selectOption({ label: 'Morgan Contractor' });
   await expect(page.getByRole('cell', { name: 'expense' }).first()).toBeVisible();
   await expect(page.getByText(/Closing balance/)).toContainText('$');
   await axe(page, 'shareholder loan');
 });
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`new pages are accessible and readable in ${theme} mode at phone width`, async ({ page }) => {
+  test(`new pages are accessible and readable in ${theme} mode at phone width`, async ({
+    page,
+  }) => {
     await page.context().addCookies(seeded.cookies);
     await page.setViewportSize({ width: 390, height: 800 });
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
