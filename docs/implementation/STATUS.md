@@ -2,7 +2,7 @@
 
 ## Phase 4 — PARTLY BUILT (invoices, payments, expenses, shareholder loan), not complete
 
-**Updated:** 2026-11-15 · **Branch:** `phase-4-invoicing`, cut from `phase-3-core-business` (`0e1c9e4`). **It sits on top of the unmerged Phase 3 and Phase 2b branches (both owner-accepted, neither merged to `main`). Nothing was merged and no pull request was opened.** · **CI:** run 43709256074 on `9db6a65` was green; the receivable-exits commits have their own run, recorded in the last line of this section when read.
+**Updated:** 2026-11-15 · **Branch:** `phase-4-invoicing`, cut from `phase-3-core-business` (`0e1c9e4`). **It sits on top of the unmerged Phase 3 and Phase 2b branches (both owner-accepted, neither merged to `main`). Nothing was merged and no pull request was opened.** · **CI:** run 43709256074 on `9db6a65` was green; the receivable-exits work is green on commit `4c8f3f8` (GitHub Actions: `verify`, `database`, `e2e` all success; e2e 89 passed).
 
 **D-85 resolved (owner, 2026-11-15): posting lines are now built in TypeScript** (`packages/domain/src/accounting/rules.ts`, 9 builders with golden tests, used by the API; the workflows take `p_lines` and the verifiers re-check). The pgTAP files use SQL mirror helpers (`tests.l_*`) because pgTAP cannot run TypeScript.
 
