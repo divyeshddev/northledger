@@ -12,9 +12,20 @@ describe('mileageAllowance (ALLOWANCE, tiered by calendar-year km)', () => {
   });
   it('past the limit: every km at the second rate; rounds half up at the cent', () => {
     expect(mileageAllowance({ km: '10', kmBefore: '6000', ...rates }).amount).toBe('6.70');
-    expect(mileageAllowance({ km: '0.5', kmBefore: '0', firstKmLimit: 5000, rateFirst: '0.73', rateAfter: '0.67' }).amount).toBe('0.37'); // 0.365
+    expect(
+      mileageAllowance({
+        km: '0.5',
+        kmBefore: '0',
+        firstKmLimit: 5000,
+        rateFirst: '0.73',
+        rateAfter: '0.67',
+      }).amount,
+    ).toBe('0.37'); // 0.365
   });
   it('R10 lines balance and name the shareholder', () => {
-    expect(buildMileageAllowance({ amount: '700.00', shareholderId: 's' })).toEqual([{ systemKey: 'vehicle_allowance', debit: '700.00' }, { systemKey: 'shareholder_loan:s', credit: '700.00', shareholderId: 's' }]);
+    expect(buildMileageAllowance({ amount: '700.00', shareholderId: 's' })).toEqual([
+      { systemKey: 'vehicle_allowance', debit: '700.00' },
+      { systemKey: 'shareholder_loan:s', credit: '700.00', shareholderId: 's' },
+    ]);
   });
 });

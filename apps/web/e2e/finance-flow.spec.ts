@@ -129,7 +129,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.context().addCookies(seeded.cookies);
     await page.setViewportSize({ width: 390, height: 800 });
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
-    for (const path of ['/invoices', '/expenses', '/shareholder-loan']) {
+    for (const path of ['/invoices', '/expenses', '/shareholder-loan', '/mileage']) {
       await page.goto(path);
       await expect(page.locator('h1')).toBeVisible();
       await axe(page, `${path} ${theme} mobile`);

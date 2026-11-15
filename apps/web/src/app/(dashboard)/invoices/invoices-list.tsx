@@ -55,6 +55,7 @@ export function InvoicesList() {
     corp && creating ? corp.path('/clients?status=active&limit=100') : null,
   );
   const action = useAction();
+  const [notice, setNotice] = React.useState<string | null>(null);
   if (!corp) return null;
   const canWrite = corp.can('invoice.write');
 
@@ -78,14 +79,37 @@ export function InvoicesList() {
         lead="Draft, issue and track what clients owe. An issued invoice is never edited: a mistake is corrected with a credit note or by voiding it."
         actions={
           canWrite ? (
-            <Button
-              onClick={() => {
-                action.reset();
-                setCreating(true);
-              }}
-            >
-              <Plus aria-hidden /> New invoice
-            </Button>
+            <>
+              <Button
+                variant="outline"
+                disabled={action.busy}
+                onClick={async () => {
+                  const r = await action.run(() =>
+                    apiFetch<{ created: unknown[]; skipped: { reason: string }[] }>(
+                      'POST',
+                      corp!.path('/invoices/recurring'),
+                      {},
+                    ),
+                  );
+                  if (r) {
+                    setNotice(
+                      `${r.created.length} recurring draft(s) created${r.skipped.length ? `; ${r.skipped.length} skipped: ${r.skipped[0]!.reason}` : ''}.`,
+                    );
+                    api.reload();
+                  }
+                }}
+              >
+                Create recurring drafts
+              </Button>
+              <Button
+                onClick={() => {
+                  action.reset();
+                  setCreating(true);
+                }}
+              >
+                <Plus aria-hidden /> New invoice
+              </Button>
+            </>
           ) : null
         }
       />
@@ -100,6 +124,12 @@ export function InvoicesList() {
         <option value="issued">Issued</option>
         <option value="void">Void</option>
       </select>
+      {notice ? (
+        <p role="status" className="text-sm">
+          {notice} Nothing is issued or sent automatically.
+        </p>
+      ) : null}
+      <FormError message={creating ? null : action.error} />
       <LoadState loading={api.loading} error={api.error} hasData={!!api.data} onRetry={api.reload}>
         {api.data && api.data.items.length === 0 ? (
           <EmptyState

@@ -15,21 +15,35 @@ export interface MileageAllowanceInput {
   rateFirst: string;
   rateAfter: string;
 }
-export function mileageAllowance(i: MileageAllowanceInput): { amount: string; kmAtFirstRate: string; kmAtSecondRate: string } {
+export function mileageAllowance(i: MileageAllowanceInput): {
+  amount: string;
+  kmAtFirstRate: string;
+  kmAtSecondRate: string;
+} {
   const km = Money.parse(i.km);
   const before = Money.parse(i.kmBefore);
   const limitLeft = Money.parse(String(i.firstKmLimit)).sub(before);
   const first = limitLeft.isNegative() ? Money.zero() : limitLeft.compare(km) < 0 ? limitLeft : km;
   const second = km.sub(first);
-  const amount = first.times(i.rateFirst).add(second.times(i.rateAfter)).round(RoundingPolicy.HALF_UP_CENTS);
-  return { amount: amount.toString(), kmAtFirstRate: first.toString(), kmAtSecondRate: second.toString() };
+  const amount = first
+    .times(i.rateFirst)
+    .add(second.times(i.rateAfter))
+    .round(RoundingPolicy.HALF_UP_CENTS);
+  return {
+    amount: amount.toString(),
+    kmAtFirstRate: first.toString(),
+    kmAtSecondRate: second.toString(),
+  };
 }
 
 /** R10: Dr vehicle allowance expense, Cr the shareholder loan. No ITC in the MVP (flagged for review). */
 export function buildMileageAllowance(i: { amount: string; shareholderId: string }): PostingLine[] {
   return [
     { systemKey: 'vehicle_allowance', debit: i.amount },
-    { systemKey: `shareholder_loan:${i.shareholderId}`, credit: i.amount, shareholderId: i.shareholderId },
+    {
+      systemKey: `shareholder_loan:${i.shareholderId}`,
+      credit: i.amount,
+      shareholderId: i.shareholderId,
+    },
   ];
 }
-

@@ -112,6 +112,7 @@ test.describe('honest, working sign-in and navigation', () => {
       'Documents',
       'Invoices',
       'Expenses',
+      'Mileage',
       'Shareholder loan',
       'Corporation',
       'Shareholders',

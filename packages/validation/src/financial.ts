@@ -314,8 +314,14 @@ export const vehicleSchema = z
     status: z.enum(['active', 'archived']).default('active'),
   })
   .strict()
-  .refine((v) => v.ownership !== 'personal' || !!v.ownerShareholderId, { path: ['ownerShareholderId'], message: 'Choose the shareholder who owns the vehicle.' });
-const km = z.string().trim().regex(/^\d{1,8}(\.\d)?$/, 'Enter kilometres with at most one decimal.');
+  .refine((v) => v.ownership !== 'personal' || !!v.ownerShareholderId, {
+    path: ['ownerShareholderId'],
+    message: 'Choose the shareholder who owns the vehicle.',
+  });
+const km = z
+  .string()
+  .trim()
+  .regex(/^\d{1,8}(\.\d)?$/, 'Enter kilometres with at most one decimal.');
 export const mileageLogSchema = z
   .object({
     vehicleId: uuid,
@@ -333,10 +339,19 @@ export const mileageLogSchema = z
     clientRequestId: uuid.optional(),
   })
   .strict()
-  .refine((v) => Number(v.odometerEnd) > Number(v.odometerStart), { path: ['odometerEnd'], message: 'The ending odometer must be greater than the start.' })
-  .refine((v) => Number(v.businessKm) <= Number(v.odometerEnd) - Number(v.odometerStart), { path: ['businessKm'], message: 'Business kilometres cannot exceed the distance driven.' });
+  .refine((v) => Number(v.odometerEnd) > Number(v.odometerStart), {
+    path: ['odometerEnd'],
+    message: 'The ending odometer must be greater than the start.',
+  })
+  .refine((v) => Number(v.businessKm) <= Number(v.odometerEnd) - Number(v.odometerStart), {
+    path: ['businessKm'],
+    message: 'Business kilometres cannot exceed the distance driven.',
+  });
 export const reimburseMileageSchema = z
   .object({ vehicleId: uuid, periodStart: isoDate, periodEnd: isoDate, clientRequestId: uuid })
   .strict()
-  .refine((v) => v.periodEnd >= v.periodStart, { path: ['periodEnd'], message: 'The period must end after it starts.' });
+  .refine((v) => v.periodEnd >= v.periodStart, {
+    path: ['periodEnd'],
+    message: 'The period must end after it starts.',
+  });
 export const recurringDraftsSchema = z.object({ contractId: uuid.optional() }).strict();

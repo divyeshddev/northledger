@@ -7,6 +7,7 @@ import {
   Building2,
   Clock,
   HandCoins,
+  Car,
   Receipt,
   ReceiptText,
   FileText,
@@ -41,6 +42,7 @@ const ICONS: Record<NavIconName, LucideIcon> = {
   invoices: ReceiptText,
   expenses: Receipt,
   loan: HandCoins,
+  mileage: Car,
 };
 
 export function NavLink({

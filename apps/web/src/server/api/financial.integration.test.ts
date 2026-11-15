@@ -78,6 +78,18 @@ import { PUT as putAccount } from '@/app/api/v1/corporations/[corporationId]/acc
 import { POST as postOpening } from '@/app/api/v1/corporations/[corporationId]/opening-balances/post/route';
 import { PUT as putOpeningDraft } from '@/app/api/v1/corporations/[corporationId]/opening-balances/route';
 
+import {
+  GET as listVehicles,
+  POST as createVehicle,
+} from '@/app/api/v1/corporations/[corporationId]/vehicles/route';
+import {
+  GET as listTrips,
+  POST as createTrip,
+} from '@/app/api/v1/corporations/[corporationId]/mileage/route';
+import { DELETE as deleteTrip } from '@/app/api/v1/corporations/[corporationId]/mileage/[logId]/route';
+import { POST as reimburse } from '@/app/api/v1/corporations/[corporationId]/mileage/reimburse/route';
+import { POST as recurringDrafts } from '@/app/api/v1/corporations/[corporationId]/invoices/recurring/route';
+
 let alice: TestUser, bob: TestUser, bookkeeper: TestUser, viewer: TestUser, accountant: TestUser;
 let wsA: string, corpA: string, corpB: string;
 const C = () => ({ corporationId: corpA });
@@ -1059,6 +1071,139 @@ describe('the handlers not exercised above, and a corporation that is not regist
       itcAmount: '0.00',
       expenseAmount: '113.00',
     });
+  });
+});
+
+describe('vehicles, mileage and recurring drafts', () => {
+  it('vehicle, trips with odometer validation, per-km allowance credited to the shareholder loan, warning with actual expenses', async () => {
+    expect(
+      (await as(viewer, createVehicle, C(), { body: { name: 'X', ownership: 'other' } })).status,
+    ).toBe(403);
+    expect(
+      (
+        await as(bookkeeper, createVehicle, C(), {
+          body: { name: 'NoOwner', ownership: 'personal' },
+        })
+      ).status,
+    ).toBe(400);
+    const v = await as(bookkeeper, createVehicle, C(), {
+      body: { name: 'Civic', make: 'Honda', ownership: 'personal', ownerShareholderId: holderId },
+    });
+    expect(v.status).toBe(201);
+    const trip = (d: string, a: string, b: string, biz: string) => ({
+      vehicleId: v.json.id,
+      logDate: d,
+      odometerStart: a,
+      odometerEnd: b,
+      businessKm: biz,
+      purpose: 'Client',
+    });
+    const year = today.slice(0, 4);
+    expect(
+      (
+        await as(bookkeeper, createTrip, C(), {
+          body: trip(`${year}-01-10`, '1000', '1500', '400'),
+        })
+      ).status,
+    ).toBe(201);
+    expect(
+      (await as(bookkeeper, createTrip, C(), { body: trip(`${year}-01-11`, '1400', '1600', '10') }))
+        .status,
+    ).toBe(400);
+    expect(
+      (
+        await as(bookkeeper, createTrip, C(), {
+          body: trip(`${year}-01-11`, '1500', '1600', '200'),
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await as(bookkeeper, createTrip, C(), {
+          body: trip(`${year}-01-12`, '1500', '1600', '100'),
+        })
+      ).status,
+    ).toBe(201);
+    expect((await as(viewer, listTrips, C())).json.items.length).toBe(2);
+    const cid = uuid();
+    const r = await as(bookkeeper, reimburse, C(), {
+      body: {
+        vehicleId: v.json.id,
+        periodStart: `${year}-01-01`,
+        periodEnd: `${year}-12-31`,
+        clientRequestId: cid,
+      },
+    });
+    expect(r.status, JSON.stringify(r.json)).toBe(201);
+    expect(r.json).toMatchObject({ km: '500.00', amount: expect.stringMatching(/^\d+\.\d{2}$/) });
+    expect(r.json.notice).toMatch(/estimate/i);
+    expect(
+      (
+        await as(bookkeeper, reimburse, C(), {
+          body: {
+            vehicleId: v.json.id,
+            periodStart: `${year}-01-01`,
+            periodEnd: `${year}-12-31`,
+            clientRequestId: uuid(),
+          },
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await as(viewer, reimburse, C(), {
+          body: {
+            vehicleId: v.json.id,
+            periodStart: `${year}-01-01`,
+            periodEnd: `${year}-12-31`,
+            clientRequestId: uuid(),
+          },
+        })
+      ).status,
+    ).toBe(403);
+    const stmt = await call(loanStatement, 'GET', `/?shareholderId=${holderId}`, {
+      token: accountant.token,
+      params: C(),
+    });
+    expect(
+      (stmt.json.items as { sourceType: string }[]).some(
+        (i) => i.sourceType === 'mileage_reimbursement',
+      ),
+    ).toBe(true);
+    const vs = await as(viewer, listVehicles, C());
+    expect(vs.json.annual[0]).toMatchObject({ totalKm: '600.0', businessKm: '500.0' });
+    expect((await as(bob, listVehicles, { corporationId: corpA })).status).toBe(404);
+  });
+
+  it('recurring drafts: one draft per period, never issued, the contract moves on', async () => {
+    const k = await as(alice, createContract, C(), {
+      body: {
+        clientId,
+        contractNumber: 'R-1',
+        title: 'Retainer',
+        contractType: 'retainer',
+        billingModel: 'recurring',
+        monthlyRetainer: '1000.00',
+        recurringCadence: 'monthly',
+        recurringNextDate: `${today.slice(0, 8)}01`,
+        startDate: `${today.slice(0, 4)}-01-01`,
+        status: 'active',
+      },
+    });
+    expect(k.status, JSON.stringify(k.json)).toBe(201);
+    expect((await as(viewer, recurringDrafts, C(), { body: {} })).status).toBe(403);
+    const r = await as(bookkeeper, recurringDrafts, C(), { body: {} });
+    expect(r.status).toBe(200);
+    expect(r.json.created.length).toBe(1);
+    const inv = await as(viewer, getInvoice, { ...C(), invoiceId: r.json.created[0].invoiceId });
+    expect(inv.json).toMatchObject({
+      status: 'draft',
+      subtotal: '1000.00',
+      taxTotal: '130.00',
+      invoiceNumber: null,
+    });
+    const again = await as(bookkeeper, recurringDrafts, C(), { body: {} });
+    expect(again.json.created.length).toBe(0); // the next date is next month
   });
 });
 

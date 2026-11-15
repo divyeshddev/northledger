@@ -20,6 +20,7 @@ const PROTECTED = [
   '/invoices',
   '/expenses',
   '/shareholder-loan',
+  '/mileage',
   '/settings',
   '/invite',
 ];
