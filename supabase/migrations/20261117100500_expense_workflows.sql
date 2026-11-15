@@ -188,7 +188,7 @@ declare
   v_allowed text[] := array['supplier_id','supplier_reference','expense_date','description','category_id','amount_before_tax','tax_amount','total_amount',
     'tax_code','itc_eligible_percentage','business_use_percentage','deductible_percentage','classification','personal_share_treatment','expense_amount',
     'itc_amount','personal_amount','paid_by_type','paid_by_bank_account_id','paid_by_shareholder_id','charged_shareholder_id','payment_date','review_status',
-    'notes','client_id','contract_id','client_request_id','expected_row_version'];
+    'notes','client_id','contract_id','vehicle_id','client_request_id','expected_row_version'];
 begin
   select g.workspace_id into v_ws from private.workflow_gate(p_actor_user_id, p_corporation_id, 'expense.write') g;
   for v_key in select k from pg_catalog.jsonb_object_keys(p_payload) k loop
@@ -209,7 +209,7 @@ begin
     insert into public.expenses (workspace_id, corporation_id, supplier_id, supplier_reference, expense_date, description, category_id, amount_before_tax,
       tax_amount, total_amount, tax_code, itc_eligible_percentage, business_use_percentage, deductible_percentage, classification, personal_share_treatment,
       expense_amount, itc_amount, personal_amount, paid_by_type, paid_by_bank_account_id, paid_by_shareholder_id, charged_shareholder_id, payment_date,
-      review_status, notes, client_id, contract_id, client_request_id)
+      review_status, notes, client_id, contract_id, vehicle_id, client_request_id)
     values (v_ws, p_corporation_id, nullif(p_payload ->> 'supplier_id', '')::uuid, p_payload ->> 'supplier_reference', (p_payload ->> 'expense_date')::date,
       p_payload ->> 'description', (p_payload ->> 'category_id')::uuid, (p_payload ->> 'amount_before_tax')::numeric, coalesce((p_payload ->> 'tax_amount')::numeric, 0),
       (p_payload ->> 'total_amount')::numeric, coalesce(p_payload ->> 'tax_code', 'none'), coalesce((p_payload ->> 'itc_eligible_percentage')::numeric, 100),
@@ -218,7 +218,7 @@ begin
       (p_payload ->> 'expense_amount')::numeric, (p_payload ->> 'itc_amount')::numeric, (p_payload ->> 'personal_amount')::numeric,
       p_payload ->> 'paid_by_type', nullif(p_payload ->> 'paid_by_bank_account_id', '')::uuid, nullif(p_payload ->> 'paid_by_shareholder_id', '')::uuid,
       nullif(p_payload ->> 'charged_shareholder_id', '')::uuid, nullif(p_payload ->> 'payment_date', '')::date, coalesce(p_payload ->> 'review_status', 'none'),
-      p_payload ->> 'notes', nullif(p_payload ->> 'client_id', '')::uuid, nullif(p_payload ->> 'contract_id', '')::uuid,
+      p_payload ->> 'notes', nullif(p_payload ->> 'client_id', '')::uuid, nullif(p_payload ->> 'contract_id', '')::uuid, nullif(p_payload ->> 'vehicle_id', '')::uuid,
       nullif(p_payload ->> 'client_request_id', '')::uuid) returning id into v_id;
   else
     update public.expenses set supplier_id = nullif(p_payload ->> 'supplier_id', '')::uuid, supplier_reference = p_payload ->> 'supplier_reference',
@@ -233,7 +233,7 @@ begin
       paid_by_type = p_payload ->> 'paid_by_type', paid_by_bank_account_id = nullif(p_payload ->> 'paid_by_bank_account_id', '')::uuid,
       paid_by_shareholder_id = nullif(p_payload ->> 'paid_by_shareholder_id', '')::uuid, charged_shareholder_id = nullif(p_payload ->> 'charged_shareholder_id', '')::uuid,
       payment_date = nullif(p_payload ->> 'payment_date', '')::date, review_status = coalesce(p_payload ->> 'review_status', 'none'), notes = p_payload ->> 'notes',
-      client_id = nullif(p_payload ->> 'client_id', '')::uuid, contract_id = nullif(p_payload ->> 'contract_id', '')::uuid
+      client_id = nullif(p_payload ->> 'client_id', '')::uuid, contract_id = nullif(p_payload ->> 'contract_id', '')::uuid, vehicle_id = nullif(p_payload ->> 'vehicle_id', '')::uuid
      where corporation_id = p_corporation_id and id = v_id;
   end if;
   return v_id;

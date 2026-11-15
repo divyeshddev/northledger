@@ -156,6 +156,7 @@ export const expenseSchema = z
     notes: optText(2000),
     clientId: optUuid,
     contractId: optUuid,
+    vehicleId: optUuid,
     clientRequestId: uuid.optional(),
     expectedRowVersion: z.number().int().min(1).optional(),
   })
@@ -298,3 +299,44 @@ export const numberingSchema = z
 export const taxRateQuerySchema = z
   .object({ province: z.string().regex(/^[A-Z]{2}$/), date: isoDate })
   .strict();
+
+export const vehicleSchema = z
+  .object({
+    name: text('vehicle name', 100),
+    make: optText(60),
+    model: optText(60),
+    modelYear: z.number().int().min(1950).max(2100).nullable().optional(),
+    ownership: z.enum(['personal', 'corporation', 'leased', 'other']),
+    ownerShareholderId: optUuid,
+    purchaseDate: isoDate.nullable().optional(),
+    leaseDate: isoDate.nullable().optional(),
+    notes: optText(2000),
+    status: z.enum(['active', 'archived']).default('active'),
+  })
+  .strict()
+  .refine((v) => v.ownership !== 'personal' || !!v.ownerShareholderId, { path: ['ownerShareholderId'], message: 'Choose the shareholder who owns the vehicle.' });
+const km = z.string().trim().regex(/^\d{1,8}(\.\d)?$/, 'Enter kilometres with at most one decimal.');
+export const mileageLogSchema = z
+  .object({
+    vehicleId: uuid,
+    logDate: isoDate,
+    startLocation: optText(200),
+    destination: optText(200),
+    purpose: optText(300),
+    clientId: optUuid,
+    contractId: optUuid,
+    odometerStart: km,
+    odometerEnd: km,
+    businessKm: km,
+    source: z.enum(['manual', 'gps']).default('manual'),
+    notes: optText(1000),
+    clientRequestId: uuid.optional(),
+  })
+  .strict()
+  .refine((v) => Number(v.odometerEnd) > Number(v.odometerStart), { path: ['odometerEnd'], message: 'The ending odometer must be greater than the start.' })
+  .refine((v) => Number(v.businessKm) <= Number(v.odometerEnd) - Number(v.odometerStart), { path: ['businessKm'], message: 'Business kilometres cannot exceed the distance driven.' });
+export const reimburseMileageSchema = z
+  .object({ vehicleId: uuid, periodStart: isoDate, periodEnd: isoDate, clientRequestId: uuid })
+  .strict()
+  .refine((v) => v.periodEnd >= v.periodStart, { path: ['periodEnd'], message: 'The period must end after it starts.' });
+export const recurringDraftsSchema = z.object({ contractId: uuid.optional() }).strict();

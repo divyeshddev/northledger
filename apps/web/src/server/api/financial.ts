@@ -222,6 +222,7 @@ export async function buildExpensePayload(ctx: TenantContext, input: ExpenseInpu
     notes: input.notes ?? null,
     client_id: input.clientId ?? null,
     contract_id: input.contractId ?? null,
+    vehicle_id: input.vehicleId ?? null,
     ...(input.clientRequestId ? { client_request_id: input.clientRequestId } : {}),
     ...(input.expectedRowVersion ? { expected_row_version: input.expectedRowVersion } : {}),
   };

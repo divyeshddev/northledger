@@ -1462,6 +1462,7 @@ export type Database = {
           total_amount: number;
           updated_at: string;
           updated_by: string | null;
+          vehicle_id: string | null;
           void_entry_id: string | null;
           void_reason: string | null;
           workspace_id: string;
@@ -1504,6 +1505,7 @@ export type Database = {
           total_amount: number;
           updated_at?: string;
           updated_by?: string | null;
+          vehicle_id?: string | null;
           void_entry_id?: string | null;
           void_reason?: string | null;
           workspace_id: string;
@@ -1545,6 +1547,7 @@ export type Database = {
           total_amount?: number;
           updated_at?: string;
           updated_by?: string | null;
+          vehicle_id?: string | null;
           void_entry_id?: string | null;
           void_reason?: string | null;
           workspace_id?: string;
@@ -1597,6 +1600,13 @@ export type Database = {
             columns: ['corporation_id', 'supplier_id'];
             isOneToOne: false;
             referencedRelation: 'suppliers';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'expenses_vehicle_fk';
+            columns: ['corporation_id', 'vehicle_id'];
+            isOneToOne: false;
+            referencedRelation: 'vehicles';
             referencedColumns: ['corporation_id', 'id'];
           },
           {
@@ -1983,6 +1993,201 @@ export type Database = {
           },
           {
             foreignKeyName: 'invoices_workspace_id_corporation_id_fkey';
+            columns: ['workspace_id', 'corporation_id'];
+            isOneToOne: false;
+            referencedRelation: 'corporations';
+            referencedColumns: ['workspace_id', 'id'];
+          },
+        ];
+      };
+      mileage_logs: {
+        Row: {
+          business_km: number;
+          client_id: string | null;
+          client_request_id: string | null;
+          contract_id: string | null;
+          corporation_id: string;
+          created_at: string;
+          created_by: string | null;
+          destination: string | null;
+          distance_km: number | null;
+          id: string;
+          log_date: string;
+          notes: string | null;
+          odometer_end: number;
+          odometer_start: number;
+          purpose: string | null;
+          reimbursement_id: string | null;
+          source: string;
+          start_location: string | null;
+          updated_at: string;
+          vehicle_id: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          business_km: number;
+          client_id?: string | null;
+          client_request_id?: string | null;
+          contract_id?: string | null;
+          corporation_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          destination?: string | null;
+          distance_km?: never;
+          id?: string;
+          log_date: string;
+          notes?: string | null;
+          odometer_end: number;
+          odometer_start: number;
+          purpose?: string | null;
+          reimbursement_id?: string | null;
+          source?: string;
+          start_location?: string | null;
+          updated_at?: string;
+          vehicle_id: string;
+          workspace_id: string;
+        };
+        Update: {
+          business_km?: number;
+          client_id?: string | null;
+          client_request_id?: string | null;
+          contract_id?: string | null;
+          corporation_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          destination?: string | null;
+          distance_km?: never;
+          id?: string;
+          log_date?: string;
+          notes?: string | null;
+          odometer_end?: number;
+          odometer_start?: number;
+          purpose?: string | null;
+          reimbursement_id?: string | null;
+          source?: string;
+          start_location?: string | null;
+          updated_at?: string;
+          vehicle_id?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'mileage_logs_corporation_id_client_id_fkey';
+            columns: ['corporation_id', 'client_id'];
+            isOneToOne: false;
+            referencedRelation: 'clients';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'mileage_logs_corporation_id_contract_id_fkey';
+            columns: ['corporation_id', 'contract_id'];
+            isOneToOne: false;
+            referencedRelation: 'contracts';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'mileage_logs_corporation_id_reimbursement_id_fkey';
+            columns: ['corporation_id', 'reimbursement_id'];
+            isOneToOne: false;
+            referencedRelation: 'mileage_reimbursements';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'mileage_logs_corporation_id_vehicle_id_fkey';
+            columns: ['corporation_id', 'vehicle_id'];
+            isOneToOne: false;
+            referencedRelation: 'vehicles';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'mileage_logs_workspace_id_corporation_id_fkey';
+            columns: ['workspace_id', 'corporation_id'];
+            isOneToOne: false;
+            referencedRelation: 'corporations';
+            referencedColumns: ['workspace_id', 'id'];
+          },
+        ];
+      };
+      mileage_reimbursements: {
+        Row: {
+          amount: number;
+          client_request_id: string;
+          corporation_id: string;
+          created_at: string;
+          created_by: string | null;
+          entry_id: string | null;
+          first_km_limit: number;
+          id: string;
+          km: number;
+          km_before_in_year: number;
+          period_end: string;
+          period_start: string;
+          rate_after: number;
+          rate_first: number;
+          rate_rule_id: string;
+          shareholder_id: string;
+          vehicle_id: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          client_request_id: string;
+          corporation_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          entry_id?: string | null;
+          first_km_limit: number;
+          id?: string;
+          km: number;
+          km_before_in_year: number;
+          period_end: string;
+          period_start: string;
+          rate_after: number;
+          rate_first: number;
+          rate_rule_id: string;
+          shareholder_id: string;
+          vehicle_id: string;
+          workspace_id: string;
+        };
+        Update: {
+          amount?: number;
+          client_request_id?: string;
+          corporation_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          entry_id?: string | null;
+          first_km_limit?: number;
+          id?: string;
+          km?: number;
+          km_before_in_year?: number;
+          period_end?: string;
+          period_start?: string;
+          rate_after?: number;
+          rate_first?: number;
+          rate_rule_id?: string;
+          shareholder_id?: string;
+          vehicle_id?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'mileage_reimbursements_corporation_id_shareholder_id_fkey';
+            columns: ['corporation_id', 'shareholder_id'];
+            isOneToOne: false;
+            referencedRelation: 'shareholders';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'mileage_reimbursements_corporation_id_vehicle_id_fkey';
+            columns: ['corporation_id', 'vehicle_id'];
+            isOneToOne: false;
+            referencedRelation: 'vehicles';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'mileage_reimbursements_workspace_id_corporation_id_fkey';
             columns: ['workspace_id', 'corporation_id'];
             isOneToOne: false;
             referencedRelation: 'corporations';
@@ -2789,6 +2994,79 @@ export type Database = {
           },
         ];
       };
+      vehicles: {
+        Row: {
+          corporation_id: string;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          lease_date: string | null;
+          make: string | null;
+          model: string | null;
+          model_year: number | null;
+          name: string;
+          notes: string | null;
+          owner_shareholder_id: string | null;
+          ownership: string;
+          purchase_date: string | null;
+          status: string;
+          updated_at: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          corporation_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          lease_date?: string | null;
+          make?: string | null;
+          model?: string | null;
+          model_year?: number | null;
+          name: string;
+          notes?: string | null;
+          owner_shareholder_id?: string | null;
+          ownership: string;
+          purchase_date?: string | null;
+          status?: string;
+          updated_at?: string;
+          workspace_id: string;
+        };
+        Update: {
+          corporation_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          lease_date?: string | null;
+          make?: string | null;
+          model?: string | null;
+          model_year?: number | null;
+          name?: string;
+          notes?: string | null;
+          owner_shareholder_id?: string | null;
+          ownership?: string;
+          purchase_date?: string | null;
+          status?: string;
+          updated_at?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'vehicles_corporation_id_owner_shareholder_id_fkey';
+            columns: ['corporation_id', 'owner_shareholder_id'];
+            isOneToOne: false;
+            referencedRelation: 'shareholders';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'vehicles_workspace_id_corporation_id_fkey';
+            columns: ['workspace_id', 'corporation_id'];
+            isOneToOne: false;
+            referencedRelation: 'corporations';
+            referencedColumns: ['workspace_id', 'id'];
+          },
+        ];
+      };
       workspace_entitlements: {
         Row: {
           entitlements: NonNullable<Json>;
@@ -3184,6 +3462,27 @@ export type Database = {
           },
         ];
       };
+      mileage_annual: {
+        Row: {
+          business_km: string | null;
+          business_use_percent: string | null;
+          corporation_id: string;
+          personal_km: string | null;
+          total_km: string | null;
+          vehicle_id: string;
+          year: number | null;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: 'mileage_logs_corporation_id_vehicle_id_fkey';
+            columns: ['corporation_id', 'vehicle_id'];
+            isOneToOne: false;
+            referencedRelation: 'vehicles';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+        ];
+      };
       payment_unapplied: {
         Row: {
           amount: number;
@@ -3257,6 +3556,46 @@ export type Database = {
           verification_status: string | null;
         };
         ComputedFields: never;
+        Relationships: [];
+      };
+      vehicle_rates: {
+        Row: {
+          effective_from: string;
+          effective_to: string | null;
+          first_km_limit: number;
+          id: string;
+          notes: string | null;
+          rate_after: string | null;
+          rate_first: string | null;
+          region: string;
+          source_url: string;
+          verification_status: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          effective_from?: string | null;
+          effective_to?: string | null;
+          first_km_limit?: number | null;
+          id?: string | null;
+          notes?: string | null;
+          rate_after?: never;
+          rate_first?: never;
+          region?: string | null;
+          source_url?: string | null;
+          verification_status?: string | null;
+        };
+        Update: {
+          effective_from?: string | null;
+          effective_to?: string | null;
+          first_km_limit?: number | null;
+          id?: string | null;
+          notes?: string | null;
+          rate_after?: never;
+          rate_first?: never;
+          region?: string | null;
+          source_url?: string | null;
+          verification_status?: string | null;
+        };
         Relationships: [];
       };
     };
@@ -3421,6 +3760,16 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      advance_contract_recurrence: {
+        Args: {
+          p_actor_user_id: string;
+          p_contract_id: string;
+          p_corporation_id: string;
+          p_expected_next: string;
+          p_new_next: string;
+        };
+        Returns: undefined;
+      };
       allocate_payment: {
         Args: {
           p_actor_user_id: string;
@@ -3484,6 +3833,10 @@ export type Database = {
       };
       delete_invoice_draft: {
         Args: { p_actor_user_id: string; p_corporation_id: string; p_invoice_id: string };
+        Returns: undefined;
+      };
+      delete_mileage_log: {
+        Args: { p_actor_user_id: string; p_corporation_id: string; p_log_id: string };
         Returns: undefined;
       };
       finalize_document: {
@@ -3613,6 +3966,22 @@ export type Database = {
         Args: { p_actor_user_id: string; p_corporation_id: string; p_lines: Json; p_payload: Json };
         Returns: string;
       };
+      reimburse_mileage: {
+        Args: {
+          p_actor_user_id: string;
+          p_amount: number;
+          p_client_request_id: string;
+          p_corporation_id: string;
+          p_km: number;
+          p_km_before: number;
+          p_lines: Json;
+          p_period_end: string;
+          p_period_start: string;
+          p_rate_rule_id: string;
+          p_vehicle_id: string;
+        };
+        Returns: string;
+      };
       relock_period: {
         Args: {
           p_actor_user_id: string;
@@ -3680,6 +4049,24 @@ export type Database = {
           p_corporation_id: string;
           p_invoice_id: string;
           p_payload: Json;
+        };
+        Returns: string;
+      };
+      save_mileage_log: {
+        Args: {
+          p_actor_user_id: string;
+          p_corporation_id: string;
+          p_log_id: string;
+          p_payload: Json;
+        };
+        Returns: string;
+      };
+      save_vehicle: {
+        Args: {
+          p_actor_user_id: string;
+          p_corporation_id: string;
+          p_payload: Json;
+          p_vehicle_id: string;
         };
         Returns: string;
       };
