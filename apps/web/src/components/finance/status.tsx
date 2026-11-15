@@ -19,9 +19,19 @@ export function InvoiceStatus({ status }: { status: string }) {
 /** Today's date in the given IANA timezone (the corporation's or the person's), never the browser's UTC clock. */
 export function todayIn(timezone: string | undefined): string {
   try {
-    return new Intl.DateTimeFormat('en-CA', { timeZone: timezone ?? 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone ?? 'America/Toronto',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
   } catch {
-    return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Toronto',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
   }
 }
 export const newId = () => crypto.randomUUID();

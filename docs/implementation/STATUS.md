@@ -1,5 +1,50 @@
 # NorthLedger — Status
 
+## Phase 4 — PARTLY BUILT (invoices, payments, expenses, shareholder loan), not complete
+
+**Updated:** 2026-11-14 · **Branch:** `phase-4-invoicing`, cut from `phase-3-core-business` (`0e1c9e4`). **It sits on top of the unmerged Phase 3 and Phase 2b branches (both owner-accepted, neither merged to `main`). Nothing was merged and no pull request was opened.** · **CI:** see the last line of this section.
+
+**Owner decision needed first (D-85, OQ-29 item 0):** posting lines are built in SQL from stored rows, not in `packages/domain/accounting` as the prompt and ACCOUNTING-MODEL §1.3 require. Fable called this blocking (Review 16 item 1); it was not changed and the question to the session that started this work was not sent. Keep or move it before Phase 5 adds more rules.
+
+### Built and verified
+- **Ledger rules on 2b:** workflow functions for invoice issue, void, credit note issue and application, payment receipt and later allocation, expense post, void and review, unpaid-bill payment, other income, transfers, shareholder-loan quick actions (put in, took out, personal spend), opening-balance posting and free-form adjustments, each with a registered control-total verifier; per-record ledger accounts (`bank:`, `card:`, `shareholder_loan:`) created in the first posting transaction; chart account create and update; customisable expense categories (40 defaults); numbering per corporation (gapless, concurrency-tested); effective-dated rate tables.
+- **Invoicing:** drafts with lines and server-side tax (domain `computeDocument`), "add unbilled time" (link table, concurrency-tested), issue with a frozen snapshot, mark sent, PDF from the snapshot, duplicate, partial and full payments with overpayments held as unapplied receipts, credit notes (applied or held as customer credit), void with a reversing entry.
+- **Expenses:** business-use split and restricted input tax credits (domain `splitExpense`, re-checked in SQL), paid by bank or card, personally by a shareholder, or unpaid (A/P with partial payments), capital purchases into the register, meals flagged for review, receipts as links to documents (API only).
+- **Shareholder loan:** running statement from the ledger, owes-the-corporation warning labelled for accountant review.
+- **API:** about 40 handlers under `/api/v1/corporations/[corporationId]/…` (invoices, credit notes, payments, expenses, categories, accounts, shareholder loan, transfers, other income, opening-balance posting, adjustments, tax rates, numbering). **Screens:** Invoices (list, draft editor, issued view with payment, credit note, void, PDF), Expenses, Shareholder loan; three new menu items.
+
+### Evidence (run on 2026-11-14, local stack, final code commit)
+| Check | Result |
+|---|---|
+| `pnpm exec supabase db reset` then `pnpm test:db` | 17 files, **973 assertions pass**; also passes on the database as the integration and e2e runs leave it (no reset) |
+| `pnpm verify` | format, typecheck, lint, unit (domain 116 incl. 12 new accounting tests, validation 23, web 20) and build pass |
+| `pnpm check:db-types`, `pnpm check:bundle` | match; no secret key material in 58 client files |
+| `pnpm test:integration` | 68 HTTP tests and **68 handler tests** (20 new, including concurrency: 8 invoices issued at once get 8 consecutive numbers; one time entry cannot reach two drafts; 3 first postings choose different account numbers) pass |
+| `pnpm test:e2e --grep-invert screenshot` (the CI form) | **87 pass**, including `finance-flow` (time to invoice to PDF to partial payment; personal expense to loan statement) and axe on the new pages in both themes at phone width |
+| Reconciliations (pgTAP) | A/R = open invoice balances; A/P = unpaid bill balances; unapplied receipts and customer credits = sub-ledgers; GST/HST collected = invoices minus credit notes; ITC receivable = posted ITC; trial balance zero |
+| Eyes | I opened the mobile draft editor (dark), found it clipped (fixed) and found a stale banner claiming invoices were not built (fixed), and opened the issued PDF in Chromium's viewer. I did **not** view the light-mode, desktop or other new-page screenshots individually; axe passes on them |
+
+Bugs found by the tests and by Fable and fixed: unregistered corporations could not post an expense with tax, or add unbilled time; credit notes looked up tax at their own date; a Quick Method expense could never post; UTC dates; payment dialog allocated when told not to; transfers gated by the wrong capability; null-blind verifier counts; unfiltered pgTAP counts.
+
+### Not built (stated plainly; D-98)
+**Vehicles, the mileage log and per-kilometre reimbursement (prompt group 5).** **Foreign-currency documents and realized FX (D-91).** Recurring invoice drafts from contracts. Write-offs, refunds, payment void. Cash-basis report. GIFI mapping of accounts (codes are on file in `ref.gifi_codes`, none applied). Screens for categories, chart of accounts, adjustments, opening-balance posting, numbering format, credit-note lists and receipts (the API exists). Bulk categorization. Posting rule builders in TypeScript with golden files (D-85; the amount calculations have golden tests). `gst_hst_period_id` is null on every line (LEDGER-LIMITATIONS 28). The reading list in the task was **not all read** (Reviews 2, 4, 13, 14, RLS-POLICIES §9, OQ-27, OQ-28), and the build did not follow the prompt's order (expenses and loans were built before group 1 was finished).
+
+### Disclosure: changes to earlier artefacts
+`private.stamp_actor` and `private.audit_row` were replaced (a workflow write is attributed to the announced actor); `010-catalog` allowlists extended; `080-ledger-isolation`, `083-ledger-calendar` and `ledger-concurrency.test.ts` now count system accounts only; `090-business` deletes only its own corporations' opening rows; `keyboard.spec.ts` lists the new menu items; `nl_workflow` gained read policies and a few column grants on Phase 3 tables; `suppliers` gained two columns; the app banner text changed; `apps/web` gained no dependency. Migrations 1 to 15 were not edited.
+
+### Unverified
+Every rate, meal limit, mileage rate and GIFI code is `model_extracted` (read from canada.ca through a summarising tool, not by a person, not from the RC4088 PDF) and shown as an estimate. The PDF layout was seen in Chromium only. Nothing ran against a hosted Supabase project (stop gate 4; D-82). The new pages were not used with a screen reader.
+
+### CPA list (accounting treatments to confirm, OQ-29)
+Credit-note tax at the original invoice date; place of supply as the client's province; meals 50% (ITC and the review flag); Quick Method: no ITC on operating expenses; personal-share treatments and the business-share-only credit for shareholder-paid expenses; opening GST/HST receivable to `itc_receivable` and opening receivables without invoices; overpayments as unapplied receipts and customer credits; void rules; capital purchases to the register without CCA.
+
+### Next step
+Owner: decide D-85, read OQ-29, then accept Phase 4 as a partial phase or ask for the missing groups (vehicles and mileage first). Phase 4 is not merged: it sits on the unmerged 2b and 3 branches. Do not start Phase 5 before that.
+
+---
+
+## (Previous) Phase 3 status
+
 **Phase 1 accepted by the owner on 2026-11-14** and merged to `main` (PR #1, `9c7b45e`). **Phase 2a accepted by the owner on 2026-11-14** (gate 2 passed). The owner then answered every decision one by one (D-63): keep one role per member; team management all-corporation only; MFA gate = already-enrolled authenticator (built as a 24-hour factor-age rule, D-62, ninth migration); keep the conservative Viewer default; keep the storage read policy; the owner will create a staging Supabase project in `ca-central-1`; Google OAuth later with the real domain. **Phase 2a was merged to `main` (PR #2, `c2c6748`).**
 
 **Phase 2b accepted by the owner on 2026-11-14** (gate passed) with one change, applied: an earlier closed fiscal year can be reopened with an explicit flag (default stays closed); the other six confirmations stand. The 2b branch is not yet merged to `main`.

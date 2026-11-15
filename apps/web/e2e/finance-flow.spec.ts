@@ -58,7 +58,10 @@ test('time → invoice → issue → PDF → partial payment → balance; person
     await page.setViewportSize({ width: 390, height: 900 });
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     await axe(page, `invoice draft mobile ${scheme}`);
-    await page.screenshot({ path: `test-results/screens/finance-invoice-draft__mobile__${scheme}.png`, fullPage: true });
+    await page.screenshot({
+      path: `test-results/screens/finance-invoice-draft__mobile__${scheme}.png`,
+      fullPage: true,
+    });
   }
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.emulateMedia({ colorScheme: 'light' });
@@ -73,7 +76,10 @@ test('time → invoice → issue → PDF → partial payment → balance; person
   expect(pdf.headers()['content-type']).toBe('application/pdf');
   expect((await pdf.body()).subarray(0, 5).toString('latin1')).toBe('%PDF-');
   (await import('node:fs')).mkdirSync('test-results/screens', { recursive: true });
-  (await import('node:fs')).writeFileSync('test-results/screens/finance-invoice.pdf', await pdf.body());
+  (await import('node:fs')).writeFileSync(
+    'test-results/screens/finance-invoice.pdf',
+    await pdf.body(),
+  );
 
   // partial payment
   await page.getByRole('button', { name: 'Record payment' }).click();

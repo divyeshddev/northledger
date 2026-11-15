@@ -25,8 +25,15 @@ export const POST = withTenant({ capability: 'invoice.write' }, async (_r, ctx, 
       .eq('invoice_id', id)
       .order('line_no'),
   );
-  const corp = await dbCall(ctx.supabase.from('corporations').select('timezone').eq('id', ctx.corporationId).maybeSingle());
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: corp?.timezone ?? 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const corp = await dbCall(
+    ctx.supabase.from('corporations').select('timezone').eq('id', ctx.corporationId).maybeSingle(),
+  );
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: corp?.timezone ?? 'America/Toronto',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
   const payload = await buildInvoicePayload(ctx, {
     clientId: inv.client_id,
     contractId: inv.contract_id,
