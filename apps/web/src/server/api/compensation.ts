@@ -2,6 +2,7 @@ import type { TenantContext } from './guards';
 import { dbCall } from './db';
 import { problems } from './problem';
 import { toApi } from './rows';
+import { Money } from '@northledger/domain/money';
 import { workflow } from '../services/workflows';
 import {
   buildWorksheet,
@@ -62,10 +63,11 @@ export function itemFromRow(r: Row): PayrollItemInput {
 export const ITEM_COLUMNS =
   'id, payroll_run_id, employee_id, gross_wages::text, federal_tax::text, provincial_tax::text, cpp::text, cpp2::text, ei::text, other_deductions::text, net_pay::text, employer_cpp::text, employer_ei::text, employer_benefits::text, notes';
 
+/** The ledger sends money as text; it is normalised with Money (never a JavaScript number) before it reaches a posting line. */
+const n = (v: unknown) => Money.parse(String(v ?? '0.00')).toString();
 export function figuresFromData(d: Row): WorksheetFigures {
-  const n = (v: unknown) => Number(v ?? 0).toFixed(2);
   const list = (v: unknown) =>
-    ((v ?? []) as { tax_code: string; amount: number | string }[]).map((x) => ({
+    ((v ?? []) as { tax_code: string; amount: string }[]).map((x) => ({
       taxCode: x.tax_code,
       amount: n(x.amount),
     }));
@@ -99,6 +101,10 @@ export interface LoadedWorksheet {
   worksheet: Worksheet;
   figures: WorksheetFigures;
   method: 'regular' | 'quick';
+  /** 'snapshot': what was recorded when the return was filed. 'live': worked out now from the ledger. */
+  source: 'snapshot' | 'live';
+  /** A filed return whose attributed ledger totals no longer equal its snapshot (a defect to investigate, never a silent change). */
+  liveDiffers: boolean;
 }
 
 /** The worksheet for one period: ledger figures (through the workflow read), the rules in force, and the domain arithmetic. */
@@ -175,7 +181,7 @@ export async function loadWorksheet(
       sourceUrl: String(r.source_url),
       verifiedAt: null,
     });
-  const worksheet = buildWorksheet({
+  const liveWorksheet = buildWorksheet({
     method,
     figures,
     quick,
@@ -184,7 +190,20 @@ export async function loadWorksheet(
     calculatedAt: new Date().toISOString(),
     ruleVersions,
   });
-  return { period, worksheet, figures, method };
+  const stored = period.snapshot as Worksheet | null;
+  const filed = period.status === 'filed' && !!stored;
+  const liveDiffers =
+    filed &&
+    (figures.taxCollected !== n(period.tax_collected) ||
+      figures.itcClaimed !== n(period.itc_claimed));
+  return {
+    period,
+    worksheet: filed ? stored : liveWorksheet,
+    figures,
+    method,
+    source: filed ? 'snapshot' : 'live',
+    liveDiffers,
+  };
 }
 
 export const apiRow = (r: Row) => toApi(r);

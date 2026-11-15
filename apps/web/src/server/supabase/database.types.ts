@@ -4362,7 +4362,9 @@ export type Database = {
           quick_remittance: string | null;
           refunded: string | null;
           remitted: string | null;
+          rule_versions: Json | null;
           sales_total: string | null;
+          snapshot: Json | null;
           status: string;
           tax_collected: string | null;
         };
@@ -4385,7 +4387,9 @@ export type Database = {
           quick_remittance?: never;
           refunded?: never;
           remitted?: never;
+          rule_versions?: Json | null;
           sales_total?: never;
+          snapshot?: Json | null;
           status?: string | null;
           tax_collected?: never;
         };
@@ -4407,7 +4411,9 @@ export type Database = {
           quick_remittance?: never;
           refunded?: never;
           remitted?: never;
+          rule_versions?: Json | null;
           sales_total?: never;
+          snapshot?: Json | null;
           status?: string | null;
           tax_collected?: never;
         };

@@ -1,5 +1,6 @@
 import { withTenant } from '@/server/api/guards';
 import { json } from '@/server/api/respond';
+import { Money } from '@northledger/domain/money';
 
 import { workflow } from '@/server/services/workflows';
 import { rows } from '@/server/api/compensation';
@@ -27,8 +28,11 @@ export const GET = withTenant({ capability: 'corporation.read' }, async (_r, ctx
       .eq('kind', 'shareholder'),
   );
   const owing = bal
-    .filter((b) => Number(b.balance_debit_positive) > 0)
-    .map((b) => ({ name: String(b.name), balance: Number(b.balance_debit_positive).toFixed(2) }));
+    .filter((b) => Money.parse(String(b.balance_debit_positive)).isPositive())
+    .map((b) => ({
+      name: String(b.name),
+      balance: Money.parse(String(b.balance_debit_positive)).toString(),
+    }));
   const items = [
     personalServicesAdvisory({
       clientsInvoiced12m: facts.clients_invoiced_12m,

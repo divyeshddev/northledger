@@ -242,9 +242,9 @@ export function buildGstHstFiling(i: {
   return lines;
 }
 
-/** R13b: a remittance or instalment (Dr payable, Cr bank) or a refund received (Dr bank, Cr payable). */
+/** R13b: a remittance, instalment or payment of a balance from before NorthLedger (Dr payable, Cr bank) or a refund received (Dr bank, Cr payable). */
 export function buildGstHstPayment(i: {
-  kind: 'remittance' | 'refund_received' | 'instalment';
+  kind: 'remittance' | 'refund_received' | 'instalment' | 'prior_balance';
   bankAccountId: string;
   amount: string;
 }): PostingLine[] {

@@ -8,6 +8,7 @@ import { workflow } from '@/server/services/workflows';
 import { ITEM_COLUMNS, itemFromRow, rows, table } from '@/server/api/compensation';
 
 import { payrollRunSchema } from '@northledger/validation';
+import { Money } from '@northledger/domain/money';
 import { payrollItemWarnings, payrollTotals } from '@northledger/domain/compensation';
 export const GET = withTenant({ capability: 'payroll.read' }, async (_r, ctx, params) => {
   const id = idParam(params, 'runId');
@@ -86,7 +87,8 @@ export const GET = withTenant({ capability: 'payroll.read' }, async (_r, ctx, pa
   const items = itemRows.map((r, idx) => {
     const emp = empById.get(String(r.employee_id));
     const ytd = prior.filter((p) => p.employee_id === r.employee_id);
-    const sum = (k: string) => ytd.reduce((a, p) => a + Number(p[k] ?? 0), 0).toFixed(2);
+    const sum = (k: string) =>
+      Money.sum(ytd.map((p) => Money.parse(String(p[k] ?? '0.00')))).toString();
     const warnings = payrollItemWarnings({
       item: inputs[idx]!,
       ytdBefore: { cpp: sum('cpp'), ei: sum('ei'), gross: sum('gross_wages') },

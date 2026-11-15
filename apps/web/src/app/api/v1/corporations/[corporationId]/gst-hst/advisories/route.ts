@@ -4,21 +4,23 @@ import { json } from '@/server/api/respond';
 import { workflow } from '@/server/services/workflows';
 import { rows, table } from '@/server/api/compensation';
 
+import { Money } from '@northledger/domain/money';
 import { quickMethodLimitAdvisory, smallSupplierAdvisory } from '@northledger/domain/tax';
 import { ruleRef, ruleSet } from '@/server/api/compensation';
 export const GET = withTenant({ capability: 'gst.read' }, async (_r, ctx) => {
   const today = new Date().toISOString().slice(0, 10);
-  const quarters = await workflow<
-    { quarter_start: string; revenue: number | string; tax: number | string }[]
-  >('gst_hst_threshold_data', {
-    p_actor_user_id: ctx.userId,
-    p_corporation_id: ctx.corporationId,
-    p_asof: today,
-  });
+  const quarters = await workflow<{ quarter_start: string; revenue: string; tax: string }[]>(
+    'gst_hst_threshold_data',
+    {
+      p_actor_user_id: ctx.userId,
+      p_corporation_id: ctx.corporationId,
+      p_asof: today,
+    },
+  );
   const q = quarters.map((x) => ({
     quarterStart: x.quarter_start,
-    revenue: Number(x.revenue ?? 0).toFixed(2),
-    tax: Number(x.tax ?? 0).toFixed(2),
+    revenue: Money.parse(String(x.revenue ?? '0.00')).toString(),
+    tax: Money.parse(String(x.tax ?? '0.00')).toString(),
   }));
   const regs = await rows(
     table(ctx, 'corporation_gst_registrations')

@@ -242,7 +242,7 @@ export const fileGstHstSchema = z
 export const gstHstPaymentSchema = z
   .object({
     periodId: optUuid,
-    kind: z.enum(['remittance', 'refund_received', 'instalment']),
+    kind: z.enum(['remittance', 'refund_received', 'instalment', 'prior_balance']),
     paymentDate: isoDate,
     bankAccountId: uuid,
     amount: positiveMoney,

@@ -74,7 +74,7 @@ create table public.gst_hst_payments (
   workspace_id      uuid not null,
   corporation_id    uuid not null,
   period_id         uuid,
-  kind              text not null check (kind in ('remittance', 'refund_received', 'instalment')),
+  kind              text not null check (kind in ('remittance', 'refund_received', 'instalment', 'prior_balance')),
   payment_date      date not null check (payment_date between date '2000-01-01' and date '2100-12-31'),
   bank_account_id   uuid not null,
   amount            numeric(19,2) not null check (amount > 0),
@@ -88,7 +88,7 @@ create table public.gst_hst_payments (
   foreign key (corporation_id, bank_account_id) references public.bank_accounts (corporation_id, id),
   unique (corporation_id, id),
   unique (corporation_id, client_request_id),
-  check ((kind = 'instalment') or period_id is not null)
+  check (kind in ('instalment', 'prior_balance') or period_id is not null)
 );
 create index gst_hst_payments_period_idx on public.gst_hst_payments (corporation_id, period_id);
 
@@ -101,6 +101,8 @@ create function private.gst_period_freeze() returns trigger
 language plpgsql set search_path = '' as $$
 begin
   if tg_op = 'DELETE' then
+    -- only the registration reconciliation (running as nl_workflow) may remove an OPEN period, and it checks that it is empty
+    if old.status = 'open' and current_user = 'nl_workflow' then return old; end if;
     raise exception 'A GST/HST period cannot be deleted.' using errcode = '42501';
   end if;
   if old.status = 'filed' and (to_jsonb(new) - 'updated_at' - 'updated_by' - 'notes') is distinct from (to_jsonb(old) - 'updated_at' - 'updated_by' - 'notes') then
@@ -125,6 +127,7 @@ begin
     execute format('create policy %1$s_workflow on public.%1$I for all to nl_workflow using (true) with check (true)', t);
   end loop;
 end $$;
+grant delete on public.gst_hst_periods to nl_workflow;
 create trigger gst_hst_periods_b_guard_tenant before update on public.gst_hst_periods for each row execute function private.reject_tenant_column_change();
 create trigger gst_hst_periods_c_stamp before insert or update on public.gst_hst_periods for each row execute function private.stamp_actor();
 create trigger gst_hst_periods_e_freeze before update or delete on public.gst_hst_periods for each row execute function private.gst_period_freeze();
@@ -189,22 +192,54 @@ end $$;
 -- The period a line dated p_date is REPORTED in: the containing period, or the next open one when that is filed.
 create function private.reporting_period_for(p_corporation uuid, p_date date) returns uuid
 language plpgsql set search_path = '' as $$
-declare v_id uuid; v_status text; v_end date; v_n integer := 0;
+declare v_id uuid; v_status text; v_end date; v_n integer := 0; v_saw_filed boolean := false;
 begin
   v_id := private.ensure_gst_period(p_corporation, p_date);
   loop
     exit when v_id is null;
-    select p.status, p.period_end into v_status, v_end from public.gst_hst_periods p where p.corporation_id = p_corporation and p.id = v_id;
+    -- FOR SHARE and the status read are ONE statement: a filing holds FOR UPDATE on the period, so a correction that waits here
+    -- re-reads the row after the filing commits and sees 'filed' (Review 20b, item 1).
+    select p.status, p.period_end into v_status, v_end from public.gst_hst_periods p where p.corporation_id = p_corporation and p.id = v_id for share;
     if v_status = 'open' then
-      perform 1 from public.gst_hst_periods p where p.corporation_id = p_corporation and p.id = v_id for share;
       return v_id;
     end if;
+    v_saw_filed := true;
     v_n := v_n + 1;
     exit when v_n > 36;
     v_id := private.ensure_gst_period(p_corporation, v_end + 1);
   end loop;
+  if v_saw_filed then
+    raise exception 'The GST/HST period for % is already filed and there is no later open period to report this in. Extend the registration or ask your accountant.', p_date using errcode = '22023';
+  end if;
   return null;
 end $$;
+
+-- ── a change of the registration (frequency, end date) re-cuts the open periods that no longer match ───────────────────────
+-- Runs at COMMIT (the registration writer closes one row and opens another in one transaction). An open period with no activity
+-- that no longer matches the registration is removed (it is re-created on demand); one WITH activity blocks the change.
+create function private.reconcile_gst_periods() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare p public.gst_hst_periods; b record; v_active boolean;
+begin
+  for p in select * from public.gst_hst_periods x where x.corporation_id = new.corporation_id and x.status = 'open' order by x.period_start loop
+    select * into b from private.gst_period_bounds(new.corporation_id, p.period_start);
+    if b.period_start is not null and b.period_start = p.period_start and b.period_end = p.period_end and b.frequency = p.frequency then
+      continue;
+    end if;
+    select exists (select 1 from ledger.journal_lines l join ledger.journal_entries e on e.corporation_id = l.corporation_id and e.id = l.journal_entry_id
+                    where l.corporation_id = p.corporation_id and e.kind not in ('opening', 'closing') and e.source_type not in ('gst_hst_period', 'gst_hst_payment')
+                      and (l.gst_hst_period_id = p.id or (l.gst_hst_period_id is null and l.entry_date between p.period_start and p.period_end))
+                      and (l.tax_code is not null or exists (select 1 from ledger.accounts a where a.corporation_id = l.corporation_id and a.id = l.account_id
+                                                                  and a.system_key in ('gst_collected', 'itc_receivable')))) into v_active;
+    if v_active then
+      raise exception 'This change would alter the GST/HST period % to % that already has recorded activity. Choose a date at the start of a new period.', p.period_start, p.period_end using errcode = '22023';
+    end if;
+    delete from public.gst_hst_periods where corporation_id = p.corporation_id and id = p.id;
+  end loop;
+  return null;
+end $$;
+create constraint trigger corporation_gst_registrations_reconcile after insert or update on public.corporation_gst_registrations
+  deferrable initially deferred for each row execute function private.reconcile_gst_periods();
 
 -- ── the attribution trigger (one writer of the dimension; caller values are ignored) ──────────────────────────────────────
 create function ledger.stamp_gst_period() returns trigger
@@ -260,8 +295,8 @@ begin
      where l.corporation_id = p_corporation and e.kind not in ('opening', 'closing') and e.source_type not in ('gst_hst_period', 'gst_hst_payment')
        and (l.gst_hst_period_id = p_period or (l.gst_hst_period_id is null and l.entry_date between p.period_start and p.period_end))
   )
-  select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('tax_code', t.tax_code, 'amount', t.amt) order by t.tax_code) filter (where t.kind = 'rev'), '[]'::jsonb),
-         coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('tax_code', t.tax_code, 'amount', t.amt) order by t.tax_code) filter (where t.kind = 'tax'), '[]'::jsonb)
+  select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('tax_code', t.tax_code, 'amount', t.amt::text) order by t.tax_code) filter (where t.kind = 'rev'), '[]'::jsonb),
+         coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('tax_code', t.tax_code, 'amount', t.amt::text) order by t.tax_code) filter (where t.kind = 'tax'), '[]'::jsonb)
     into v_rev, v_tax
     from (select 'rev' as kind, tax_code, sum(credit - debit) as amt from l where account_type = 'revenue' and tax_code is not null group by tax_code
           union all
@@ -292,11 +327,12 @@ begin
      and e.kind not in ('opening', 'closing') and e.source_type not in ('gst_hst_period', 'gst_hst_payment')
      and l.tax_code like 'gst\_hst:%' and (a.account_type = 'revenue' or a.system_key = 'gst_collected');
 
+  -- money leaves as TEXT: no figure that reaches a posting line ever passes through a floating-point number
   return pg_catalog.jsonb_build_object(
     'period_id', p.id, 'period_start', p.period_start, 'period_end', p.period_end,
-    'tax_collected', v_collected, 'itc_claimed', v_itc, 'sales_total', v_sales, 'restricted_input_tax', v_restricted,
+    'tax_collected', v_collected::text, 'itc_claimed', v_itc::text, 'sales_total', v_sales::text, 'restricted_input_tax', v_restricted::text,
     'revenue_by_code', v_rev, 'tax_by_code', v_tax, 'late_correction_lines', v_late,
-    'fiscal_year_start', v_fy_start, 'quick_taxable_before', v_ytd);
+    'fiscal_year_start', v_fy_start, 'quick_taxable_before', v_ytd::text);
 end $$;
 
 -- ── read workflows (the ledger is not exposed to a Viewer; the route has checked gst.read) ──────────────────────────────
@@ -341,7 +377,7 @@ language plpgsql security definer set search_path = '' as $$
 declare v_out jsonb;
 begin
   perform private.read_gate(p_actor_user_id, p_corporation_id, 'gst.read');
-  select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('quarter_start', q.qs, 'revenue', q.rev, 'tax', q.tax) order by q.qs), '[]'::jsonb) into v_out
+  select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('quarter_start', q.qs, 'revenue', coalesce(q.rev, 0)::text, 'tax', q.tax::text) order by q.qs), '[]'::jsonb) into v_out
   from (
     select pg_catalog.date_trunc('quarter', l.entry_date)::date as qs,
            sum(l.credit - l.debit) filter (where a.account_type = 'revenue' and a.system_key is distinct from 'quick_method_income') as rev,
@@ -364,7 +400,7 @@ begin
   perform 1 from private.workflow_gate(p_actor_user_id, p_corporation_id, 'gst.prepare');
   select count(*) into v_before from public.gst_hst_periods p where p.corporation_id = p_corporation_id;
   for r in select * from public.corporation_gst_registrations g where g.corporation_id = p_corporation_id and g.registered order by g.effective_from loop
-    v_d := r.effective_from;
+    v_d := greatest(r.effective_from, coalesce((select min(fy.start_date) from ledger.fiscal_years fy where fy.corporation_id = p_corporation_id), r.effective_from));
     v_end := least(coalesce(r.effective_to, p_through), p_through);
     while v_d <= v_end and v_n < 600 loop
       v_id := private.ensure_gst_period(p_corporation_id, v_d);
@@ -446,7 +482,7 @@ create function workflow.file_gst_hst_period(
 ) returns uuid language plpgsql security definer set search_path = '' as $$
 declare
   v_ws uuid; p public.gst_hst_periods; v_fig jsonb; v_x numeric; v_y numeric; v_method text; v_entry uuid; v_m record; v_net numeric;
-  v_month_end ledger.fiscal_periods;
+  v_month_end ledger.fiscal_periods; v_unlocked uuid;
 begin
   select g.workspace_id into v_ws from private.workflow_gate(p_actor_user_id, p_corporation_id, 'gst.file') g;
   if p_client_request_id is null or p_filed_on is null then raise exception 'A request id and the date filed are required.' using errcode = '22023'; end if;
@@ -473,7 +509,10 @@ begin
   perform fp.id from ledger.fiscal_periods fp where fp.corporation_id = p_corporation_id and fp.period_start >= p.period_start and fp.period_end <= p.period_end
     order by fp.period_start for update;
   select * into p from public.gst_hst_periods x where x.corporation_id = p_corporation_id and x.id = p_period_id for update;
-  if p.status = 'filed' then raise exception 'This period was already recorded as filed.' using errcode = '23505'; end if;
+  if p.status = 'filed' then
+    if p.client_request_id = p_client_request_id then return p.id; end if;
+    raise exception 'This period was already recorded as filed.' using errcode = '23505';
+  end if;
   v_fig := ledger.gst_hst_figures(p_corporation_id, p_period_id);
   v_x := (v_fig ->> 'tax_collected')::numeric; v_y := (v_fig ->> 'itc_claimed')::numeric;
   if v_x is distinct from (p_expected ->> 'tax_collected')::numeric or v_y is distinct from (p_expected ->> 'itc_claimed')::numeric
@@ -505,13 +544,15 @@ begin
     if found and v_month_end.status = 'locked' then
       perform ledger.set_period_lock(p_actor_user_id, p_corporation_id, v_ws, v_month_end.id, false, 'gst_hst_filed',
         'Recording the GST/HST return: the month is unlocked to post it and locked again');
+      v_unlocked := v_month_end.id;
     end if;
     v_entry := ledger.post_entry(p_corporation_id, p.period_end, 'standard', 'gst_hst_period', p_period_id, 'file',
       p_corporation_id::text || ':gst_hst_period:' || p_period_id::text || ':file', p_lines,
       'GST/HST return ' || p.period_start || ' to ' || p.period_end, 'R13', 1);
   end if;
-  for v_m in select fp.id from ledger.fiscal_periods fp where fp.corporation_id = p_corporation_id and fp.period_start >= p.period_start
-      and fp.period_end <= p.period_end and fp.status = 'open' order by fp.period_start loop
+  -- the months inside the period, plus the month we unlocked even when it straddles the period end (it was locked before: it is locked after)
+  for v_m in select fp.id from ledger.fiscal_periods fp where fp.corporation_id = p_corporation_id and fp.status = 'open'
+      and ((fp.period_start >= p.period_start and fp.period_end <= p.period_end) or fp.id = v_unlocked) order by fp.period_start loop
     perform ledger.set_period_lock(p_actor_user_id, p_corporation_id, v_ws, v_m.id, true, 'gst_hst_filed', 'GST/HST return recorded as filed');
   end loop;
   update public.gst_hst_periods set status = 'filed', filed_on = p_filed_on, filed_at = pg_catalog.now(), filed_by = p_actor_user_id,
@@ -532,10 +573,10 @@ begin
   select g.workspace_id into v_ws from private.workflow_gate(p_actor_user_id, p_corporation_id, 'gst.file') g;
   select x.id into v_id from public.gst_hst_payments x where x.corporation_id = p_corporation_id and x.client_request_id = p_client_request_id;
   if found then return v_id; end if;
-  if p_kind not in ('remittance', 'refund_received', 'instalment') or p_amount is null or p_amount <= 0 or p_amount <> pg_catalog.round(p_amount, 2) then
+  if p_kind not in ('remittance', 'refund_received', 'instalment', 'prior_balance') or p_amount is null or p_amount <= 0 or p_amount <> pg_catalog.round(p_amount, 2) then
     raise exception 'Choose the kind of payment and an amount greater than zero, to the cent.' using errcode = '22023';
   end if;
-  if p_kind <> 'instalment' then
+  if p_kind not in ('instalment', 'prior_balance') then
     select * into p from public.gst_hst_periods x where x.corporation_id = p_corporation_id and x.id = p_period_id for update;
     if not found or p.status <> 'filed' then raise exception 'Record the return as filed before recording its payment or refund.' using errcode = '22023'; end if;
     select coalesce(sum(y.amount), 0) into v_paid from public.gst_hst_payments y
@@ -543,10 +584,11 @@ begin
     v_open := case when p_kind = 'refund_received' then -p.net_tax - v_paid else p.net_tax - v_paid end;
     if p_kind = 'refund_received' and p.net_tax >= 0 then raise exception 'This return has no refund.' using errcode = '22023'; end if;
     if p_kind = 'remittance' and p.net_tax <= 0 then raise exception 'This return has no amount to remit.' using errcode = '22023'; end if;
-    if p_amount > v_open then raise exception 'That is more than the outstanding amount of %.', v_open using errcode = '22023'; end if;
+    -- More than the net tax recorded for the return is NOT refused (the return that was actually filed can differ by cents, an adjustment or
+    -- interest). The API warns; the excess stays on the payable account for the accountant (Review 20b, item 7).
     if p_payment_date < p.period_end then raise exception 'A payment cannot be dated before the period ends.' using errcode = '22023'; end if;
   elsif p_period_id is not null then
-    raise exception 'An instalment is not tied to one return.' using errcode = '22023';
+    raise exception 'This kind of payment is not tied to one return.' using errcode = '22023';
   end if;
   perform 1 from public.bank_accounts b where b.corporation_id = p_corporation_id and b.id = p_bank_account_id and b.status = 'active'
     and b.account_type not in ('credit_card', 'line_of_credit');
@@ -556,7 +598,7 @@ begin
   values (v_ws, p_corporation_id, p_period_id, p_kind, p_payment_date, p_bank_account_id, p_amount, p_reference, p_client_request_id) returning id into v_id;
   v_entry := ledger.post_entry(p_corporation_id, p_payment_date, 'standard', 'gst_hst_payment', v_id, 'record',
     p_corporation_id::text || ':gst_hst_payment:' || v_id::text || ':record', p_lines,
-    case p_kind when 'remittance' then 'GST/HST remittance' when 'refund_received' then 'GST/HST refund received' else 'GST/HST instalment' end, 'R13b', 1);
+    case p_kind when 'remittance' then 'GST/HST remittance' when 'refund_received' then 'GST/HST refund received' when 'prior_balance' then 'GST/HST balance from before NorthLedger' else 'GST/HST instalment' end, 'R13b', 1);
   update public.gst_hst_payments set entry_id = v_entry where corporation_id = p_corporation_id and id = v_id;
   return v_id;
 end $$;
@@ -565,7 +607,7 @@ end $$;
 create view public.gst_hst_period_overview with (security_invoker = true) as
   select p.corporation_id, p.id, p.period_start, p.period_end, p.frequency, p.filing_due_date, p.method, p.status, p.filed_on, p.confirmation_number,
          p.sales_total::text as sales_total, p.tax_collected::text as tax_collected, p.itc_claimed::text as itc_claimed,
-         p.quick_remittance::text as quick_remittance, p.quick_estimate::text as quick_estimate, p.net_tax::text as net_tax, p.notes,
+         p.quick_remittance::text as quick_remittance, p.quick_estimate::text as quick_estimate, p.net_tax::text as net_tax, p.notes, p.snapshot, p.rule_versions,
          coalesce((select sum(y.amount) from public.gst_hst_payments y where y.corporation_id = p.corporation_id and y.period_id = p.id and y.kind in ('remittance')), 0)::text as remitted,
          coalesce((select sum(y.amount) from public.gst_hst_payments y where y.corporation_id = p.corporation_id and y.period_id = p.id and y.kind = 'refund_received'), 0)::text as refunded,
          case when p.status = 'open' then 'not_filed'
@@ -588,13 +630,14 @@ begin
     where pg_get_userbyid(p.proowner) = 'postgres' and (
       (n.nspname = 'workflow' and p.proname in ('gst_hst_worksheet_data', 'gst_hst_period_lines', 'gst_hst_threshold_data', 'generate_gst_hst_periods',
          'file_gst_hst_period', 'record_gst_hst_payment'))
-      or (n.nspname = 'private' and p.proname in ('gst_period_bounds', 'ensure_gst_period', 'reporting_period_for'))
+      or (n.nspname = 'private' and p.proname in ('gst_period_bounds', 'ensure_gst_period', 'reporting_period_for', 'reconcile_gst_periods'))
       or (n.nspname = 'ledger' and p.proname in ('stamp_gst_period', 'gst_hst_figures', 'verify_gst_hst_period', 'verify_gst_hst_payment')))
   loop
     execute format('alter function %s owner to nl_workflow', r.sig);
   end loop;
 end $$;
 set role nl_workflow;
+grant execute on function private.reconcile_gst_periods() to postgres;
 grant execute on function ledger.stamp_gst_period(), private.gst_period_bounds(uuid, date), private.ensure_gst_period(uuid, date),
   private.reporting_period_for(uuid, date), ledger.gst_hst_figures(uuid, uuid) to postgres;
 reset role;

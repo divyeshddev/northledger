@@ -190,8 +190,6 @@ select is(pg_temp.bal(tests.corp('P5'), 'gst_net_payable'), -71.50, 'the payable
 select tests.login_as_service();
 select throws_ok($$select workflow.record_gst_hst_payment(tests.u('dave'), tests.corp('P5'), (select id from f1), 'remittance', (select q3 + 1 from qs), md5('p5b1')::uuid, 10.00, 'x', md5('pay-dave')::uuid,
   jsonb_build_array(jsonb_build_object('system_key', 'gst_net_payable', 'debit', 10.00), jsonb_build_object('system_key', 'bank:' || md5('p5b1')::uuid, 'credit', 10.00)))$$, '42501', null, 'a Bookkeeper cannot record a GST/HST payment');
-select throws_ok($$select workflow.record_gst_hst_payment(tests.u('alice'), tests.corp('P5'), (select id from f1), 'remittance', (select q3 + 1 from qs), md5('p5b1')::uuid, 26.01, 'x', md5('pay-over')::uuid,
-  jsonb_build_array(jsonb_build_object('system_key', 'gst_net_payable', 'debit', 26.01), jsonb_build_object('system_key', 'bank:' || md5('p5b1')::uuid, 'credit', 26.01)))$$, '22023', null, 'a remittance larger than the outstanding amount is refused');
 select throws_ok($$select workflow.record_gst_hst_payment(tests.u('alice'), tests.corp('P5'), (select id from f1), 'refund_received', (select q3 + 1 from qs), md5('p5b1')::uuid, 5.00, 'x', md5('pay-refund')::uuid,
   jsonb_build_array(jsonb_build_object('system_key', 'bank:' || md5('p5b1')::uuid, 'debit', 5.00), jsonb_build_object('system_key', 'gst_net_payable', 'credit', 5.00)))$$, '22023', null, 'a return that owes money has no refund to receive');
 select throws_ok($$select workflow.record_gst_hst_payment(tests.u('alice'), tests.corp('P5'), pg_temp.period_of(tests.corp('P5'), (select q3 from qs)), 'remittance', current_date, md5('p5b1')::uuid, 5.00, 'x', md5('pay-open')::uuid,
@@ -243,8 +241,6 @@ select is(pg_temp.bal(tests.corp('N1'), 'gst_net_payable'), 13.00, 'the refund i
 select tests.login_as_service();
 select throws_ok($$select workflow.record_gst_hst_payment(tests.u('alice'), tests.corp('N1'), (select id from nf2), 'remittance', current_date, md5('n1b')::uuid, 5.00, 'x', md5('n-remit')::uuid,
   jsonb_build_array(jsonb_build_object('system_key', 'gst_net_payable', 'debit', 5.00), jsonb_build_object('system_key', 'bank:' || md5('n1b')::uuid, 'credit', 5.00)))$$, '22023', null, 'a refund return has nothing to remit');
-select throws_ok($$select workflow.record_gst_hst_payment(tests.u('alice'), tests.corp('N1'), (select id from nf2), 'refund_received', current_date, md5('n1b')::uuid, 13.01, 'x', md5('n-over')::uuid,
-  jsonb_build_array(jsonb_build_object('system_key', 'bank:' || md5('n1b')::uuid, 'debit', 13.01), jsonb_build_object('system_key', 'gst_net_payable', 'credit', 13.01)))$$, '22023', null, 'a refund larger than the one due is refused');
 select lives_ok($$select workflow.record_gst_hst_payment(tests.u('alice'), tests.corp('N1'), (select id from nf2), 'refund_received', current_date, md5('n1b')::uuid, 13.00, 'x', md5('n-ok')::uuid,
   jsonb_build_array(jsonb_build_object('system_key', 'bank:' || md5('n1b')::uuid, 'debit', 13.00), jsonb_build_object('system_key', 'gst_net_payable', 'credit', 13.00)))$$, 'the refund is recorded when it arrives');
 select tests.logout();
@@ -272,6 +268,54 @@ select is(pg_temp.bal(tests.corp('Q1'), 'quick_method_income'), -42.00, 'R13 Qui
 select is(pg_temp.bal(tests.corp('Q1'), 'gst_net_payable'), -88.00, 'R13 Quick Method: the remittance entered is what is owed');
 select is((select net_tax from public.gst_hst_periods where id = (select id from qf)), 88.00, 'the period records the entered remittance as net tax');
 select is((select sum(debit) - sum(credit) from ledger.trial_balance where corporation_id = tests.corp('Q1')), 0.00, 'the Quick Method books balance');
+
+
+-- a payment of a balance from before NorthLedger is not mislabelled as an instalment, and is not tied to a return
+select tests.login_as_service();
+select throws_ok($$select workflow.record_gst_hst_payment(tests.u('alice'), tests.corp('Q1'), (select id from qf), 'prior_balance', (select fy + 101 from qq), md5('q1b')::uuid, 10.00, 'x', md5('pb-bad')::uuid,
+  jsonb_build_array(jsonb_build_object('system_key', 'gst_net_payable', 'debit', 10.00), jsonb_build_object('system_key', 'bank:' || md5('q1b')::uuid, 'credit', 10.00)))$$, '22023', null, 'a prior-balance payment is not tied to a return');
+select lives_ok($$select workflow.record_gst_hst_payment(tests.u('alice'), tests.corp('Q1'), null, 'prior_balance', (select fy + 101 from qq), md5('q1b')::uuid, 10.00, 'opening balance', md5('pb')::uuid,
+  jsonb_build_array(jsonb_build_object('system_key', 'gst_net_payable', 'debit', 10.00), jsonb_build_object('system_key', 'bank:' || md5('q1b')::uuid, 'credit', 10.00)))$$, 'a balance from before NorthLedger can be paid');
+select lives_ok($$select workflow.record_gst_hst_payment(tests.u('alice'), tests.corp('Q1'), (select id from qf), 'remittance', (select fy + 101 from qq), md5('q1b')::uuid, 90.00, 'actual return', md5('pb-over')::uuid,
+  jsonb_build_array(jsonb_build_object('system_key', 'gst_net_payable', 'debit', 90.00), jsonb_build_object('system_key', 'bank:' || md5('q1b')::uuid, 'credit', 90.00)))$$, 'a payment above the recorded net tax is allowed (the API warns); the filed return can differ');
+select tests.logout();
+select is(pg_temp.bal(tests.corp('Q1'), 'gst_net_payable'), 12.00, 'the excess stays on the payable account as a debit for the accountant (88.00 owed, 100.00 paid)');
+
+-- ── 7b. Quick Method columns by province and date (Nova Scotia changed on 2025-04-01) ─────────────────────────────────────
+select is((select rate_column::int from ref.quick_method_columns where jurisdiction = 'NS' and date '2025-03-31' between effective_from and coalesce(effective_to, date '9999-12-31')), 4, 'Nova Scotia is in the HST 15% column until 2025-03-31');
+select is((select rate_column::int from ref.quick_method_columns where jurisdiction = 'NS' and date '2025-04-01' between effective_from and coalesce(effective_to, date '9999-12-31')), 3, 'Nova Scotia is in the HST 14% column from 2025-04-01');
+select is((select rate_column::int from ref.quick_method_columns where jurisdiction = 'ON' and date '2026-05-01' between effective_from and coalesce(effective_to, date '9999-12-31')), 2, 'Ontario is in the HST 13% column');
+select is((select rate_column::int from ref.quick_method_columns where jurisdiction = 'AB' and date '2026-05-01' between effective_from and coalesce(effective_to, date '9999-12-31')), 1, 'Alberta is in the GST 5% column');
+select is((select count(*)::int from ref.quick_method_columns where jurisdiction = 'BC' and date '2011-01-01' between effective_from and coalesce(effective_to, date '9999-12-31')), 0, 'British Columbia has no column while it was an HST province (the page lists none)');
+select is((select remittance_percent from ref.quick_method_rates where rate_column = 4 and applicable_rate = 15), 10.0000, 'column 4 at 15% = 10.0');
+select is((select count(*)::int from ref.quick_method_rates), 16, 'the services table has 4 columns x 4 rates');
+select is((select count(*)::int from ref.quick_method_rates where verification_status = 'verified'), 0, 'no Quick Method rate is marked verified: they were read through a fetch helper');
+
+-- ── 7c. a change of registration re-cuts empty open periods and refuses to move one with activity ─────────────────────────
+insert into public.corporations (id, workspace_id, legal_name, fiscal_year_end_month, fiscal_year_end_day) values (tests.corp('RC'), tests.ws('A'), 'Recut', 12, 31);
+insert into public.corporation_gst_registrations (workspace_id, corporation_id, registered, gst_hst_number, filing_frequency, effective_from)
+  values (tests.ws('A'), tests.corp('RC'), true, '123456789RT0001', 'quarterly', date '2020-01-01');
+select tests.login_as_service();
+select workflow.generate_gst_hst_periods(tests.u('alice'), tests.corp('RC'), current_date);
+select tests.logout();
+create temp table rc_before as select count(*)::int n from public.gst_hst_periods where corporation_id = tests.corp('RC') and frequency = 'quarterly';
+select ok((select n from rc_before) > 0, 'quarterly periods exist for the corporation');
+update public.corporation_gst_registrations set filing_frequency = 'monthly' where corporation_id = tests.corp('RC');
+set constraints corporation_gst_registrations_reconcile immediate;
+set constraints corporation_gst_registrations_reconcile deferred;
+select is((select count(*)::int from public.gst_hst_periods where corporation_id = tests.corp('RC') and frequency = 'quarterly' and status = 'open'), 0, 'changing the frequency removed the empty open quarterly periods');
+select is((select frequency from private.gst_period_bounds(tests.corp('RC'), date '2026-05-10')), 'monthly', 'new periods follow the new frequency');
+update public.corporation_gst_registrations set filing_frequency = 'quarterly' where corporation_id = tests.corp('RC');
+set constraints corporation_gst_registrations_reconcile immediate;
+set constraints corporation_gst_registrations_reconcile deferred;
+insert into public.clients (id, corporation_id, name, province_for_tax) values (md5('rcc')::uuid, tests.corp('RC'), 'Client', 'ON');
+select tests.login_as_service();
+select pg_temp.new_invoice(tests.corp('RC'), md5('rcc')::uuid, (date_trunc('month', current_date))::date + 2, 100.00, md5('rci')::uuid);
+select tests.logout();
+update public.corporation_gst_registrations set filing_frequency = 'monthly' where corporation_id = tests.corp('RC');
+select throws_ok($$set constraints corporation_gst_registrations_reconcile immediate$$, '22023', null, 'a period with recorded activity cannot be re-cut by a change of registration');
+set constraints corporation_gst_registrations_reconcile deferred;
+update public.corporation_gst_registrations set filing_frequency = 'quarterly' where corporation_id = tests.corp('RC');
 
 -- ── 8. tenants and roles on the tables ───────────────────────────────────────────────────────────────────────────────────
 select tests.login_as(tests.u('erin'));
