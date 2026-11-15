@@ -153,7 +153,7 @@ function InvoiceView({
   const [issueDate, setIssueDate] = React.useState(inv.issueDate);
   const [dialog, setDialog] = React.useState<'pay' | 'void' | 'credit' | 'writeoff' | null>(null);
   const api = { reload };
-  const [writeOffRequestId] = React.useState(newId);
+  const [writeOffRequestId, setWriteOffRequestId] = React.useState(newId);
 
   if (!corp) return null;
   const canWrite = corp.can('invoice.write');
@@ -327,6 +327,7 @@ function InvoiceView({
                   variant="outline"
                   onClick={() => {
                     action.reset();
+                    setWriteOffRequestId(newId());
                     setDialog('writeoff');
                   }}
                 >

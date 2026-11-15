@@ -86,7 +86,6 @@ import {
   GET as listTrips,
   POST as createTrip,
 } from '@/app/api/v1/corporations/[corporationId]/mileage/route';
-import { DELETE as deleteTrip } from '@/app/api/v1/corporations/[corporationId]/mileage/[logId]/route';
 import { POST as reimburse } from '@/app/api/v1/corporations/[corporationId]/mileage/reimburse/route';
 import { POST as bulkCategorize } from '@/app/api/v1/corporations/[corporationId]/expenses/categorize/route';
 import { POST as recurringDrafts } from '@/app/api/v1/corporations/[corporationId]/invoices/recurring/route';

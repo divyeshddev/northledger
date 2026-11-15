@@ -181,9 +181,16 @@ test('receipts: void a payment, refund an unapplied one, write off the rest of t
     .click();
   await page.getByRole('button', { name: 'Write off' }).click();
   const wo = page.getByRole('dialog');
-  await wo.getByLabel('Reason *').fill('Client closed the business');
+  await wo.getByLabel('Amount to write off *').fill('10.00');
+  await wo.getByLabel('Reason *').fill('Client disputes part of it');
   await wo.getByRole('button', { name: 'Write off' }).click();
-  await expect(page.getByText(/flagged for your accountant to review/)).toBeVisible();
+  await expect(page.getByText(/flagged for your accountant to review/).first()).toBeVisible();
+  // a second write-off on the same screen is a new request, not a replay of the first
+  await page.getByRole('button', { name: 'Write off' }).click();
+  const wo2 = page.getByRole('dialog');
+  await wo2.getByLabel('Reason *').fill('Client closed the business');
+  await wo2.getByRole('button', { name: 'Write off' }).click();
+  await expect(page.getByText(/flagged for your accountant to review/).first()).toBeVisible();
   await expect(page.getByText('Written off').first()).toBeVisible();
   await axe(page, 'invoice written off');
 });

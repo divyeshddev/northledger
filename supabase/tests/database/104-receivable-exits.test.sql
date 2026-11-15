@@ -169,6 +169,39 @@ select throws_ok($$select pg_temp.refund(tests.u('alice'), jsonb_build_object('c
   'amount', '1.00', 'method', 'etransfer', 'client_request_id', md5('r-cn-none')::uuid))$$, '22023', null, 'nothing unapplied means nothing to refund');
 select tests.logout();
 
+-- a credit note on a PAID invoice is held as a customer credit; a partial refund of it succeeds and the reconciliation is non-zero
+select tests.login_as_service();
+create temp table ipd as select pg_temp.new_invoice(tests.corp('A1'), md5('c1')::uuid, pg_temp.d(0), 100.00, md5('ipd')::uuid) as id;   -- 113.00
+select tests.record_payment(tests.u('alice'), tests.corp('A1'), jsonb_build_object('client_id', md5('c1')::uuid, 'bank_account_id', md5('b1')::uuid,
+  'payment_date', pg_temp.d(0) + 1, 'amount', '113.00', 'method', 'cheque', 'client_request_id', md5('ppd')::uuid,
+  'allocations', jsonb_build_array(jsonb_build_object('invoice_id', (select id from ipd), 'amount', '113.00'))));
+create temp table cn2 as select workflow.save_credit_note_draft(tests.u('alice'), tests.corp('A1'), null, jsonb_build_object('invoice_id', (select id from ipd), 'issue_date', pg_temp.d(0) + 2,
+  'reason', 'Goodwill credit', 'subtotal', '50.00', 'tax_total', '6.50', 'total', '56.50', 'client_request_id', md5('cn2')::uuid,
+  'lines', jsonb_build_array(jsonb_build_object('description', 'Credit', 'quantity', '1', 'unit_price', '50.00', 'line_total', '50.00', 'tax_code', 'gst_hst', 'tax_rate', '13',
+    'tax_amount', '6.50')))) as id;
+select tests.issue_credit_note(tests.u('alice'), tests.corp('A1'), (select id from cn2));
+select tests.logout();
+select is((select unapplied from public.credit_note_unapplied where credit_note_id = (select id from cn2)), 56.50, 'a credit note on a paid invoice is held as 56.50 of customer credit');
+select tests.login_as_service();
+create temp table r2 as select pg_temp.refund(tests.u('alice'), jsonb_build_object('credit_note_id', (select id from cn2), 'bank_account_id', md5('b1')::uuid, 'refund_date', pg_temp.d(0) + 3,
+  'amount', '20.00', 'method', 'etransfer', 'client_request_id', md5('r2')::uuid)) as id;
+select throws_ok($$select pg_temp.refund(tests.u('alice'), jsonb_build_object('credit_note_id', (select id from cn2), 'bank_account_id', md5('b1')::uuid, 'refund_date', pg_temp.d(0) + 3,
+  'amount', '36.51', 'method', 'etransfer', 'client_request_id', md5('r2-over')::uuid))$$, '22023', null, 'a credit-note refund larger than what is held is refused');
+select tests.logout();
+select is((select unapplied from public.credit_note_unapplied where credit_note_id = (select id from cn2)), 36.50, 'the refund lowered the held credit to 36.50');
+select is(pg_temp.bal(tests.corp('A1'), 'customer_credits'), -36.50, 'RECONCILIATION (non-zero): customer credits in the ledger equal the sub-ledger after a credit-note refund');
+
+-- a credit note larger than the balance is refused once the invoice has a write-off
+select tests.login_as_service();
+create temp table iwc as select pg_temp.new_invoice(tests.corp('A1'), md5('c1')::uuid, pg_temp.d(0), 100.00, md5('iwc')::uuid) as id;
+select pg_temp.write_off(tests.u('alice'), (select id from iwc), 100.00, pg_temp.d(0) + 3, md5('w-iwc')::uuid);   -- balance now 13.00
+create temp table cn3 as select workflow.save_credit_note_draft(tests.u('alice'), tests.corp('A1'), null, jsonb_build_object('invoice_id', (select id from iwc), 'issue_date', pg_temp.d(0) + 4,
+  'reason', 'Too large', 'subtotal', '50.00', 'tax_total', '6.50', 'total', '56.50', 'client_request_id', md5('cn3')::uuid,
+  'lines', jsonb_build_array(jsonb_build_object('description', 'Credit', 'quantity', '1', 'unit_price', '50.00', 'line_total', '50.00', 'tax_code', 'gst_hst', 'tax_rate', '13',
+    'tax_amount', '6.50')))) as id;
+select throws_ok($$select tests.issue_credit_note(tests.u('alice'), tests.corp('A1'), (select id from cn3))$$, '22023', null, 'a credit note larger than the balance is refused when the invoice has a write-off');
+select tests.logout();
+
 select is(pg_temp.bal(tests.corp('A1'), 'customer_credits'), -(select coalesce(sum(unapplied), 0) from public.credit_note_unapplied where corporation_id = tests.corp('A1')),
   'RECONCILIATION: customer credits in the ledger equal the credit-note sub-ledger');
 select is((select sum(debit) - sum(credit) from ledger.trial_balance where corporation_id = tests.corp('A1')), 0.00, 'the trial balance sums to zero at the end');
