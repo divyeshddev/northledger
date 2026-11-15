@@ -207,9 +207,7 @@ function InvoiceView({
         method: v.method,
         reference: v.reference ?? '',
         clientRequestId: newId(),
-        allocations: [{ invoiceId, amount: Number(v.allocate) > 0 ? v.allocate : v.amount }].filter(
-          (a) => Number(a.amount) > 0,
-        ),
+        allocations: Number(v.allocate ?? '0') > 0 ? [{ invoiceId, amount: v.allocate! }] : [],
       }),
     );
     if (ok) {
@@ -351,6 +349,7 @@ function InvoiceView({
                     <TableCell>
                       <Input
                         aria-label={`Line ${i + 1} description`}
+                        className="min-w-56"
                         value={l.description}
                         onChange={(e) => patchLine(i, { description: e.target.value })}
                       />
@@ -359,7 +358,7 @@ function InvoiceView({
                       <Input
                         aria-label={`Line ${i + 1} quantity`}
                         inputMode="decimal"
-                        className="text-right"
+                        className="min-w-20 text-right"
                         value={l.quantity}
                         onChange={(e) => patchLine(i, { quantity: e.target.value })}
                         disabled={l.timeEntryIds.length > 0}
@@ -369,7 +368,7 @@ function InvoiceView({
                       <Input
                         aria-label={`Line ${i + 1} unit price`}
                         inputMode="decimal"
-                        className="text-right"
+                        className="min-w-28 text-right"
                         value={l.unitPrice}
                         onChange={(e) => patchLine(i, { unitPrice: e.target.value })}
                         disabled={l.timeEntryIds.length > 0}
@@ -451,6 +450,18 @@ function InvoiceView({
             </Button>
           </div>
         ) : null}
+        {draft && canWrite ? (
+          <div className="max-w-xs">
+            <TextField
+              name="issueDate"
+              label="Invoice date"
+              type="date"
+              value={issueDate}
+              onChange={(e) => setIssueDate(e.target.value)}
+              hint="The due date follows the client's payment terms."
+            />
+          </div>
+        ) : null}
         {draft ? (
           <div className="max-w-xl">
             <AreaField
@@ -470,7 +481,7 @@ function InvoiceView({
           <dd className="text-right">
             <Money value={inv.subtotal} />
           </dd>
-          <dt>GST/HST</dt>
+          <dt>GST/HST{inv.placeOfSupplyProvince ? ` (${inv.placeOfSupplyProvince})` : ''}</dt>
           <dd className="text-right">
             <Money value={inv.taxTotal} />
           </dd>
@@ -498,7 +509,9 @@ function InvoiceView({
         {draft ? (
           <p className="t-meta">
             Totals shown after Save are calculated by the server. The invoice number is assigned
-            when you issue it.
+            when you issue it. The GST/HST rate is the one recorded for the client&apos;s province
+            on the invoice date. It was read from the CRA website by a tool and has not been
+            confirmed by a person, so treat it as an estimate and confirm it with your accountant.
           </p>
         ) : null}
         {draft && canWrite ? (
