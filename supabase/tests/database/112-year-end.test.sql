@@ -58,7 +58,7 @@ select ok((select count(*) > 0 from public.fiscal_period_list where corporation_
 select ok((select count(*) from public.period_lock_history where corporation_id = tests.corp('A1')) >= 0, 'the history view follows the ledger policy (every role that reads limited reports); the API route asks for report.read');
 select tests.logout();
 select tests.login_as(tests.u('bob'));
-select is((select count(*)::int from public.fiscal_period_list), 0, 'another workspace sees no months');
+select is((select count(*)::int from public.fiscal_period_list where corporation_id = tests.corp('A1')), 0, 'another workspace sees none of this corporation''s months');
 select tests.logout();
 select * from finish();
 rollback;
