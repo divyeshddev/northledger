@@ -32,6 +32,10 @@ import type { Worksheet as WorksheetData } from '@northledger/domain/tax';
 import { useCorporation } from '../../use-corporation';
 import { PAYMENT_STATUS, type PeriodRow } from '../gst-hst';
 
+// The Quick Method table must fit a 375px phone without sideways scrolling: headers wrap and padding tightens.
+const QUICK_HEAD = 'whitespace-normal px-2 sm:px-3 sm:whitespace-nowrap align-bottom';
+const QUICK_CELL = 'px-2 sm:px-3 align-top';
+
 interface PeriodDetail {
   period: PeriodRow & {
     confirmationNumber: string | null;
@@ -345,43 +349,45 @@ export function Worksheet({ periodId }: { periodId: string }) {
                 <Table label="Quick Method estimate by tax rate">
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Supplies taxed at</TableHead>
-                      <TableHead className="text-right">Revenue including tax</TableHead>
-                      <TableHead className="text-right">Rate</TableHead>
-                      <TableHead className="text-right">Remittance</TableHead>
+                      <TableHead className={QUICK_HEAD}>Supplies taxed at</TableHead>
+                      <TableHead className={`${QUICK_HEAD} text-right`}>
+                        Revenue including tax
+                      </TableHead>
+                      <TableHead className={`${QUICK_HEAD} text-right`}>Rate</TableHead>
+                      <TableHead className={`${QUICK_HEAD} text-right`}>Remittance</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {w.quick.groups.map((g) => (
                       <TableRow key={g.taxCode}>
-                        <TableCell>
+                        <TableCell className={QUICK_CELL}>
                           {g.applicableRate}% ({g.taxCode.split(':')[1]})
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className={`${QUICK_CELL} text-right`}>
                           <Money value={g.taxIncludedBase} />
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className={`${QUICK_CELL} text-right`}>
                           {g.remittancePercent ? `${g.remittancePercent}%` : 'no rate on file'}
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className={`${QUICK_CELL} text-right`}>
                           {g.remittance ? <Money value={g.remittance} /> : ''}
                         </TableCell>
                       </TableRow>
                     ))}
                     <TableRow>
-                      <TableCell colSpan={3}>
+                      <TableCell colSpan={3} className={QUICK_CELL}>
                         Credit on the first part of this fiscal year’s revenue (on{' '}
                         <Money value={w.quick.creditBase} />)
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className={`${QUICK_CELL} text-right`}>
                         −<Money value={w.quick.credit} />
                       </TableCell>
                     </TableRow>
                     <TableRow>
-                      <TableCell colSpan={3} className="font-medium">
+                      <TableCell colSpan={3} className={`${QUICK_CELL} font-medium`}>
                         Estimated remittance before credits on capital purchases
                       </TableCell>
-                      <TableCell className="text-right font-medium">
+                      <TableCell className={`${QUICK_CELL} text-right font-medium`}>
                         {w.quick.estimatedRemittance ? (
                           <Money value={w.quick.estimatedRemittance} />
                         ) : (

@@ -1,5 +1,9 @@
 # NorthLedger — Status
 
+## Update 2026-11-16 — Phase 5 accepted; Phase 6 started
+
+**The owner accepted Phase 5 as a partial phase on 2026-11-16** (stated in the project thread; see D-117). The branch is merged to `main` through a pull request once CI is green on its final commit. **OQ-30 (CPA review) is still open and the Quick Method rates are still unvalidated: the estimate stays off (D-116).** Fixed since the hand-off below: the Quick Method table now fits a 375px phone (headers wrap, tighter padding); this was checked by typecheck and lint and the CI e2e (axe, both themes, phone and desktop), **not yet opened by eye in a browser**. A history of phases 1 to 5 is in `PHASE-HISTORY.md`. Phase 6 (reporting) is started on its own branch from `main`.
+
 ## Phase 5 — compensation and tax tracking: BUILT, not CPA-validated, not complete (see Not built)
 
 **Updated:** 2026-11-15 · **Branch:** `phase-5-compensation-tax`, cut from `phase-4-invoicing` (`b13e029`). **It sits on the unmerged 2b, 3 and 4 branches. Nothing was merged and no pull request was opened.** · **Stop gate 4 respected:** no Supabase cloud project, Vercel project, domain or paid resource was created; nothing ran against a hosted project. · **CI (before the flag commit):** GitHub Actions run 43738879179 on `0d99a55`: `database`, `verify` and `e2e` all success. (An earlier run, 43737620375, failed `database` on one integration test that expected the Quick Method limit advisory for a regular-method corporation; the rule changed in Review 21 and the test was corrected; the runs between were cancelled by later pushes.) The flag commit has its own CI run, see the hand-off.
