@@ -20,7 +20,11 @@ export type NavIconName =
   | 'ledger'
   | 'adjust'
   | 'receipts'
-  | 'credits';
+  | 'credits'
+  | 'payroll'
+  | 'dividends'
+  | 'gst'
+  | 'periods';
 
 export interface NavItem {
   label: string;
@@ -47,6 +51,9 @@ export interface NavAccess {
   canReadMileage: boolean;
   canAdjust: boolean;
   canReadAccounting: boolean;
+  canReadPayroll: boolean;
+  canReadDividends: boolean;
+  canReadGst: boolean;
 }
 
 export function buildAppNavigation(access: NavAccess): NavGroup[] {
@@ -86,6 +93,21 @@ export function buildAppNavigation(access: NavAccess): NavGroup[] {
         ...(access.canReadShareholderLoan
           ? [{ label: 'Shareholder loan', href: '/shareholder-loan', icon: 'loan' as const }]
           : []),
+      ],
+    },
+    {
+      label: 'Compensation and tax',
+      items: [
+        ...(access.canReadPayroll
+          ? [{ label: 'Payroll', href: '/payroll', icon: 'payroll' as const }]
+          : []),
+        ...(access.canReadDividends
+          ? [{ label: 'Dividends', href: '/dividends', icon: 'dividends' as const }]
+          : []),
+        ...(access.canReadGst
+          ? [{ label: 'GST/HST', href: '/gst-hst', icon: 'gst' as const }]
+          : []),
+        { label: 'Periods and year end', href: '/year-end', icon: 'periods' as const },
       ],
     },
     {

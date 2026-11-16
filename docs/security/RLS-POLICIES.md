@@ -146,3 +146,20 @@ Migrations `20261117100000` to `…100600` (never edit 1 to 15). **Every table i
 Write capabilities used by the workflows: `invoice.write` (drafts, issue, sent, payments, other income), `invoice.void` (void, credit notes), `expense.write`, `expense.review` (Accountant), `bank_account.write` (transfers), `shareholder_loan.write`, `corporation.operational_settings` (accounts, numbering), `opening_balance.write`, `journal.adjust`. The API handlers check the same capability, then call the workflow with the verified user as the actor.
 
 Guards: draft and posted rows are frozen even for `nl_workflow` except the listed moves; every workflow transaction row is frozen once it has its `entry_id` (`private.freeze_posted_row`); period guards on every dated table; the Data API guard test (`010-catalog`) and the dated-source registry cover the new tables. Tests: `100-invoicing`, `101-expenses`, `102-financial-rls` (as `authenticated` users, including another workspace and a Viewer), plus 20 handler tests with concurrency in `financial.integration.test.ts`.
+
+## 11. Compensation and tax (Phase 5)
+
+Every new table is `workflow_only` (no user session can write; `guard_workflow_only`), has RLS enabled and forced, a read policy through `private.corporations_with(<capability>)` and an `nl_workflow` policy:
+
+| Table | Read capability | Notes |
+|---|---|---|
+| `employees`, `payroll_profiles`, `payroll_runs`, `payroll_run_items`, `payroll_remittances` | `payroll.read` (Owner, Admin, Bookkeeper, Accountant) | A Viewer sees nothing. No SIN column exists. Items freeze once a run is approved. |
+| `dividend_distributions` | `dividend.read` (same roles) | Writes need `dividend.write` (Owner, Admin): an Accountant cannot declare. |
+| `gst_hst_periods`, `gst_hst_payments` | `gst.read` (all roles including Viewer) | Filing and payments need `gst.file` (Owner, Admin, Accountant). A filed period never changes (trigger). Only the registration reconciliation (as `nl_workflow`) may delete an empty OPEN period. |
+| `ref.gst_hst_rules`, `ref.quick_method_columns`, `ref.quick_method_rates`, `ref.remittance_due_rules`, `ref.payroll_reference_values` | everyone (global reference) | Written by migrations only. Exposed through `*_lookup` views. |
+
+Views (`security_invoker`): `gst_hst_period_overview`, `payroll_run_totals`, `payroll_ytd`, `fiscal_period_list`, `period_lock_history`, the `*_lookup` views. The two ledger-backed views follow the ledger policies (every role that reads limited reports); the history route asks for `report.read`.
+
+Workflow functions (all `service_role` only, owner `nl_workflow`, actor re-verified in SQL): writes use `private.workflow_gate` with a write capability; ledger-built reads (`gst_hst_worksheet_data`, `gst_hst_period_lines`, `gst_hst_threshold_data`, `advisory_facts`, `year_end_checklist`) use `private.read_gate`, which checks the read capability from membership and answers "not found" otherwise (D-111). The routes check the capability first (403), then the database checks again.
+
+Proven by: `110-gst-hst`, `111-payroll-dividends`, `112-year-end` (roles for every function, another workspace, direct DML refused, locked months) and `compensation.integration.test.ts` (every handler against another workspace, role matrix).

@@ -10,7 +10,9 @@
     "./dates": "./src/dates/index.ts",
     "./permissions": "./src/permissions/index.ts",
     "./business": "./src/business/index.ts",
-    "./accounting": "./src/accounting/index.ts"
+    "./accounting": "./src/accounting/index.ts",
+    "./tax": "./src/tax/index.ts",
+    "./compensation": "./src/compensation/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

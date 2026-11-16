@@ -53,3 +53,16 @@ Known limits of the ledger as built. Each one is either a deliberate scope cut, 
 31. **No refund, payment void, write-off or generic reversal of an adjustment** exists; the correction is a credit note, a new adjustment or a void (void is refused once money or a credit is against the document).
 32. **Account-code ranges are finite** (90 bank accounts, 30 cards, 90 shareholders per corporation); the next account fails with a plain message.
 33. **Hosted Supabase is still unverified** for the new function ownership and grants (stop gate 4; D-82 applies).
+
+## Added in Phase 5
+
+30. **`gst_hst_period_id` is now stamped** (item 28 is resolved): a trigger on `ledger.journal_lines` (the only writer of the column) with a composite foreign key to `gst_hst_periods`. Lines posted before the migration are unstamped and fall back to the period that contains their date. The trigger creates period rows as a side effect of a posting (an unregistered corporation gets none).
+31. **A filed period cannot be amended** (D-108): a correction goes in the next open period and is counted on that worksheet as a late correction. There is no amended-return workflow. The recorded net tax is what NorthLedger posted; if the filed return differs, the difference is an adjusting entry by an accountant.
+32. **Quick Method R is entered, not recomputed in SQL** (D-109): the verifier checks identities against the stored remittance, not the rates.
+33. **The payroll entry date is the payment date**, not the end of the pay period: wages earned in one fiscal year and paid in the next fall in the next one. A CPA question.
+34. **Payroll and dividend reversals** reverse whole entries; there is no partial reversal and no amended run.
+35. **Nothing here has run against a hosted Supabase project** (stop gate 4): the new `nl_workflow` ownership of functions, `private.read_gate` owned by `nl_definer`, and the trigger on a ledger table rely on the same role setup as D-82.
+36. **The year-end checklist cannot see** bank reconciliation, prepaid expenses, open foreign-currency balances (not built); it counts uncreated GST/HST periods by walking the registration bounds day by day for the year.
+37. **An opening GST/HST payable or receivable has no exit** other than a payment of kind `prior_balance` (payable) or a refund return (receivable): filings exclude opening entries.
+38. **Reversing a payroll run after its remittance** leaves the CRA payroll accounts overpaid (a debit). The reverse dialog says so; nothing else flags it.
+

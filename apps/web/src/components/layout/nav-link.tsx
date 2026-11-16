@@ -4,6 +4,10 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   Banknote,
+  CalendarCheck,
+  Percent,
+  Coins,
+  UserRoundCog,
   BookOpen,
   Briefcase,
   Building2,
@@ -51,6 +55,10 @@ const ICONS: Record<NavIconName, LucideIcon> = {
   adjust: PencilLine,
   receipts: Banknote,
   credits: FileMinus,
+  payroll: UserRoundCog,
+  dividends: Coins,
+  gst: Percent,
+  periods: CalendarCheck,
 };
 
 export function NavLink({

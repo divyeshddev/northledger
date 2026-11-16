@@ -224,9 +224,11 @@ export function AppShell({
           role="status"
           className="border-b border-border bg-warning-soft px-4 py-2 text-sm text-warning-soft-foreground md:px-8"
         >
-          Invoices, payments, expenses, mileage and the shareholder loan are real in this version
-          and post to the ledger. Reports, the dashboard figures, payroll and tax returns are not
-          built yet, and tax figures are estimates to confirm with your accountant.
+          Invoices, payments, expenses, mileage, the shareholder loan, payroll records, dividends
+          and GST/HST returns are real in this version and post to the ledger. Reports and the
+          dashboard figures are not built yet. Payroll amounts are entered by you, not calculated,
+          and tax figures are estimates that no CPA has validated: confirm them with your
+          accountant.
         </div>
 
         <main id="main" tabIndex={-1} className="flex-1 px-4 py-8 outline-none md:px-8">

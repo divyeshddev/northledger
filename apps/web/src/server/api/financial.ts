@@ -10,6 +10,7 @@ import {
   splitExpense,
   type DocumentLineInput,
 } from '@northledger/domain/accounting';
+import { pickRate } from '@northledger/domain/tax';
 import { Money } from '@northledger/domain/money';
 import type { ExpenseInput, InvoiceDraftInput } from '@northledger/validation';
 
@@ -29,15 +30,30 @@ export async function taxContext(ctx: TenantContext, province: string | null, da
     const rows = await dbCall(
       ctx.supabase
         .from('tax_rate_lookup' as never)
-        .select('value::text, effective_from, effective_to')
+        .select('scope, value::text, effective_from, effective_to')
         .eq('rule', 'gst_hst')
         .eq('scope', province)
         .lte('effective_from', date),
     );
-    const hit = ((rows ?? []) as unknown as { value: string; effective_to: string | null }[]).find(
-      (r) => !r.effective_to || r.effective_to >= date,
+    // the ONE effective-dated lookup (packages/domain pickRate), also covered by its own unit tests
+    const hit = pickRate(
+      (
+        (rows ?? []) as unknown as {
+          scope: string;
+          value: string;
+          effective_from: string;
+          effective_to: string | null;
+        }[]
+      ).map((r) => ({
+        scope: r.scope,
+        value: r.value,
+        effectiveFrom: r.effective_from,
+        effectiveTo: r.effective_to,
+      })),
+      province,
+      date,
     );
-    rate = hit ? String(hit.value).replace(/\.?0+$/, '') : null;
+    rate = hit ? String(hit).replace(/\.?0+$/, '') : null;
   }
   return { registered, rate };
 }
