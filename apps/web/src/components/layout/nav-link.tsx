@@ -15,6 +15,7 @@ import {
   HandCoins,
   Car,
   FileMinus,
+  FileSpreadsheet,
   Receipt,
   ReceiptText,
   FileText,
@@ -59,6 +60,7 @@ const ICONS: Record<NavIconName, LucideIcon> = {
   dividends: Coins,
   gst: Percent,
   periods: CalendarCheck,
+  reports: FileSpreadsheet,
 };
 
 export function NavLink({

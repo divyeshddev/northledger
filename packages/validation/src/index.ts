@@ -4,3 +4,4 @@ export * from './tenancy';
 export * from './business';
 export * from './financial';
 export * from './compensation';
+export * from './reporting';

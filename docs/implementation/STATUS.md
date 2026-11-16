@@ -1,5 +1,30 @@
 # NorthLedger — Status
 
+## Phase 6 — reporting and dashboard: FIRST SLICE BUILT, not complete (see Not built)
+
+**Updated:** 2026-11-16 · **Branch:** `phase-6-reporting`, cut from `main` after Phase 5 was merged (PR 6). **CI:** see the pull request; nothing below is claimed as passing in CI until the run is green. **No Docker on the machine that built this slice:** the pgTAP file (113), the handler integration tests and the e2e axe pass over `/reports` were **not run locally**; they run for the first time in CI. Local evidence: format, typecheck, lint, unit tests (domain 194 incl. 14 new reporting tests) and the production build pass.
+
+### What exists
+- **One reporting module** (`packages/domain/src/reporting`): `buildTrialBalance`, `buildProfitAndLoss`, `buildBalanceSheet`, `buildAging`, `buildDashboard`, `reportToCsv`. They take account rows from one SQL read and nothing else; the dashboard calls the same builders as the reports, and the screens only format what they receive.
+- **SQL** (migration `20261120100000`): `workflow.report_balances` (one query: opening, movement, profit-and-loss movement with closing entries excluded, closing, per account), `workflow.report_general_ledger` (lines with source, capped at 2,000 and says so), `workflow.log_report_export` (audit record, needs `export.create`). All read-only, actor re-verified in SQL (`report.read`).
+- **API:** `GET /api/v1/corporations/{id}/reports/{dashboard|trial-balance|profit-and-loss|balance-sheet|general-ledger|ar-aging}?from&to[&accountId][&format=csv]`. CSV carries corporation, period, basis, currency, generation time and notes; spreadsheet-formula text is neutralised; every CSV is audited before it is produced.
+- **Screens:** `/reports` (fiscal-year and date selectors, five reports, Download CSV for roles with `export.create`) and a real dashboard (revenue, expenses, net income, bank balances per the books, receivables and overdue, shareholder loan, deterministic insights: overdue invoices, shareholder owes the corporation, books out of balance). An empty corporation shows an empty state, no sample numbers.
+- **Tests added:** domain (scripted dataset with known answers: trial balance, P&L, balance sheet, equity movement, closed year, aging boundaries, dashboard equals reports, CSV); pgTAP 113 (balances tie, windows, GL drill-down, role and tenant checks, audited export); handler integration `reports.integration.test.ts` (consistency across reports and dashboard, roles, tenants, validation, CSV and audit).
+
+### Not built, stated plainly
+Income by client, contract, month and year; expenses by category, supplier, month, receipt status and tax treatment; compensation report; shareholder loan, vehicle and mileage, GST/HST-by-period and capital asset register reports (their data screens exist elsewhere); cash basis (gated on CPA validation, D-34); charts; period-over-period comparison; unbilled time and contracts-near-expiry and upcoming-filings insights; **the year-end accountant package, the PDF pack and the receipt index**; a realistic-volume performance test and any new indexes or materialised summaries (only the existing `journal_lines_account_date_idx` is used); aging **as of a past date** (it uses today's invoice balances and says so). Net-income-versus-retained-earnings is tested on the scripted dataset and in the handler test, not on a multi-year volume.
+
+### Known defects and unverified
+- **Fable did not review** the reporting views or the consistency tests (CLAUDE.md §5): no advisor was available in this session. Treat the SQL and the consistency logic as unreviewed by the advisor.
+- The new screens were **not opened in a browser** (no local stack): layout at phone width, light and dark, and the charts-free dashboard cards are untested by eye.
+- The balance sheet shows "earnings of years not yet closed" as one line; the retained-earnings account is not split into prior years.
+- No CPA has validated any report; all are recordkeeping outputs.
+
+### Next step
+Owner: review the first slice, then decide the order for the rest (year-end package and PDF pack first is recommended). Do not treat Phase 6 as complete.
+
+---
+
 ## Update 2026-11-16 — Phase 5 accepted; Phase 6 started
 
 **The owner accepted Phase 5 as a partial phase on 2026-11-16** (stated in the project thread; see D-117). The branch is merged to `main` through a pull request once CI is green on its final commit. **OQ-30 (CPA review) is still open and the Quick Method rates are still unvalidated: the estimate stays off (D-116).** Fixed since the hand-off below: the Quick Method table now fits a 375px phone (headers wrap, tighter padding); this was checked by typecheck and lint and the CI e2e (axe, both themes, phone and desktop), **not yet opened by eye in a browser**. A history of phases 1 to 5 is in `PHASE-HISTORY.md`. Phase 6 (reporting) is started on its own branch from `main`.

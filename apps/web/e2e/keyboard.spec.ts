@@ -117,6 +117,7 @@ test.describe('honest, working sign-in and navigation', () => {
       'Mileage',
       'Adjusting entry',
       'Shareholder loan',
+      'Reports',
       'Payroll',
       'Dividends',
       'GST/HST',
