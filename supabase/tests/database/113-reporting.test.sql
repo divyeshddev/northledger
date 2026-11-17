@@ -49,7 +49,9 @@ select throws_ok($$select workflow.report_general_ledger(tests.u('bob'), tests.c
 
 -- exports are audited and need export.create (a Viewer lacks it; so does anyone outside the workspace)
 select workflow.log_report_export(tests.u('alice'), tests.corp('A1'), 'trial-balance', current_date - 30, current_date, 'csv');
+reset role;
 select is((select count(*)::int from audit.audit_logs where action = 'report.exported' and corporation_id = tests.corp('A1') and entity_id = 'trial-balance'), 1, 'the export is in the audit log');
+select tests.login_as_service();
 select throws_ok($$select workflow.log_report_export(tests.u('erin'), tests.corp('A1'), 'trial-balance', current_date - 30, current_date, 'csv')$$, 'P0002', null, 'a Viewer cannot export');
 select throws_ok($$select workflow.log_report_export(tests.u('bob'), tests.corp('A1'), 'trial-balance', current_date - 30, current_date, 'csv')$$, 'P0002', null, 'another workspace cannot');
 select throws_ok($$select workflow.log_report_export(tests.u('alice'), tests.corp('A1'), 'Bad Name', current_date - 30, current_date, 'csv')$$, '22023', null, 'an unknown report name is refused');
