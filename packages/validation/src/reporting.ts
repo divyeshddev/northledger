@@ -18,6 +18,7 @@ export const REPORT_NAMES = [
   'balance-sheet',
   'general-ledger',
   'ar-aging',
+  'gifi-summary',
 ] as const;
 export const reportNameSchema = z.enum(REPORT_NAMES);
 export type ReportName = z.infer<typeof reportNameSchema>;

@@ -3,6 +3,7 @@ import {
   buildAging,
   buildBalanceSheet,
   buildDashboard,
+  buildGifiSummary,
   buildProfitAndLoss,
   buildTrialBalance,
   csvCell,
@@ -243,5 +244,25 @@ describe('CSV', () => {
     expect(csv).toContain('Currency,CAD');
     expect(csv).toContain(',Total,11695.00,11695.00');
     expect(csv.endsWith('\r\n')).toBe(true);
+  });
+  it('GIFI summary groups mapped accounts, signs them by statement, and lists unmapped ones separately', () => {
+    const rows = [
+      row('1010', 'Bank', 'asset', '300.00', { gifiCode: '1001', plNet: '0.00' }),
+      row('1011', 'Savings', 'asset', '200.00', { gifiCode: '1001', plNet: '0.00' }),
+      row('2100', 'Payable', 'liability', '-120.00', { gifiCode: '2620', plNet: '0.00' }),
+      row('4000', 'Revenue', 'revenue', '-900.00', { gifiCode: '8000', plNet: '-900.00' }),
+      row('6100', 'Software', 'expense', '150.00', { gifiCode: '8811', plNet: '150.00' }),
+      row('6200', 'Odd', 'expense', '10.00', { plNet: '10.00' }),
+    ];
+    const g = buildGifiSummary(rows);
+    expect(g.lines).toEqual([
+      { statement: 'balance-sheet', gifiCode: '1001', accounts: 2, amount: '500.00' },
+      { statement: 'balance-sheet', gifiCode: '2620', accounts: 1, amount: '120.00' },
+      { statement: 'income-statement', gifiCode: '8000', accounts: 1, amount: '900.00' },
+      { statement: 'income-statement', gifiCode: '8811', accounts: 1, amount: '150.00' },
+    ]);
+    expect(g.unmapped).toEqual([
+      { statement: 'income-statement', code: '6200', name: 'Odd', amount: '10.00' },
+    ]);
   });
 });

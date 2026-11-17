@@ -125,3 +125,74 @@ export function equityMovement(rows: BalanceRow[]): string {
   ).neg();
   return text(equity.plus(earningsClose).minus(earningsOpen));
 }
+
+// ── GIFI-mapped summary ─────────────────────────────────────────────────────────────────────────
+export interface GifiLine {
+  statement: 'balance-sheet' | 'income-statement';
+  gifiCode: string;
+  accounts: number;
+  amount: string;
+}
+export interface GifiSummary {
+  lines: GifiLine[];
+  /** Accounts with a non-zero figure and no GIFI code. They are listed, never folded into another line. */
+  unmapped: {
+    statement: 'balance-sheet' | 'income-statement';
+    code: string;
+    name: string;
+    amount: string;
+  }[];
+}
+/**
+ * Balance-sheet accounts use their closing balance (assets as debits, liabilities and equity as credits); profit-and-loss
+ * accounts use the window's movement with closing entries excluded (revenue as credits, expenses as debits). Earnings of years
+ * not yet closed are not an account and are not in this summary; the balance sheet shows them.
+ */
+export function buildGifiSummary(rows: BalanceRow[]): GifiSummary {
+  const parts = rows.map((r) => {
+    const income = r.accountType === 'revenue' || r.accountType === 'expense';
+    const statement = income ? ('income-statement' as const) : ('balance-sheet' as const);
+    const raw = net(income ? r.plNet : r.closingNet);
+    const amount = r.accountType === 'asset' || r.accountType === 'expense' ? raw : raw.neg();
+    return { r, statement, amount };
+  });
+  const groups = new Map<
+    string,
+    {
+      statement: GifiLine['statement'];
+      gifiCode: string;
+      accounts: number;
+      total: InstanceType<typeof Dec>;
+    }
+  >();
+  const unmapped: GifiSummary['unmapped'] = [];
+  for (const { r, statement, amount } of parts) {
+    if (amount.isZero()) continue;
+    if (!r.gifiCode) {
+      unmapped.push({ statement, code: r.code, name: r.name, amount: text(amount) });
+      continue;
+    }
+    const key = `${statement}:${r.gifiCode}`;
+    const g = groups.get(key) ?? {
+      statement,
+      gifiCode: r.gifiCode,
+      accounts: 0,
+      total: new Dec(0),
+    };
+    g.accounts += 1;
+    g.total = g.total.plus(amount);
+    groups.set(key, g);
+  }
+  const order = (a: string, b: string) => a.localeCompare(b);
+  return {
+    lines: [...groups.values()]
+      .sort((x, y) => order(x.statement, y.statement) || order(x.gifiCode, y.gifiCode))
+      .map((g) => ({
+        statement: g.statement,
+        gifiCode: g.gifiCode,
+        accounts: g.accounts,
+        amount: text(g.total),
+      })),
+    unmapped: unmapped.sort((x, y) => order(x.code, y.code)),
+  };
+}

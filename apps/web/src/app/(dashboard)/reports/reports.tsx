@@ -5,6 +5,7 @@ import { Download } from 'lucide-react';
 import type {
   AgingReport,
   BalanceSheet,
+  GifiSummary,
   ProfitAndLoss,
   StatementSection,
   TrialBalance,
@@ -50,7 +51,12 @@ interface GeneralLedger {
   }[];
 }
 type ReportKey =
-  'profit-and-loss' | 'balance-sheet' | 'trial-balance' | 'general-ledger' | 'ar-aging';
+  | 'profit-and-loss'
+  | 'balance-sheet'
+  | 'trial-balance'
+  | 'general-ledger'
+  | 'ar-aging'
+  | 'gifi-summary';
 
 const NOTE =
   'Accrual basis, Canadian dollars, from the posted ledger. A recordkeeping report: it is not a tax return and no CPA has validated it. Review it with your accountant.';
@@ -162,6 +168,7 @@ export function Reports() {
           <TabsTrigger value="trial-balance">Trial balance</TabsTrigger>
           <TabsTrigger value="general-ledger">General ledger</TabsTrigger>
           <TabsTrigger value="ar-aging">Receivables aging</TabsTrigger>
+          <TabsTrigger value="gifi-summary">GIFI summary</TabsTrigger>
         </TabsList>
         <TabsContent value={tab} className="flex flex-col gap-4 pt-4">
           {tab === 'general-ledger' ? (
@@ -211,6 +218,8 @@ function ReportBody({ tab, data }: { tab: ReportKey; data: unknown }) {
       return <GeneralLedgerView d={camel<GeneralLedger>(data)} />;
     case 'ar-aging':
       return <AgingView d={camel<AgingReport>(data)} />;
+    case 'gifi-summary':
+      return <GifiView d={camel<GifiSummary>(data)} />;
   }
 }
 
@@ -316,6 +325,59 @@ function BalanceSheetView({ d }: { d: BalanceSheet }) {
               <Money value={d.totalLiabilitiesAndEquity} />
             </TableCell>
           </TableRow>
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+function GifiView({ d }: { d: GifiSummary }) {
+  if (d.lines.length === 0 && d.unmapped.length === 0) return <Empty />;
+  const label = (st: string) => (st === 'balance-sheet' ? 'Balance sheet' : 'Income statement');
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-muted-foreground">
+        Accounts grouped by their GIFI code, as a worksheet for your accountant. It is not a filed
+        schedule. Earnings of years not yet closed appear on the balance sheet, not here.
+      </p>
+      {d.unmapped.length > 0 ? (
+        <Alert tone="warning">
+          {d.unmapped.length} account(s) with a balance have no GIFI code and are listed below, not
+          included in any line. Ask your accountant which code to use.
+        </Alert>
+      ) : null}
+      <Table label="GIFI summary">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Statement</TableHead>
+            <TableHead>GIFI code</TableHead>
+            <TableHead className="text-right">Accounts</TableHead>
+            <TableHead className="text-right">Amount</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {d.lines.map((l) => (
+            <TableRow key={`${l.statement}-${l.gifiCode}`}>
+              <TableCell>{label(l.statement)}</TableCell>
+              <TableCell className="num">{l.gifiCode}</TableCell>
+              <TableCell className="num text-right">{l.accounts}</TableCell>
+              <TableCell className="text-right">
+                <Money value={l.amount} />
+              </TableCell>
+            </TableRow>
+          ))}
+          {d.unmapped.map((u) => (
+            <TableRow key={`u-${u.code}`}>
+              <TableCell>{label(u.statement)}</TableCell>
+              <TableCell>No GIFI code</TableCell>
+              <TableCell>
+                {u.code} {u.name}
+              </TableCell>
+              <TableCell className="text-right">
+                <Money value={u.amount} />
+              </TableCell>
+            </TableRow>
+          ))}
         </TableBody>
       </Table>
     </div>

@@ -5,6 +5,7 @@ import {
   buildDashboard,
   buildProfitAndLoss,
   buildTrialBalance,
+  buildGifiSummary,
   reportToCsv,
   type AccountType,
   type BalanceRow,
@@ -171,6 +172,22 @@ export async function runReport(
     };
   }
   const rows = await loadBalances(ctx, q.from, q.to);
+  if (report === 'gifi-summary') {
+    const g = buildGifiSummary(rows);
+    return {
+      body: { ...head, ...g },
+      csv: () =>
+        reportToCsv(
+          'GIFI summary',
+          meta,
+          ['Statement', 'GIFI code', 'Accounts', 'Amount'],
+          [
+            ...g.lines.map((l) => [l.statement, l.gifiCode, String(l.accounts), l.amount]),
+            ...g.unmapped.map((u) => [u.statement, 'UNMAPPED', `${u.code} ${u.name}`, u.amount]),
+          ],
+        ),
+    };
+  }
   if (report === 'trial-balance') {
     const tb = buildTrialBalance(rows);
     return {
