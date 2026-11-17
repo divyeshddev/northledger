@@ -8,6 +8,7 @@ import { POST as createWorkspace } from '@/app/api/v1/workspaces/route';
 import { POST as createCorporation } from '@/app/api/v1/workspaces/[workspaceId]/corporations/route';
 import { POST as invite } from '@/app/api/v1/workspaces/[workspaceId]/invitations/route';
 import { POST as acceptInvitation } from '@/app/api/v1/invitations/accept/route';
+import { POST as setGstReg } from '@/app/api/v1/corporations/[corporationId]/gst-registrations/route';
 import { POST as createClient } from '@/app/api/v1/corporations/[corporationId]/clients/route';
 import { POST as createInvoice } from '@/app/api/v1/corporations/[corporationId]/invoices/route';
 import { POST as issueInvoice } from '@/app/api/v1/corporations/[corporationId]/invoices/[invoiceId]/issue/route';
@@ -64,6 +65,20 @@ beforeAll(async () => {
       ).status,
     ).toBe(200);
   }
+  expect(
+    (
+      await call(setGstReg, 'POST', '/x', {
+        token: alice.token,
+        params: { corporationId: corpA },
+        body: {
+          registered: true,
+          gstHstNumber: '123456789RT0001',
+          filingFrequency: 'quarterly',
+          effectiveFrom: '2020-01-01',
+        },
+      })
+    ).status,
+  ).toBe(201);
   const client = await call(createClient, 'POST', '/x', {
     token: alice.token,
     params: { corporationId: corpA },
@@ -81,7 +96,7 @@ beforeAll(async () => {
       ],
     },
   });
-  expect(inv.status).toBe(201);
+  expect(inv.status, JSON.stringify(inv.json)).toBe(201);
   expect(
     (
       await call(issueInvoice, 'POST', '/x', {
