@@ -21,6 +21,8 @@ export const GET = withTenant({ capability: 'report.read' }, async (request, ctx
     if (report === 'dashboard')
       throw problems.invalid('The dashboard cannot be exported as a file.');
     if (!roleHas(ctx.role, 'export.create')) throw problems.forbidden();
+    // Built (and so validated) first, so a refused request leaves no audit record; the audit row is still written before the file is sent.
+    const result = await runReport(ctx, report, q);
     await workflow('log_report_export', {
       p_actor_user_id: ctx.userId,
       p_corporation_id: ctx.corporationId,
@@ -29,7 +31,6 @@ export const GET = withTenant({ capability: 'report.read' }, async (request, ctx
       p_to: q.to,
       p_format: 'csv',
     });
-    const result = await runReport(ctx, report, q);
     return new Response(result.csv(), {
       status: 200,
       headers: {

@@ -108,7 +108,7 @@ export async function runReport(
       loadBalances(ctx, q.from, q.to),
       loadOpenInvoices(ctx),
     ]);
-    const d = buildDashboard(rows, open, q.from, today());
+    const d = buildDashboard(rows, open, q.from, q.to, today());
     return { body: { ...head, ...d }, csv: () => '' };
   }
   if (report === 'ar-aging') {
@@ -146,6 +146,10 @@ export async function runReport(
       p_to: q.to,
     });
     const lines = (gl.lines as Json[]) ?? [];
+    if (q.format === 'csv' && gl.truncated === true)
+      throw problems.invalid(
+        'This general ledger has more than 2,000 lines, so a file would be incomplete. Choose a shorter period and export again.',
+      );
     return {
       body: { ...head, ...toApi(gl), lines: lines.map((l) => toApi(l)) },
       csv: () =>

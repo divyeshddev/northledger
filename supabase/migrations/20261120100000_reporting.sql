@@ -22,7 +22,7 @@ begin
              sum(case when l.entry_date < p_from then l.debit - l.credit else 0 end) as opening_net,
              sum(case when l.entry_date >= p_from then l.debit else 0 end) as debit,
              sum(case when l.entry_date >= p_from then l.credit else 0 end) as credit,
-             sum(case when l.entry_date >= p_from and e.kind <> 'closing' then l.debit - l.credit else 0 end) as pl_net,
+             sum(case when l.entry_date >= p_from and e.kind <> 'closing' and e.source_type <> 'fiscal_year_closing' then l.debit - l.credit else 0 end) as pl_net,
              sum(l.debit - l.credit) as closing_net
         from ledger.journal_lines l
         join ledger.journal_entries e on e.corporation_id = l.corporation_id and e.id = l.journal_entry_id

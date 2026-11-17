@@ -176,6 +176,27 @@ describe('reporting module on a scripted dataset', () => {
     expect(d.shareholderLoanOwedToShareholders).toBe('-50.00');
     expect(d.insights.map((i) => i.key)).toContain('shareholder_owes_corporation');
   });
+  it('one shareholder in credit does not hide another who owes the corporation', () => {
+    const two = [
+      ...DATA.filter((r) => r.code !== '2500'),
+      row('2500', 'Loan: A', 'liability', '-20000.00', {
+        systemKey: 'shareholder_loan:a',
+        plNet: '0.00',
+      }),
+      row('2501', 'Loan: B', 'liability', '10000.00', {
+        systemKey: 'shareholder_loan:b',
+        plNet: '0.00',
+      }),
+    ];
+    const d = buildDashboard(two, [], '2026-01-01', '2026-05-10');
+    expect(d.shareholderLoanOwedToShareholders).toBe('10000.00');
+    expect(d.insights.map((i) => i.key)).toContain('shareholder_owes_corporation');
+  });
+  it('the period label is the requested one; aging is as of its own date', () => {
+    const d = buildDashboard(DATA, INVOICES, '2025-01-01', '2025-12-31', '2026-05-10');
+    expect(d.to).toBe('2025-12-31');
+    expect(d.aging.asOf).toBe('2026-05-10');
+  });
   it('an empty corporation has no activity and no insights', () => {
     const d = buildDashboard([], [], '2026-01-01', '2026-05-10');
     expect(d.hasActivity).toBe(false);

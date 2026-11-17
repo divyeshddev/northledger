@@ -34,6 +34,7 @@ export function buildDashboard(
   openInvoices: OpenInvoice[],
   from: string,
   to: string,
+  agingAsOf: string = to,
 ): Dashboard {
   const pl = buildProfitAndLoss(rows);
   const bs = buildBalanceSheet(rows);
@@ -44,7 +45,7 @@ export function buildDashboard(
       .reduce((t, r) => t.plus(parseDecimal(r.closingNet)), new Dec(0))
       .times(sign)
       .toFixed(2);
-  const aging = buildAging(openInvoices, to);
+  const aging = buildAging(openInvoices, agingAsOf);
   const overdue = new Dec(aging.totals.total).minus(aging.totals.current).toFixed(2);
   const loan = sum((r) => (r.systemKey ?? '').startsWith('shareholder_loan:'), -1);
   const insights: Insight[] = [];
@@ -54,7 +55,11 @@ export function buildDashboard(
       severity: 'attention',
       message: `${aging.items.filter((i) => i.daysOverdue > 0).length} invoice(s) are past due, totalling ${overdue} CAD.`,
     });
-  if (new Dec(loan).lt(0))
+  // Each shareholder is judged on their own account: a credit balance for one must not hide a debit balance for another.
+  const anyShareholderOwes = rows.some(
+    (r) => (r.systemKey ?? '').startsWith('shareholder_loan:') && parseDecimal(r.closingNet).gt(0),
+  );
+  if (anyShareholderOwes)
     insights.push({
       key: 'shareholder_owes_corporation',
       severity: 'attention',
