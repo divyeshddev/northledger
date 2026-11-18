@@ -196,3 +196,36 @@ export function buildGifiSummary(rows: BalanceRow[]): GifiSummary {
     unmapped: unmapped.sort((x, y) => order(x.code, y.code)),
   };
 }
+
+// ── revenue and expenses by month ───────────────────────────────────────────────────────────────
+export interface MonthlyRow {
+  /** First day of the month, YYYY-MM-DD. */
+  month: string;
+  revenue: string;
+  expenses: string;
+}
+export interface MonthlyProfitAndLoss {
+  months: (MonthlyRow & { netIncome: string })[];
+  totalRevenue: string;
+  totalExpenses: string;
+  totalNetIncome: string;
+}
+/** From the monthly ledger read (workflow.report_monthly_pl). Months with no activity are not rows. */
+export function buildMonthlyProfitAndLoss(rows: MonthlyRow[]): MonthlyProfitAndLoss {
+  const months = [...rows]
+    .sort((a, b) => a.month.localeCompare(b.month))
+    .map((r) => ({
+      month: r.month,
+      revenue: text(net(r.revenue)),
+      expenses: text(net(r.expenses)),
+      netIncome: text(net(r.revenue).minus(net(r.expenses))),
+    }));
+  const rev = months.reduce((t, m) => t.plus(m.revenue), new Dec(0));
+  const exp = months.reduce((t, m) => t.plus(m.expenses), new Dec(0));
+  return {
+    months,
+    totalRevenue: text(rev),
+    totalExpenses: text(exp),
+    totalNetIncome: text(rev.minus(exp)),
+  };
+}

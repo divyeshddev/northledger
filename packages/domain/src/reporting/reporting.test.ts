@@ -4,6 +4,7 @@ import {
   buildBalanceSheet,
   buildDashboard,
   buildGifiSummary,
+  buildMonthlyProfitAndLoss,
   buildProfitAndLoss,
   buildTrialBalance,
   csvCell,
@@ -264,5 +265,17 @@ describe('CSV', () => {
     expect(g.unmapped).toEqual([
       { statement: 'income-statement', code: '6200', name: 'Odd', amount: '10.00' },
     ]);
+  });
+  it('monthly profit and loss orders months, nets each one and totals exactly', () => {
+    const m = buildMonthlyProfitAndLoss([
+      { month: '2026-03-01', revenue: '400.00', expenses: '0.10' },
+      { month: '2026-01-01', revenue: '1250.00', expenses: '200.20' },
+    ]);
+    expect(m.months.map((x) => x.month)).toEqual(['2026-01-01', '2026-03-01']);
+    expect(m.months[0]!.netIncome).toBe('1049.80');
+    expect(m.totalRevenue).toBe('1650.00');
+    expect(m.totalExpenses).toBe('200.30');
+    expect(m.totalNetIncome).toBe('1449.70');
+    expect(buildMonthlyProfitAndLoss([]).totalNetIncome).toBe('0.00');
   });
 });

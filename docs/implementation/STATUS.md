@@ -1,5 +1,8 @@
 # NorthLedger — Status
 
+## Phase 6, slice 3 — revenue and expenses by month (branch `phase-6-monthly`)
+**Updated:** 2026-11-18. Added `workflow.report_monthly_pl` (migration `20261121100000`, one ledger query, `report.read` re-checked in SQL, closing and reopen-reversal entries excluded), `buildMonthlyProfitAndLoss` (domain), the `monthly-pl` report on the API (JSON and audited CSV) and a **By month** tab. Tests: domain unit test (18 in the reporting file), pgTAP 115 (months, totals tie to the P&L, roles, tenants, bad windows). Local: domain tests, lint, typecheck. **pgTAP 115 and the e2e axe pass have not run yet (CI); the screen has not been opened in a browser; not advisor-reviewed.** Months with no activity are not listed. Still unbuilt in Phase 6: the year-end package, PDF pack, receipt index, income by client and contract, expenses by category and supplier, compensation, shareholder loan statement, vehicle and mileage, GST/HST by period and capital asset reports, cash basis, charts.
+
 ## Phase 6 — reporting and dashboard: FIRST SLICE BUILT, not complete (see Not built)
 
 **Updated:** 2026-11-17 (slice 2) · **Branch:** `phase-6-reporting`, cut from `main` after Phase 5 was merged (PR 6). **CI:** green on commit `dd073dc` (Actions runs 44027583754 and 44027587186: verify, database, e2e). **No container runtime ran on the machine that built this slice:** pgTAP (113, 114), the handler integration tests and the e2e axe pass were run only in CI, where they pass on the latest commit (see the pull request for the run). The first CI run found three test or layout defects, now fixed. Local evidence: format, typecheck, lint, unit tests (16 reporting tests in the domain package) and the production build pass.
