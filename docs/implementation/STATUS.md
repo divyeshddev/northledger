@@ -1,5 +1,9 @@
 # NorthLedger — Status
 
+## Phase 7 — SaaS commercial features: STARTED, first slice only (branch `phase-7-saas`, cut from `main` after Phase 6 merged as 6d77e1a)
+
+**Updated:** 2026-11-18. Built: the central plan and entitlement module (`packages/domain/src/billing`, 7 unit tests, typecheck clean) and the design plus owner checklist in `docs/billing/BILLING.md`. **No Stripe account, key or code exists; nothing has touched Stripe.** Limits are provisional placeholders and no price is defined. Not built: Checkout and portal, webhooks and sync, tasks and reminders, the scheduler, email, CSV import, workspace export and deletion, the platform admin area, support access, marketing pages. Not reviewed by the advisor yet; the billing state machine needs an Opus review before it is built. The first Phase 7 pull request has not been opened.
+
 ## Phase 6 — reporting and dashboard: FIRST SLICE BUILT, not complete (see Not built)
 
 **Updated:** 2026-11-17 (slice 2) · **Branch:** `phase-6-reporting`, cut from `main` after Phase 5 was merged (PR 6). **CI:** green on commit `dd073dc` (Actions runs 44027583754 and 44027587186: verify, database, e2e). **No container runtime ran on the machine that built this slice:** pgTAP (113, 114), the handler integration tests and the e2e axe pass were run only in CI, where they pass on the latest commit (see the pull request for the run). The first CI run found three test or layout defects, now fixed. Local evidence: format, typecheck, lint, unit tests (16 reporting tests in the domain package) and the production build pass.

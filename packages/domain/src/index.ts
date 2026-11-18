@@ -6,3 +6,4 @@ export * from './accounting';
 export * from './tax';
 export * from './compensation';
 export * from './reporting';
+export * from './billing';
