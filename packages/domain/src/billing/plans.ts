@@ -184,9 +184,9 @@ export function checkStorage(
   usedBytes: number,
   addingBytes: number,
 ): LimitCheck {
-  if (!Number.isInteger(usedBytes) || usedBytes < 0)
+  if (!Number.isSafeInteger(usedBytes) || usedBytes < 0)
     throw new RangeError('usedBytes must be a whole number of at least 0');
-  if (!Number.isInteger(addingBytes) || addingBytes < 1)
+  if (!Number.isSafeInteger(addingBytes) || addingBytes < 1)
     throw new RangeError('addingBytes must be a whole number of at least 1');
   const limitGb = resolve(e).limits.storageGb;
   const limit = limitGb === null ? null : limitGb * GB;

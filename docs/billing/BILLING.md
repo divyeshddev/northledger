@@ -22,6 +22,7 @@ Stripe subscription statuses to map: `trialing`, `active`, `past_due`, `unpaid`,
 - Verify the signature on the raw body; a forged signature changes nothing.
 - Record the event id **and** apply the state change in **one database transaction**. If applying fails, roll back the id and return a non-2xx response so Stripe retries; marking an event processed before it is applied would lose it.
 - Do not rely on event order or timestamps. Re-fetching the subscription from Stripe on each event stops an old or replayed event moving state backwards, **but only if deliveries for one subscription are serialised**: otherwise delivery A can fetch an older state, delivery B fetch and commit a newer one, and A then commit the stale one. So, inside the transaction: first take a lock for that subscription (`pg_advisory_xact_lock` on a hash of the subscription id, or `select ... for update` on its `workspace_entitlements` row), **then** fetch from Stripe, then write the new state and record the event id, then commit.
+- This design holds a database transaction and lock open across the Stripe API call, so the build needs a short Stripe timeout and a lock or statement timeout, or a slow Stripe response will pile up connections.
 - Tests: replay, out-of-order, concurrent delivery for the same subscription, forged signature, failure mid-apply.
 
 ## Open owner decisions
