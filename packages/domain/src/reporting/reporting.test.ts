@@ -277,5 +277,10 @@ describe('CSV', () => {
     expect(m.totalExpenses).toBe('200.30');
     expect(m.totalNetIncome).toBe('1449.70');
     expect(buildMonthlyProfitAndLoss([]).totalNetIncome).toBe('0.00');
+    const neg = buildMonthlyProfitAndLoss([
+      { month: '2026-02-01', revenue: '-600.00', expenses: '10.00' },
+    ]);
+    expect(neg.months[0]!.netIncome).toBe('-610.00');
+    expect(neg.totalRevenue).toBe('-600.00');
   });
 });

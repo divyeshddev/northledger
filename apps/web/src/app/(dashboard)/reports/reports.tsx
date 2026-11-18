@@ -356,7 +356,9 @@ function MonthlyView({ d }: { d: MonthlyProfitAndLoss }) {
         <TableBody>
           {d.months.map((m) => (
             <TableRow key={m.month}>
-              <TableCell className="num">{m.month.slice(0, 7)}</TableCell>
+              <TableHead scope="row" className="num">
+                {m.month.slice(0, 7)}
+              </TableHead>
               <TableCell className="text-right">
                 <Money value={m.revenue} />
               </TableCell>
@@ -369,7 +371,9 @@ function MonthlyView({ d }: { d: MonthlyProfitAndLoss }) {
             </TableRow>
           ))}
           <TableRow>
-            <TableCell className="font-medium">Total</TableCell>
+            <TableHead scope="row" className="font-medium">
+              Total
+            </TableHead>
             <TableCell className="text-right font-medium">
               <Money value={d.totalRevenue} />
             </TableCell>

@@ -213,7 +213,7 @@ export interface MonthlyProfitAndLoss {
 /** From the monthly ledger read (workflow.report_monthly_pl). Months with no activity are not rows. */
 export function buildMonthlyProfitAndLoss(rows: MonthlyRow[]): MonthlyProfitAndLoss {
   const months = [...rows]
-    .sort((a, b) => a.month.localeCompare(b.month))
+    .sort((a, b) => (a.month < b.month ? -1 : a.month > b.month ? 1 : 0))
     .map((r) => ({
       month: r.month,
       revenue: text(net(r.revenue)),

@@ -1,4 +1,4 @@
--- Phase 6 (second report slice): revenue and expenses by month, read from the ledger in one query. Read-only; the actor is
+-- Phase 6 (third report slice of Phase 6): revenue and expenses by month, read from the ledger in one query. Read-only; the actor is
 -- re-verified in SQL (private.read_gate, report.read). Closing entries and their reopen reversals are excluded, as in report_balances.
 -- Months with no activity are not returned.
 
