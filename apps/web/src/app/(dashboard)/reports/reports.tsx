@@ -342,7 +342,8 @@ function MonthlyView({ d }: { d: MonthlyProfitAndLoss }) {
     <div className="flex flex-col gap-3">
       <p className="text-sm text-muted-foreground">
         Revenue and expenses by calendar month, read from the ledger. Months with nothing posted are
-        not listed. Closing entries are excluded.
+        not listed. If the period does not start or end on a month boundary, the first and last
+        months cover only part of the month. Closing entries are excluded.
       </p>
       <Table label="Revenue and expenses by month">
         <TableHeader>
