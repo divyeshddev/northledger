@@ -31,7 +31,7 @@ select is((select sum((r ->> 'expenses')::numeric) from m, jsonb_array_elements(
   (select sum((r ->> 'pl_net')::numeric) from pl where r ->> 'account_type' = 'expense'),
   'the monthly expenses add up to the profit-and-loss expenses for the same window');
 select is((select sum((r ->> 'revenue')::numeric - (r ->> 'expenses')::numeric) from m, jsonb_array_elements(m.j) r),
-  (select sum((r ->> 'pl_net')::numeric) * -1 from pl),
+  (select sum((r ->> 'pl_net')::numeric) * -1 from pl where r ->> 'account_type' in ('revenue', 'expense')),
   'and net income agrees');
 select is(workflow.report_monthly_pl(tests.u('alice'), tests.corp('A1'), pg_temp.d(-12), pg_temp.d(-11)), '[]'::jsonb, 'a window with nothing posted returns nothing');
 
