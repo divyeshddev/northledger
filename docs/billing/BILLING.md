@@ -27,7 +27,7 @@ Stripe subscription statuses to map: `trialing`, `active`, `past_due`, `unpaid`,
 
 ## Open owner decisions
 - Not designed yet: the table that maps a Stripe customer and subscription id to a workspace, and the processed-events table.
-- **Free seats:** the spec says "accountants and bookkeepers" in one place and "accountant seats" in another. Only the `accountant` role is free in the code today. Which roles are free is a billing decision for the owner; free seats are unlimited, so an owner could invite staff as `accountant` to avoid the members limit, and the invitation rules for that role are not built.
+- **Free seats (owner decision, 2026-11-18):** the `accountant` role is the free seat. Bookkeepers count against the members limit; an accountant who is also a bookkeeper uses the accountant role. This matches the code today (`countedSeats`). Free seats are unlimited, so an owner could invite staff as `accountant` to avoid the members limit, and the invitation rules for that role are not built. If "sometimes the user is the bookkeeper" was meant to make the bookkeeper role free too, the owner should say so and `countedSeats` changes.
 - Length of the grace period for a failed payment.
 - Who may write to `workspace_entitlements.entitlements`: nothing validates it today, so the module treats it as untrusted and `sanitizeOverrides` drops anything malformed (a bare `null` never means unlimited). Support grants will need an expiry.
 
