@@ -87,17 +87,22 @@ export interface EntitlementOverrides {
 export function sanitizeOverrides(raw: unknown): EntitlementOverrides {
   const out: EntitlementOverrides = {};
   if (typeof raw !== 'object' || raw === null) return out;
-  const { limits, features } = raw as { limits?: unknown; features?: unknown };
-  if (typeof limits === 'object' && limits !== null) {
+  if (Array.isArray(raw)) return out;
+  const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
+  const limits = own(raw, 'limits') ? (raw as { limits?: unknown }).limits : undefined;
+  const features = own(raw, 'features') ? (raw as { features?: unknown }).features : undefined;
+  if (typeof limits === 'object' && limits !== null && !Array.isArray(limits)) {
     for (const k of LIMIT_KEYS) {
+      if (!own(limits, k)) continue;
       const v = (limits as Record<string, unknown>)[k];
-      if (v === 'unlimited' || (typeof v === 'number' && Number.isInteger(v) && v >= 0)) {
+      if (v === 'unlimited' || (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0)) {
         (out.limits ??= {})[k] = v;
       }
     }
   }
-  if (typeof features === 'object' && features !== null) {
+  if (typeof features === 'object' && features !== null && !Array.isArray(features)) {
     for (const k of FEATURE_KEYS) {
+      if (!own(features, k)) continue;
       const v = (features as Record<string, unknown>)[k];
       if (typeof v === 'boolean') (out.features ??= {})[k] = v;
     }
@@ -186,11 +191,12 @@ export function checkStorage(
   const limitGb = resolve(e).limits.storageGb;
   const limit = limitGb === null ? null : limitGb * GB;
   const remaining = limit === null ? null : Math.max(0, limit - usedBytes);
-  if (!canWrite(e)) return { allowed: false, limit: limitGb, remaining: null, reason: 'read_only' };
+  // Both `limit` and `remaining` are in bytes here (unlike the plan's gigabytes), so they can be compared directly.
+  if (!canWrite(e)) return { allowed: false, limit, remaining, reason: 'read_only' };
   if (limit === null) return { allowed: true, limit: null, remaining: null, reason: 'ok' };
   return addingBytes <= (remaining ?? 0)
-    ? { allowed: true, limit: limitGb, remaining, reason: 'ok' }
-    : { allowed: false, limit: limitGb, remaining, reason: 'limit_reached' };
+    ? { allowed: true, limit, remaining, reason: 'ok' }
+    : { allowed: false, limit, remaining, reason: 'limit_reached' };
 }
 
 /**

@@ -114,4 +114,31 @@ describe('plans and entitlements', () => {
     expect(checkSeat(e, ['owner', 'accountant', 'accountant'], 'viewer').allowed).toBe(true);
     expect(checkSeat(ws('professional', 'lapsed'), ['owner'], 'accountant').allowed).toBe(false);
   });
+  it('the sanitiser rejects arrays, non-finite and huge numbers, and inherited or prototype keys', () => {
+    expect(sanitizeOverrides([])).toEqual({});
+    expect(sanitizeOverrides({ limits: [1, 2] })).toEqual({});
+    expect(sanitizeOverrides({ limits: { members: Number.NaN } })).toEqual({});
+    expect(sanitizeOverrides({ limits: { members: Number.POSITIVE_INFINITY } })).toEqual({});
+    expect(sanitizeOverrides({ limits: { members: 1e300 } })).toEqual({});
+    expect(sanitizeOverrides(JSON.parse('{"limits":{"__proto__":{"members":999}}}'))).toEqual({});
+    const inherited = Object.create({ limits: { members: 999 } });
+    expect(sanitizeOverrides(inherited)).toEqual({});
+    const inheritedKey = { limits: Object.create({ members: 999 }) };
+    expect(sanitizeOverrides(inheritedKey)).toEqual({});
+  });
+  it('limit boundaries on a real plan', () => {
+    expect(checkLimit(ws('starter'), 'corporations', 0, 2).allowed).toBe(false);
+    expect(checkLimit(ws('business'), 'corporations', 4).allowed).toBe(true);
+    expect(checkLimit(ws('business'), 'corporations', 5).allowed).toBe(false);
+  });
+  it('storage reports limit and remaining in the same unit (bytes)', () => {
+    const gb = 1024 ** 3;
+    const r = checkStorage(ws('starter'), gb - 10, 5);
+    expect(r).toMatchObject({ allowed: true, limit: gb, remaining: 10 });
+    expect(checkStorage(ws('starter', 'lapsed'), 0, 1)).toMatchObject({
+      limit: gb,
+      remaining: gb,
+      reason: 'read_only',
+    });
+  });
 });

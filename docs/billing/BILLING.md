@@ -3,7 +3,7 @@
 Status: **design plus the plan and entitlement module only. No Stripe code exists yet and nothing here has touched Stripe.** Statements about Stripe below are intentions to check against Stripe's current official documentation before building (CLAUDE.md §10.9); none has been verified yet.
 
 ## What exists
-- `packages/domain/src/billing/plans.ts`: the single definition of plans, limits and features, and the functions meant to decide what a workspace may do (**not yet called by any API or screen; wiring them in is unbuilt**) (`checkLimit`, `hasFeature`, `canWrite`, `canExport`, `countedSeats`). Limits are **provisional placeholders**; no price is defined anywhere. While the product is free every workspace is on `free`, which restricts nothing.
+- `packages/domain/src/billing/plans.ts`: the single definition of plans, limits and features, and the functions meant to decide what a workspace may do (**not yet called by any API or screen; wiring them in is unbuilt**) (`checkLimit`, `checkStorage`, `checkSeat`, `hasFeature`, `canWrite`, `canExport`, `countedSeats`, and `sanitizeOverrides` for untrusted override JSON). Limits are **provisional placeholders**; no price is defined anywhere. While the product is free every workspace is on `free`, which restricts nothing.
 - Already in the database (Phase 2a): `workspace_entitlements (mode free|active|lapsed, plan_key, entitlements jsonb)`. A `lapsed` workspace is read-only at the database level (write capabilities are empty), so the rule holds even if application code is wrong.
 
 ## Policy: what happens when a subscription lapses
@@ -12,19 +12,20 @@ Read access stays available, and full export is **promised but not yet built** (
 ## State machine (planned)
 `free` → (Checkout completed) → `active` → (payment fails, retries exhausted, or cancelled and period ended) → `lapsed` → (payment succeeds / resubscribe) → `active`.
 - The browser never decides state. Only a verified Stripe webhook, handled on the server, changes `mode` and `plan_key`.
-- Trial: an `active` subscription with a trial end date; reaching the end without a payment method moves to `lapsed`.
+- Trial: an `active` subscription with a trial end date. What happens at the end of a trial with no payment method is a Stripe setting and is not assumed here (see the statuses below).
 - Downgrade: allowed immediately for features; if current usage exceeds the new plan's limits, existing records stay and are readable, and only *adding* more is refused until usage is under the limit.
 
 ## Stripe statuses and the state machine (planned, unverified against Stripe's docs)
-Stripe subscription statuses to map: `trialing`, `active`, `past_due`, `unpaid`, `incomplete`, `incomplete_expired`, `canceled`, `paused`. Proposed: `trialing` and `active` → `active`; `past_due` → stays `active` for a grace period (length to be decided by the owner), then `lapsed`; `unpaid`, `canceled`, `incomplete_expired` → `lapsed`. What happens at trial end without a payment method is a Stripe setting, not assumed here. Still to design: moving today's `free` workspaces onto a paid plan, and `lapsed` back to `free`.
+Stripe subscription statuses to map: `trialing`, `active`, `past_due`, `unpaid`, `incomplete`, `incomplete_expired`, `canceled`, `paused`. Proposed: `trialing` and `active` → `active`; `past_due` → stays `active` for a grace period (length to be decided by the owner), then `lapsed`; `unpaid`, `canceled`, `incomplete_expired`, `paused` → `lapsed`; `incomplete` → no change until the first payment succeeds (a workspace that never paid stays as it was). All of this mapping is a proposal, unverified against Stripe's docs. What happens at trial end without a payment method is a Stripe setting, not assumed here. Still to design: moving today's `free` workspaces onto a paid plan, and `lapsed` back to `free`.
 
 ## Webhooks (planned, unverified against Stripe's docs)
 - Verify the signature on the raw body; a forged signature changes nothing.
 - Record the event id **and** apply the state change in **one database transaction**. If applying fails, roll back the id and return a non-2xx response so Stripe retries; marking an event processed before it is applied would lose it.
-- Do not rely on event order or timestamps. On each event, re-fetch the current subscription from Stripe and apply that state (the safer design), so an old or replayed event cannot move state backwards.
-- Tests: replay, out-of-order, forged signature, failure mid-apply.
+- Do not rely on event order or timestamps. Re-fetching the subscription from Stripe on each event stops an old or replayed event moving state backwards, **but only if deliveries for one subscription are serialised**: otherwise delivery A can fetch an older state, delivery B fetch and commit a newer one, and A then commit the stale one. So, inside the transaction: first take a lock for that subscription (`pg_advisory_xact_lock` on a hash of the subscription id, or `select ... for update` on its `workspace_entitlements` row), **then** fetch from Stripe, then write the new state and record the event id, then commit.
+- Tests: replay, out-of-order, concurrent delivery for the same subscription, forged signature, failure mid-apply.
 
 ## Open owner decisions
+- Not designed yet: the table that maps a Stripe customer and subscription id to a workspace, and the processed-events table.
 - **Free seats:** the spec says "accountants and bookkeepers" in one place and "accountant seats" in another. Only the `accountant` role is free in the code today. Which roles are free is a billing decision for the owner; free seats are unlimited, so an owner could invite staff as `accountant` to avoid the members limit, and the invitation rules for that role are not built.
 - Length of the grace period for a failed payment.
 - Who may write to `workspace_entitlements.entitlements`: nothing validates it today, so the module treats it as untrusted and `sanitizeOverrides` drops anything malformed (a bare `null` never means unlimited). Support grants will need an expiry.
