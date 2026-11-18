@@ -27,6 +27,7 @@ const PROTECTED = [
   '/dividends',
   '/gst-hst',
   '/year-end',
+  '/reports',
   '/adjustments',
   '/settings',
   '/invite',

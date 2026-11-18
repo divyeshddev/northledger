@@ -24,7 +24,8 @@ export type NavIconName =
   | 'payroll'
   | 'dividends'
   | 'gst'
-  | 'periods';
+  | 'periods'
+  | 'reports';
 
 export interface NavItem {
   label: string;
@@ -54,6 +55,7 @@ export interface NavAccess {
   canReadPayroll: boolean;
   canReadDividends: boolean;
   canReadGst: boolean;
+  canReadReports: boolean;
 }
 
 export function buildAppNavigation(access: NavAccess): NavGroup[] {
@@ -92,6 +94,9 @@ export function buildAppNavigation(access: NavAccess): NavGroup[] {
           : []),
         ...(access.canReadShareholderLoan
           ? [{ label: 'Shareholder loan', href: '/shareholder-loan', icon: 'loan' as const }]
+          : []),
+        ...(access.canReadReports
+          ? [{ label: 'Reports', href: '/reports', icon: 'reports' as const }]
           : []),
       ],
     },

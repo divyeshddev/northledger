@@ -140,7 +140,7 @@ export function SetupWizard() {
         </p>
       </div>
       <nav aria-label="Setup progress">
-        <ol className="flex flex-wrap gap-2">
+        <ol className="flex flex-wrap gap-3">
           {STEPS.map((s, i) => (
             <li key={s.title}>
               <button
@@ -148,7 +148,7 @@ export function SetupWizard() {
                 aria-current={i + 1 === step ? 'step' : undefined}
                 onClick={() => go(i + 1)}
                 className={cn(
-                  'inline-flex min-h-9 items-center gap-2 rounded-pill border px-3 text-sm pointer-coarse:min-h-11',
+                  'inline-flex min-h-11 min-w-11 items-center gap-2 rounded-pill border px-3 text-sm pointer-coarse:min-h-11',
                   i + 1 === step
                     ? 'border-foreground bg-foreground text-background'
                     : 'border-border-strong text-muted-foreground hover:bg-muted',

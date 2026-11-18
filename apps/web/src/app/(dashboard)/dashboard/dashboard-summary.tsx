@@ -1,11 +1,11 @@
 'use client';
 
-import { LineChart } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { StatusBadge } from '@/components/ui/badge';
 import { useAppContext } from '../app-context';
 import { SetupCard } from './setup-card';
+import { DashboardFigures } from './dashboard-figures';
 
 const ROLE_LABEL = {
   owner: 'Owner',
@@ -44,11 +44,7 @@ export function DashboardSummary() {
         />
       )}
       <SetupCard />
-      <EmptyState
-        icon={<LineChart aria-hidden />}
-        title="Nothing to show yet"
-        description="The dashboard reads from your accounting records. There are none yet: clients, contracts, time and documents are in place, but the features that record money (invoices, expenses and the ledger) are not built in this version. Figures will appear here once they exist; no sample numbers are shown."
-      />
+      <DashboardFigures />
     </>
   );
 }

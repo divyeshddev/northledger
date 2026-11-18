@@ -225,10 +225,11 @@ export function AppShell({
           className="border-b border-border bg-warning-soft px-4 py-2 text-sm text-warning-soft-foreground md:px-8"
         >
           Invoices, payments, expenses, mileage, the shareholder loan, payroll records, dividends
-          and GST/HST returns are real in this version and post to the ledger. Reports and the
-          dashboard figures are not built yet. Payroll amounts are entered by you, not calculated,
-          and tax figures are estimates that no CPA has validated: confirm them with your
-          accountant.
+          and GST/HST returns are real in this version and post to the ledger. The dashboard and the
+          main reports (profit and loss, balance sheet, trial balance, general ledger and
+          receivables aging) read from the ledger; the other reports and the year-end package are
+          not built yet. Payroll amounts are entered by you, not calculated, and tax figures are
+          estimates that no CPA has validated: confirm them with your accountant.
         </div>
 
         <main id="main" tabIndex={-1} className="flex-1 px-4 py-8 outline-none md:px-8">

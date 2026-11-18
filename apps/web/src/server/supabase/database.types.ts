@@ -5349,6 +5349,17 @@ export type Database = {
         Args: { p_actor_user_id: string; p_event: string; p_metadata?: Json };
         Returns: undefined;
       };
+      log_report_export: {
+        Args: {
+          p_actor_user_id: string;
+          p_corporation_id: string;
+          p_format: string;
+          p_from: string;
+          p_report: string;
+          p_to: string;
+        };
+        Returns: undefined;
+      };
       mark_invoice_sent: {
         Args: { p_actor_user_id: string; p_corporation_id: string; p_invoice_id: string };
         Returns: undefined;
@@ -5493,6 +5504,20 @@ export type Database = {
           p_reason: string;
         };
         Returns: string;
+      };
+      report_balances: {
+        Args: { p_actor_user_id: string; p_corporation_id: string; p_from: string; p_to: string };
+        Returns: Json;
+      };
+      report_general_ledger: {
+        Args: {
+          p_account_id: string;
+          p_actor_user_id: string;
+          p_corporation_id: string;
+          p_from: string;
+          p_to: string;
+        };
+        Returns: Json;
       };
       reverse_payroll_run: {
         Args: {

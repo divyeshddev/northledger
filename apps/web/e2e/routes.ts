@@ -25,6 +25,7 @@ export const appRoutes = [
   '/dividends',
   '/gst-hst',
   '/year-end',
+  '/reports',
   '/setup',
   '/settings/corporation',
   '/settings/shareholders',
