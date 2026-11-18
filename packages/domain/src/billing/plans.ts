@@ -70,11 +70,39 @@ export type EntitlementMode = 'free' | 'active' | 'lapsed';
 export interface WorkspaceEntitlements {
   planKey: PlanKey;
   mode: EntitlementMode;
-  /** Per-workspace overrides (support grants, negotiated limits). Only keys present here replace the plan's value. */
-  overrides?: {
-    limits?: Partial<Record<LimitKey, number | null>>;
-    features?: Partial<Record<FeatureKey, boolean>>;
-  };
+  /** Per-workspace overrides (negotiated limits, support grants). Untrusted JSON goes through `sanitizeOverrides` before use. */
+  overrides?: EntitlementOverrides;
+}
+
+/** A limit override is a whole number of at least 0, or the explicit word 'unlimited'. A bare `null` is never "unlimited". */
+export interface EntitlementOverrides {
+  limits?: Partial<Record<LimitKey, number | 'unlimited'>>;
+  features?: Partial<Record<FeatureKey, boolean>>;
+}
+
+/**
+ * Overrides come from `workspace_entitlements.entitlements` (jsonb), which nothing validates. This keeps only well-formed
+ * entries for known keys and drops everything else, so a stray `null`, a string or an unknown key can never widen a limit.
+ */
+export function sanitizeOverrides(raw: unknown): EntitlementOverrides {
+  const out: EntitlementOverrides = {};
+  if (typeof raw !== 'object' || raw === null) return out;
+  const { limits, features } = raw as { limits?: unknown; features?: unknown };
+  if (typeof limits === 'object' && limits !== null) {
+    for (const k of LIMIT_KEYS) {
+      const v = (limits as Record<string, unknown>)[k];
+      if (v === 'unlimited' || (typeof v === 'number' && Number.isInteger(v) && v >= 0)) {
+        (out.limits ??= {})[k] = v;
+      }
+    }
+  }
+  if (typeof features === 'object' && features !== null) {
+    for (const k of FEATURE_KEYS) {
+      const v = (features as Record<string, unknown>)[k];
+      if (typeof v === 'boolean') (out.features ??= {})[k] = v;
+    }
+  }
+  return out;
 }
 
 export function isPlanKey(v: string): v is PlanKey {
@@ -84,15 +112,23 @@ export function isPlanKey(v: string): v is PlanKey {
 /** The effective limits and features: the plan, then the workspace's overrides. An unknown plan key gets the strictest plan. */
 export function resolve(e: WorkspaceEntitlements): PlanEntitlements {
   const base = PLANS[isPlanKey(e.planKey) ? e.planKey : 'starter'];
-  return {
-    limits: { ...base.limits, ...(e.overrides?.limits ?? {}) },
-    features: { ...base.features, ...(e.overrides?.features ?? {}) },
-  };
+  const o = sanitizeOverrides(e.overrides);
+  const limits = { ...base.limits };
+  for (const k of LIMIT_KEYS) {
+    const v = o.limits?.[k];
+    if (v !== undefined) limits[k] = v === 'unlimited' ? null : v;
+  }
+  return { limits, features: { ...base.features, ...(o.features ?? {}) } };
 }
 
-/** A lapsed subscription never holds data hostage: reading and exporting stay available; creating and changing do not. */
+/**
+ * A lapsed subscription never holds data hostage: reading and exporting stay available; creating and changing do not.
+ * Fails closed, like the database rule (`private.workspace_entitled`): only `free` and `active` can write, so an unknown or
+ * missing mode cannot. Workspace status (suspended, closed) is a separate database rule this function does not see; the
+ * database is the only enforcer of it.
+ */
 export function canWrite(e: WorkspaceEntitlements): boolean {
-  return e.mode !== 'lapsed';
+  return e.mode === 'free' || e.mode === 'active';
 }
 export function canExport(_e: WorkspaceEntitlements): boolean {
   return true;
@@ -113,24 +149,69 @@ export interface LimitCheck {
   remaining: number | null;
   reason: 'ok' | 'limit_reached' | 'read_only';
 }
-/** Whether `adding` more of `key` fits, given current usage. A lapsed workspace cannot add anything. */
+function assertCounts(used: number, adding: number): void {
+  if (!Number.isInteger(used) || used < 0)
+    throw new RangeError('used must be a whole number of at least 0');
+  if (!Number.isInteger(adding) || adding < 1)
+    throw new RangeError('adding must be a whole number of at least 1');
+}
+/** Whether `adding` more of `key` fits, given current usage. A workspace that cannot write cannot add anything. */
 export function checkLimit(
   e: WorkspaceEntitlements,
   key: LimitKey,
   used: number,
   adding = 1,
 ): LimitCheck {
+  assertCounts(used, adding);
   const limit = resolve(e).limits[key];
+  const remaining = limit === null ? null : Math.max(0, limit - used);
+  if (!canWrite(e)) return { allowed: false, limit, remaining, reason: 'read_only' };
+  if (limit === null) return { allowed: true, limit, remaining: null, reason: 'ok' };
+  return adding <= (remaining ?? 0)
+    ? { allowed: true, limit, remaining, reason: 'ok' }
+    : { allowed: false, limit, remaining, reason: 'limit_reached' };
+}
+
+/** Storage is measured in bytes; the plan limit is in gigabytes (1 GB = 1024^3 bytes here, to be confirmed against Stripe plan copy). */
+const GB = 1024 ** 3;
+export function checkStorage(
+  e: WorkspaceEntitlements,
+  usedBytes: number,
+  addingBytes: number,
+): LimitCheck {
+  if (!Number.isInteger(usedBytes) || usedBytes < 0)
+    throw new RangeError('usedBytes must be a whole number of at least 0');
+  if (!Number.isInteger(addingBytes) || addingBytes < 1)
+    throw new RangeError('addingBytes must be a whole number of at least 1');
+  const limitGb = resolve(e).limits.storageGb;
+  const limit = limitGb === null ? null : limitGb * GB;
+  const remaining = limit === null ? null : Math.max(0, limit - usedBytes);
+  if (!canWrite(e)) return { allowed: false, limit: limitGb, remaining: null, reason: 'read_only' };
+  if (limit === null) return { allowed: true, limit: null, remaining: null, reason: 'ok' };
+  return addingBytes <= (remaining ?? 0)
+    ? { allowed: true, limit: limitGb, remaining, reason: 'ok' }
+    : { allowed: false, limit: limitGb, remaining, reason: 'limit_reached' };
+}
+
+/**
+ * Whether one more member in `newRole` fits. A free-seat role (see `countedSeats`) always passes the seat limit, but still needs
+ * a workspace that can write. OPEN OWNER DECISION: the spec says "accountants and bookkeepers" in one place and "accountant seats"
+ * in another; only `accountant` is free here until the owner decides (docs/billing/BILLING.md). Because free seats are unlimited,
+ * an owner could invite staff as `accountant` to avoid the limit: invitation rules for that role are not built yet.
+ */
+export function checkSeat(
+  e: WorkspaceEntitlements,
+  currentRoles: readonly MemberRole[],
+  newRole: MemberRole,
+): LimitCheck {
   if (!canWrite(e))
     return {
       allowed: false,
-      limit,
-      remaining: limit === null ? null : Math.max(0, limit - used),
+      limit: resolve(e).limits.members,
+      remaining: null,
       reason: 'read_only',
     };
-  if (limit === null) return { allowed: true, limit, remaining: null, reason: 'ok' };
-  const remaining = Math.max(0, limit - used);
-  return adding <= remaining
-    ? { allowed: true, limit, remaining, reason: 'ok' }
-    : { allowed: false, limit, remaining, reason: 'limit_reached' };
+  if (countedSeats([newRole]) === 0)
+    return { allowed: true, limit: resolve(e).limits.members, remaining: null, reason: 'ok' };
+  return checkLimit(e, 'members', countedSeats(currentRoles), 1);
 }
