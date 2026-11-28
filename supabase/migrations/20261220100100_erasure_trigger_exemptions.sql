@@ -43,7 +43,7 @@ select pg_temp.lend_trigger_functions(true);
 do $$
 declare
   r record; m text[]; v_events text[]; v_rest text[]; v_col text; v_when text; v_old_when text; v_exec text; v_cond text;
-  v_has_insert boolean; v_name text;
+  v_has_insert boolean; v_name text; v_kind text; v_timing text; v_attrs text;
 begin
   for r in
     select g.oid, g.tgname, g.tgrelid, g.tgrelid::regclass::text as rel, pg_catalog.pg_get_triggerdef(g.oid) as def
@@ -66,8 +66,11 @@ begin
     v_cond := pg_catalog.format(
       'NOT (pg_catalog.current_setting(''nl.erasure_workspace'', true) IS NOT DISTINCT FROM OLD.%I::text AND current_user = ''postgres'')', v_col);
 
-    m := regexp_match(r.def, '^CREATE TRIGGER (\S+) (BEFORE|AFTER) (.+?) ON ');
-    v_events := string_to_array(m[3], ' OR ');
+    m := regexp_match(r.def, '^CREATE (CONSTRAINT )?TRIGGER (\S+) (BEFORE|AFTER) (.+?) ON ');
+    v_kind := case when m[1] is null then 'trigger' else 'constraint trigger' end;
+    v_timing := m[3];
+    v_events := string_to_array(m[4], ' OR ');
+    v_attrs := coalesce((regexp_match(r.def, ' ON \S+ (.*?)FOR EACH ROW'))[1], '');
     v_has_insert := exists (select 1 from unnest(v_events) e where e = 'INSERT');
     v_rest := array(select e from unnest(v_events) e where e <> 'DELETE');
     m := regexp_match(r.def, ' FOR EACH ROW(.*)$');
@@ -83,14 +86,14 @@ begin
     v_exec := trim(v_exec);
     execute pg_catalog.format('drop trigger %I on %s', r.tgname, r.rel);
     if not v_has_insert then
-      execute pg_catalog.format('create trigger %I %s %s on %s for each row when (%s) %s',
-        r.tgname, (regexp_match(r.def, '^CREATE TRIGGER \S+ (BEFORE|AFTER) '))[1], array_to_string(v_events, ' OR '), r.rel, v_when, v_exec);
+      execute pg_catalog.format('create %s %I %s %s on %s %sfor each row when (%s) %s',
+        v_kind, r.tgname, v_timing, array_to_string(v_events, ' OR '), r.rel, v_attrs, v_when, v_exec);
     else
       v_name := r.tgname || '_del';
-      execute pg_catalog.format('create trigger %I %s %s on %s for each row %s',
-        r.tgname, (regexp_match(r.def, '^CREATE TRIGGER \S+ (BEFORE|AFTER) '))[1], array_to_string(v_rest, ' OR '), r.rel, v_exec);
-      execute pg_catalog.format('create trigger %I %s DELETE on %s for each row when (%s) %s',
-        v_name, (regexp_match(r.def, '^CREATE TRIGGER \S+ (BEFORE|AFTER) '))[1], r.rel, v_cond, v_exec);
+      execute pg_catalog.format('create %s %I %s %s on %s %sfor each row %s',
+        v_kind, r.tgname, v_timing, array_to_string(v_rest, ' OR '), r.rel, v_attrs, v_exec);
+      execute pg_catalog.format('create %s %I %s DELETE on %s %sfor each row when (%s) %s',
+        v_kind, v_name, v_timing, r.rel, v_attrs, v_cond, v_exec);
     end if;
   end loop;
 end $$;
