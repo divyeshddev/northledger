@@ -16,6 +16,7 @@ select tests.logout();
 select is((select count(*)::int from audit.audit_logs where action = 'corporation.exported' and corporation_id = tests.corp('A1')), 1, 'the export is audited once');
 select tests.login_as_service();
 
+select tests.logout();
 -- completeness: every table the catalog classes as business data, with a corporation_id, is in the manifest, with the real row count
 create temp table expected as
   select t.table_name, (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %s where corporation_id = %L', t.table_name::regclass, tests.corp('A1')), false, true, '')))[1]::text::bigint as n
@@ -27,6 +28,7 @@ select is_empty($$select e.table_name from expected e
   where not exists (select 1 from man m, jsonb_array_elements(m.j -> 'tables') x where x ->> 'table' = e.table_name and (x ->> 'rows')::bigint = e.n)$$,
   'every table appears with its true row count (a workflow role that cannot see a table would show as a short count)');
 
+select tests.login_as_service();
 -- the rows themselves, for the tables that have data here
 create temp table page as select workflow.export_rows(tests.u('alice'), tests.corp('A1'), 'public.clients', 0, 100) as j;
 select is((select jsonb_array_length(j) from page), 1, 'a page returns this corporation''s rows only (never another tenant''s)');
