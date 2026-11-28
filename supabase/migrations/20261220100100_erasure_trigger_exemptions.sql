@@ -14,6 +14,10 @@
 -- same events), so the catalog checks of their event bits still hold. A pgTAP test (117) fails when a later migration adds a delete
 -- trigger without the clause.
 
+-- Creating a trigger needs EXECUTE on its function, which sits with the function owners (nl_workflow, nl_definer). The migration role
+-- joins both for the duration of this file only.
+grant nl_workflow, nl_definer to current_user;
+
 do $$
 declare
   r record; m text[]; v_events text[]; v_rest text[]; v_col text; v_when text; v_old_when text; v_exec text; v_cond text;
@@ -68,3 +72,5 @@ begin
     end if;
   end loop;
 end $$;
+
+revoke nl_workflow, nl_definer from current_user;
