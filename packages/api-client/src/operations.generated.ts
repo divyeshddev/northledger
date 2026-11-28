@@ -78,6 +78,7 @@ export const operations = {
   postExpensesReview: { method: 'POST', path: '/corporations/{corporationId}/expenses/{expenseId}/review' },
   postExpensesVoid: { method: 'POST', path: '/corporations/{corporationId}/expenses/{expenseId}/void' },
   postExpensesCategorize: { method: 'POST', path: '/corporations/{corporationId}/expenses/categorize' },
+  getExport: { method: 'GET', path: '/corporations/{corporationId}/export' },
   getFiscalPeriods: { method: 'GET', path: '/corporations/{corporationId}/fiscal-periods' },
   postFiscalPeriodsLock: { method: 'POST', path: '/corporations/{corporationId}/fiscal-periods/{periodId}/lock' },
   postFiscalPeriodsUnlock: { method: 'POST', path: '/corporations/{corporationId}/fiscal-periods/{periodId}/unlock' },
@@ -267,6 +268,7 @@ export interface OperationTypes {
   postExpensesReview: { params: { corporationId: string; expenseId: string }; query: never; body: z.input<typeof v.reviewExpenseSchema> };
   postExpensesVoid: { params: { corporationId: string; expenseId: string }; query: never; body: z.input<typeof v.voidSchema> };
   postExpensesCategorize: { params: { corporationId: string }; query: never; body: z.input<typeof v.bulkCategorizeSchema> };
+  getExport: { params: { corporationId: string }; query: z.input<typeof v.exportQuery>; body: never };
   getFiscalPeriods: { params: { corporationId: string }; query: never; body: never };
   postFiscalPeriodsLock: { params: { corporationId: string; periodId: string }; query: never; body: z.input<typeof v.lockPeriodSchema> };
   postFiscalPeriodsUnlock: { params: { corporationId: string; periodId: string }; query: never; body: z.input<typeof v.unlockPeriodSchema> };

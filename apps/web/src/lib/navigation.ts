@@ -45,6 +45,7 @@ export interface NavGroup {
  */
 export interface NavAccess {
   canManageTeam: boolean;
+  canExport: boolean;
   canManageBilling: boolean;
   canRunSetup: boolean;
   canReadShareholders: boolean;
@@ -154,6 +155,9 @@ export function buildAppNavigation(access: NavAccess): NavGroup[] {
           : []),
         ...(access.canManageTeam
           ? [{ label: 'Team', href: '/settings/team', icon: 'team' as const }]
+          : []),
+        ...(access.canExport
+          ? [{ label: 'Export data', href: '/settings/export', icon: 'documents' as const }]
           : []),
         ...(access.canManageBilling
           ? [{ label: 'Billing', href: '/settings/billing', icon: 'credits' as const }]

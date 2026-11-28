@@ -5484,6 +5484,20 @@ export type Database = {
         Args: { p_actor_user_id: string; p_corporation_id: string; p_run_id: string };
         Returns: undefined;
       };
+      export_manifest: {
+        Args: { p_actor_user_id: string; p_corporation_id: string };
+        Returns: Json;
+      };
+      export_rows: {
+        Args: {
+          p_actor_user_id: string;
+          p_corporation_id: string;
+          p_limit: number;
+          p_offset: number;
+          p_table: string;
+        };
+        Returns: Json;
+      };
       file_gst_hst_period: {
         Args: {
           p_actor_user_id: string;
