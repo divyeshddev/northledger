@@ -5935,6 +5935,15 @@ export type Database = {
       };
       stripe_customer_workspace: { Args: { p_stripe_customer_id: string }; Returns: string };
       stripe_event_processed: { Args: { p_event_id: string }; Returns: boolean };
+      sync_deletions: {
+        Args: {
+          p_actor_user_id: string;
+          p_corporation_id: string;
+          p_limit?: number;
+          p_since: string;
+        };
+        Returns: Json;
+      };
       unlock_period: {
         Args: {
           p_actor_user_id: string;
