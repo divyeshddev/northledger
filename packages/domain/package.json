@@ -13,7 +13,8 @@
     "./accounting": "./src/accounting/index.ts",
     "./tax": "./src/tax/index.ts",
     "./compensation": "./src/compensation/index.ts",
-    "./reporting": "./src/reporting/index.ts"
+    "./reporting": "./src/reporting/index.ts",
+    "./billing": "./src/billing/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
