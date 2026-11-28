@@ -5621,10 +5621,7 @@ export type Database = {
         Args: { p_actor_user_id: string; p_corporation_id: string; p_write_off_id: string };
         Returns: undefined;
       };
-      revoke_device: {
-        Args: { p_actor_user_id: string; p_device_id: string };
-        Returns: undefined;
-      };
+      revoke_device: { Args: { p_actor_user_id: string; p_device_id: string }; Returns: undefined };
       save_credit_note_draft: {
         Args: {
           p_actor_user_id: string;
