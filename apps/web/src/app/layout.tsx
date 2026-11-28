@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import { themeInitScript } from '@/components/layout/theme';
+import { PwaProvider } from '@/components/pwa/pwa-provider';
 import { brand } from '@/lib/brand';
 
 export const metadata: Metadata = {
@@ -13,10 +14,13 @@ export const metadata: Metadata = {
   },
   description: brand.description,
   applicationName: brand.name,
+  icons: { apple: '/icons/apple-touch-icon.png' },
+  appleWebApp: { capable: true, title: brand.name, statusBarStyle: 'black-translucent' },
   openGraph: { siteName: brand.name, type: 'website', locale: 'en_CA' },
 };
 
 export const viewport: Viewport = {
+  viewportFit: 'cover',
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#F7F3EA' },
     { media: '(prefers-color-scheme: dark)', color: '#0A121C' },
@@ -34,6 +38,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         {children}
         <Toaster />
+        <PwaProvider />
       </body>
     </html>
   );

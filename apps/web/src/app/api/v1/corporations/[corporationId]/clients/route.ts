@@ -5,9 +5,11 @@ import { json } from '@/server/api/respond';
 import { CLIENT_COLUMNS, CONTACT_COLUMNS } from '@/server/api/resources';
 import { searchPattern, toApi, toColumns } from '@/server/api/rows';
 import { parseJson, parseQuery } from '@/server/api/validate';
+import { syncFilter, syncMeta, syncOrder, syncStart } from '@/server/api/sync';
 
 export const GET = withTenant({ capability: 'client.read' }, async (request, ctx) => {
   const q = parseQuery(request, clientListQuery);
+  const startedAt = syncStart();
   let query = ctx.supabase
     .from('clients')
     .select(`${CLIENT_COLUMNS}, primary:client_contacts(${CONTACT_COLUMNS})`, { count: 'exact' })
@@ -17,15 +19,19 @@ export const GET = withTenant({ capability: 'client.read' }, async (request, ctx
   const pattern = searchPattern(q.q);
   if (pattern)
     query = query.or(`name.ilike.${pattern},company_name.ilike.${pattern},email.ilike.${pattern}`);
+  query = syncFilter(query, q);
   const page = await dbPage(
-    query.order('name', { ascending: true }).range(q.offset, q.offset + q.limit - 1),
+    syncOrder(query, q, (x) => x.order('name', { ascending: true })).range(
+      q.offset,
+      q.offset + q.limit - 1,
+    ),
   );
   return json({
     items: page.data.map(({ primary, ...c }) => ({
       ...toApi(c),
       primaryContact: primary[0] ? toApi(primary[0]) : null,
     })),
-    total: page.count,
+    ...syncMeta(q, page.count, page.data.length, startedAt),
   });
 });
 

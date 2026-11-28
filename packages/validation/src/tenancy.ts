@@ -177,3 +177,16 @@ export const auditQuerySchema = z.object({
 });
 
 export const authEventSchema = z.object({ event: z.enum(['sign_in', 'sign_out']) });
+
+/** Push-notification device registration (Phase 8: storage and API only; nothing sends a push yet). */
+export const registerDeviceSchema = z
+  .object({
+    platform: z.enum(['ios', 'android', 'web']),
+    token: z
+      .string()
+      .min(16, 'The device token is too short.')
+      .max(4096, 'The device token is too long.'),
+    deviceName: z.string().trim().min(1).max(120).optional(),
+    appVersion: z.string().trim().min(1).max(40).optional(),
+  })
+  .strict();
