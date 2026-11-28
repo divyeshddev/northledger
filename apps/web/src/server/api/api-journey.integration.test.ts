@@ -112,6 +112,16 @@ describe('the core journey through the typed client only', () => {
       })
     ).id;
     expect(contractId).toBeTruthy();
+    // an invoice can charge GST/HST only on dates the corporation is registered
+    await api.call('postGstRegistrations', {
+      params: P,
+      body: {
+        registered: true,
+        gstHstNumber: '123456789RT0001',
+        filingFrequency: 'quarterly',
+        effectiveFrom: `${year}-01-01`,
+      },
+    });
   });
 
   it('adds time; a retry with the same Idempotency-Key replays, a changed request under that key is refused', async () => {

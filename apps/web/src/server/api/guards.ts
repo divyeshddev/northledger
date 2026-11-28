@@ -139,10 +139,11 @@ export function withPublic(
 }
 
 export function withUser(opts: BaseOptions, handler: Handler<UserContext>): RouteHandler {
-  return tag(async (request) => {
+  return tag(async (request, { params }) => {
     const requestId = requestIdOf(request);
     return run(request, requestId, async () => {
       const auth = await authAndLimit(request, requestId, opts);
+      const routeParams = await params;
       return withIdempotency(request, auth.userId, () =>
         handler(
           request,
@@ -154,7 +155,7 @@ export function withUser(opts: BaseOptions, handler: Handler<UserContext>): Rout
             supabase: auth.supabase,
             url: new URL(request.url),
           },
-          {},
+          routeParams,
         ),
       );
     });
