@@ -32,8 +32,10 @@ begin
       v_col := 'workspace_id';
     elsif r.rel = 'workspaces' or r.rel = 'public.workspaces' then
       v_col := 'id';
+    elsif exists (select 1 from pg_catalog.pg_attribute a where a.attrelid = r.tgrelid and a.attname = 'corporation_id' and not a.attisdropped) then
+      raise exception 'trigger % on % has a DELETE event and a corporation_id but no workspace_id', r.tgname, r.rel;
     else
-      raise exception 'trigger % on % has a DELETE event but the table has no workspace_id', r.tgname, r.rel;
+      continue;   -- a user-owned table (for example device_tokens): it belongs to no workspace and erasure never touches it
     end if;
     v_cond := pg_catalog.format(
       'NOT (pg_catalog.current_setting(''nl.erasure_workspace'', true) IS NOT DISTINCT FROM OLD.%I::text AND current_user = ''postgres'')', v_col);

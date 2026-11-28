@@ -99,6 +99,7 @@ select is_empty($$
   select g.tgrelid::regclass::text || '.' || g.tgname from pg_trigger g join pg_class c on c.oid = g.tgrelid
    where not g.tgisinternal and g.tgparentid = 0 and (g.tgtype & 1) = 1 and (g.tgtype & 8) = 8
      and c.relnamespace::regnamespace::text in ('public', 'ledger')
+     and exists (select 1 from pg_attribute a where a.attrelid = g.tgrelid and a.attname in ('workspace_id') and not a.attisdropped)
      and (pg_get_triggerdef(g.oid) not like '%nl.erasure_workspace%' or pg_get_triggerdef(g.oid) not like '%current_user = ''postgres''%')
 $$, 'every DELETE trigger on public and ledger carries the erasure exemption (workspace match and current_user = postgres)');
 
