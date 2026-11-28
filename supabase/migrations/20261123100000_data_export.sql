@@ -17,6 +17,7 @@ grant create on schema workflow, private to nl_workflow;
 -- SELECT and one read-only policy named export_read on each of them (no insert, update or delete). nl_workflow is reachable only
 -- through the service_role-only workflow.* functions, each of which re-checks the actor. A table added by a later migration that is
 -- not given the same two statements shows up as a short count in pgTAP 116, which is the intended alarm.
+grant usage on schema ref to nl_workflow;
 grant select on ref.table_classes to nl_workflow;
 do $$
 declare r record;
@@ -27,6 +28,7 @@ begin
        and exists (select 1 from pg_catalog.pg_attribute a
                     where a.attrelid = t.table_name::regclass and a.attname = 'corporation_id' and not a.attisdropped)
   loop
+    execute format('grant usage on schema %I to nl_workflow', (select n.nspname from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace where c.oid = r.tn::regclass));
     execute format('grant select on %s to nl_workflow', r.tn::regclass);
     execute format('drop policy if exists export_read on %s', r.tn::regclass);
     execute format('create policy export_read on %s for select to nl_workflow using (true)', r.tn::regclass);
