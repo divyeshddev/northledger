@@ -5280,6 +5280,10 @@ export type Database = {
         };
         Returns: undefined;
       };
+      claim_subscription_sync: {
+        Args: { p_stripe_subscription_id: string; p_workspace_id: string };
+        Returns: string;
+      };
       close_fiscal_year: {
         Args: {
           p_actor_user_id: string;
@@ -5287,6 +5291,22 @@ export type Database = {
           p_corporation_id: string;
           p_fiscal_year_id: string;
           p_reason?: string;
+        };
+        Returns: string;
+      };
+      complete_subscription_sync: {
+        Args: {
+          p_billing_interval: string;
+          p_cancel_at_period_end: boolean;
+          p_current_period_end: string;
+          p_event_id: string;
+          p_event_type: string;
+          p_plan_key: string;
+          p_price_id: string;
+          p_stripe_status: string;
+          p_stripe_subscription_id: string;
+          p_token: string;
+          p_trial_end: string;
         };
         Returns: string;
       };
@@ -5364,6 +5384,7 @@ export type Database = {
         Args: { p_actor_user_id: string; p_corporation_id: string; p_through: string };
         Returns: number;
       };
+      get_stripe_customer: { Args: { p_workspace_id: string }; Returns: string };
       gst_hst_period_lines: {
         Args: {
           p_actor_user_id: string;
@@ -5402,6 +5423,7 @@ export type Database = {
         };
         Returns: string;
       };
+      lapse_overdue_subscriptions: { Args: { p_grace?: string }; Returns: number };
       lock_period: {
         Args: {
           p_actor_user_id: string;
@@ -5703,6 +5725,10 @@ export type Database = {
         };
         Returns: string;
       };
+      save_stripe_customer: {
+        Args: { p_stripe_customer_id: string; p_workspace_id: string };
+        Returns: string;
+      };
       save_vehicle: {
         Args: {
           p_actor_user_id: string;
@@ -5740,6 +5766,8 @@ export type Database = {
         };
         Returns: string;
       };
+      stripe_customer_workspace: { Args: { p_stripe_customer_id: string }; Returns: string };
+      stripe_event_processed: { Args: { p_event_id: string }; Returns: boolean };
       unlock_period: {
         Args: {
           p_actor_user_id: string;
@@ -5799,6 +5827,7 @@ export type Database = {
         };
         Returns: string;
       };
+      workspace_billing_usage: { Args: { p_workspace_id: string }; Returns: Json };
       write_off_invoice: {
         Args: {
           p_actor_user_id: string;
