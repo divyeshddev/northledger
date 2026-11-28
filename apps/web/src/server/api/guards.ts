@@ -10,6 +10,7 @@ import type { Database } from '../supabase/database.types';
 import { assertSameOriginForCookieMutation } from './origin';
 import { ApiProblem, problems } from './problem';
 import { enforceRateLimit, RATES, type RateSpec } from './rate-limit';
+import { withIdempotency } from './idempotency';
 import { problemResponse } from './respond';
 import { uuid } from '@northledger/validation';
 
@@ -37,15 +38,27 @@ export type RouteHandler = (
   context: { params: Promise<Record<string, string>> },
 ) => Promise<Response>;
 
-export function guardOf(fn: unknown): { kind: GuardKind; name?: string } | undefined {
+export interface GuardInfo {
+  kind: GuardKind;
+  name?: string;
+  /** Capabilities that admit the caller (any one of them), for the OpenAPI document. */
+  capability?: readonly Capability[];
+}
+
+export function guardOf(fn: unknown): GuardInfo | undefined {
   return typeof fn === 'function'
-    ? ((fn as unknown as Record<symbol, unknown>)[GUARD] as
-        { kind: GuardKind; name?: string } | undefined)
+    ? ((fn as unknown as Record<symbol, unknown>)[GUARD] as GuardInfo | undefined)
     : undefined;
 }
 
-function tag(fn: RouteHandler, kind: GuardKind, name?: string): RouteHandler {
-  Object.defineProperty(fn, GUARD, { value: { kind, name }, enumerable: false });
+function tag(
+  fn: RouteHandler,
+  kind: GuardKind,
+  name?: string,
+  capability?: CapabilityRequirement,
+): RouteHandler {
+  const caps = capability === undefined ? undefined : ([] as Capability[]).concat(capability);
+  Object.defineProperty(fn, GUARD, { value: { kind, name, capability: caps }, enumerable: false });
   return fn;
 }
 
@@ -126,21 +139,24 @@ export function withPublic(
 }
 
 export function withUser(opts: BaseOptions, handler: Handler<UserContext>): RouteHandler {
-  return tag(async (request) => {
+  return tag(async (request, { params }) => {
     const requestId = requestIdOf(request);
     return run(request, requestId, async () => {
       const auth = await authAndLimit(request, requestId, opts);
-      return handler(
-        request,
-        {
-          userId: auth.userId,
-          email: auth.email,
-          aal: auth.aal,
-          requestId,
-          supabase: auth.supabase,
-          url: new URL(request.url),
-        },
-        {},
+      const routeParams = await params;
+      return withIdempotency(request, auth.userId, () =>
+        handler(
+          request,
+          {
+            userId: auth.userId,
+            email: auth.email,
+            aal: auth.aal,
+            requestId,
+            supabase: auth.supabase,
+            url: new URL(request.url),
+          },
+          routeParams,
+        ),
       );
     });
   }, 'user');
@@ -162,82 +178,98 @@ export function withWorkspace(
   opts: BaseOptions & { capability?: CapabilityRequirement },
   handler: Handler<WorkspaceContext>,
 ): RouteHandler {
-  return tag(async (request, { params }) => {
-    const requestId = requestIdOf(request);
-    return run(request, requestId, async () => {
-      const auth = await authAndLimit(request, requestId, opts);
-      const parsedId = uuid.safeParse((await params).workspaceId);
-      if (!parsedId.success) throw problems.notFound();
-      const workspaceId = parsedId.data;
-      // Tenant resolution: the caller's own ACTIVE membership of this workspace, read through RLS.
-      const { data, error } = await auth.supabase
-        .from('workspace_members')
-        .select('role, corporation_scope')
-        .eq('workspace_id', workspaceId)
-        .eq('user_id', auth.userId)
-        .eq('status', 'active')
-        .maybeSingle();
-      if (error) throw problems.internal();
-      if (!data) throw problems.notFound();
-      const role = data.role as MemberRole;
-      const scope = data.corporation_scope as 'all' | 'selected';
-      if (!holdsAny(role, opts.capability, scope)) throw problems.forbidden();
-      return handler(
-        request,
-        {
-          userId: auth.userId,
-          email: auth.email,
-          aal: auth.aal,
-          requestId,
-          supabase: auth.supabase,
-          url: new URL(request.url),
-          workspaceId,
-          role,
-          corporationScope: scope,
-        },
-        await params,
-      );
-    });
-  }, 'workspace');
+  return tag(
+    async (request, { params }) => {
+      const requestId = requestIdOf(request);
+      return run(request, requestId, async () => {
+        const auth = await authAndLimit(request, requestId, opts);
+        const parsedId = uuid.safeParse((await params).workspaceId);
+        if (!parsedId.success) throw problems.notFound();
+        const workspaceId = parsedId.data;
+        // Tenant resolution: the caller's own ACTIVE membership of this workspace, read through RLS.
+        const { data, error } = await auth.supabase
+          .from('workspace_members')
+          .select('role, corporation_scope')
+          .eq('workspace_id', workspaceId)
+          .eq('user_id', auth.userId)
+          .eq('status', 'active')
+          .maybeSingle();
+        if (error) throw problems.internal();
+        if (!data) throw problems.notFound();
+        const role = data.role as MemberRole;
+        const scope = data.corporation_scope as 'all' | 'selected';
+        if (!holdsAny(role, opts.capability, scope)) throw problems.forbidden();
+        const routeParams = await params;
+        return withIdempotency(request, auth.userId, () =>
+          handler(
+            request,
+            {
+              userId: auth.userId,
+              email: auth.email,
+              aal: auth.aal,
+              requestId,
+              supabase: auth.supabase,
+              url: new URL(request.url),
+              workspaceId,
+              role,
+              corporationScope: scope,
+            },
+            routeParams,
+          ),
+        );
+      });
+    },
+    'workspace',
+    undefined,
+    opts.capability,
+  );
 }
 
 export function withTenant(
   opts: BaseOptions & { capability: CapabilityRequirement },
   handler: Handler<TenantContext>,
 ): RouteHandler {
-  return tag(async (request, { params }) => {
-    const requestId = requestIdOf(request);
-    return run(request, requestId, async () => {
-      const auth = await authAndLimit(request, requestId, opts);
-      const parsedId = uuid.safeParse((await params).corporationId);
-      if (!parsedId.success) throw problems.notFound();
-      const corporationId = parsedId.data;
-      // Tenant resolution: a corporation_members row for (this user, this corporation); RLS shows own rows only.
-      const { data, error } = await auth.supabase
-        .from('corporation_members')
-        .select('workspace_id, role')
-        .eq('corporation_id', corporationId)
-        .eq('user_id', auth.userId)
-        .maybeSingle();
-      if (error) throw problems.internal();
-      if (!data) throw problems.notFound();
-      const role = data.role as MemberRole;
-      if (!holdsAny(role, opts.capability)) throw problems.forbidden();
-      return handler(
-        request,
-        {
-          userId: auth.userId,
-          email: auth.email,
-          aal: auth.aal,
-          requestId,
-          supabase: auth.supabase,
-          url: new URL(request.url),
-          workspaceId: data.workspace_id,
-          corporationId,
-          role,
-        },
-        await params,
-      );
-    });
-  }, 'tenant');
+  return tag(
+    async (request, { params }) => {
+      const requestId = requestIdOf(request);
+      return run(request, requestId, async () => {
+        const auth = await authAndLimit(request, requestId, opts);
+        const parsedId = uuid.safeParse((await params).corporationId);
+        if (!parsedId.success) throw problems.notFound();
+        const corporationId = parsedId.data;
+        // Tenant resolution: a corporation_members row for (this user, this corporation); RLS shows own rows only.
+        const { data, error } = await auth.supabase
+          .from('corporation_members')
+          .select('workspace_id, role')
+          .eq('corporation_id', corporationId)
+          .eq('user_id', auth.userId)
+          .maybeSingle();
+        if (error) throw problems.internal();
+        if (!data) throw problems.notFound();
+        const role = data.role as MemberRole;
+        if (!holdsAny(role, opts.capability)) throw problems.forbidden();
+        const routeParams = await params;
+        return withIdempotency(request, auth.userId, () =>
+          handler(
+            request,
+            {
+              userId: auth.userId,
+              email: auth.email,
+              aal: auth.aal,
+              requestId,
+              supabase: auth.supabase,
+              url: new URL(request.url),
+              workspaceId: data.workspace_id,
+              corporationId,
+              role,
+            },
+            routeParams,
+          ),
+        );
+      });
+    },
+    'tenant',
+    undefined,
+    opts.capability,
+  );
 }

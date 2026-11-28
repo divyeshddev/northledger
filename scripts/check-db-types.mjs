@@ -2,6 +2,7 @@
 // `--write` regenerates the file; without it the script fails on any difference (CI "database" job).
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 

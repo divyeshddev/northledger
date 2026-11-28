@@ -13,3 +13,4 @@ playwright-report
 .claude
 packages/design-tokens/tokens.css
 next-env.d.ts
+packages/api-client/src/operations.generated.ts

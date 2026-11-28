@@ -119,18 +119,18 @@ select results_eq($$select fn collate "default" from callable where svc order by
   'workflow.claim_subscription_sync', 'workflow.close_fiscal_year', 'workflow.complete_subscription_sync', 'workflow.create_account', 'workflow.declare_dividend', 'workflow.delete_expense_draft',
   'workflow.delete_invoice_draft', 'workflow.delete_mileage_log', 'workflow.delete_payroll_run_draft', 'workflow.file_gst_hst_period',
   'workflow.finalize_document', 'workflow.generate_fiscal_year', 'workflow.generate_gst_hst_periods', 'workflow.get_stripe_customer', 'workflow.gst_hst_period_lines',
-  'workflow.gst_hst_threshold_data', 'workflow.gst_hst_worksheet_data', 'workflow.issue_credit_note', 'workflow.issue_invoice',
+  'workflow.gst_hst_threshold_data', 'workflow.gst_hst_worksheet_data', 'workflow.idempotency_begin', 'workflow.idempotency_finish', 'workflow.issue_credit_note', 'workflow.issue_invoice',
   'workflow.lapse_overdue_subscriptions', 'workflow.lock_period', 'workflow.log_auth_event', 'workflow.log_report_export', 'workflow.mark_invoice_sent', 'workflow.pay_expense', 'workflow.pay_payroll_run',
   'workflow.post_adjustment', 'workflow.post_expense', 'workflow.post_opening_balances', 'workflow.rate_limit_hit', 'workflow.record_bank_transfer',
   'workflow.record_gst_hst_payment', 'workflow.record_other_income', 'workflow.record_payment', 'workflow.record_payroll_remittance',
-  'workflow.refund_unapplied', 'workflow.reimburse_mileage', 'workflow.relock_period', 'workflow.reopen_fiscal_year', 'workflow.report_balances', 'workflow.report_general_ledger', 'workflow.report_monthly_pl', 'workflow.reverse_payroll_run',
-  'workflow.review_employee_ei', 'workflow.review_expense', 'workflow.review_payroll_run', 'workflow.review_write_off',
+  'workflow.refund_unapplied', 'workflow.register_device', 'workflow.reimburse_mileage', 'workflow.relock_period', 'workflow.reopen_fiscal_year', 'workflow.report_balances', 'workflow.report_general_ledger', 'workflow.report_monthly_pl', 'workflow.reverse_payroll_run',
+  'workflow.review_employee_ei', 'workflow.review_expense', 'workflow.review_payroll_run', 'workflow.review_write_off', 'workflow.revoke_device',
   'workflow.save_credit_note_draft', 'workflow.save_employee', 'workflow.save_expense_category', 'workflow.save_expense_draft',
   'workflow.save_invoice_draft', 'workflow.save_mileage_log', 'workflow.save_payroll_profile', 'workflow.save_payroll_run', 'workflow.save_stripe_customer', 'workflow.save_vehicle',
   'workflow.settle_dividend', 'workflow.shareholder_loan_action', 'workflow.stripe_customer_workspace', 'workflow.stripe_event_processed', 'workflow.unlock_period', 'workflow.update_account',
   'workflow.update_dividend_records', 'workflow.void_expense', 'workflow.void_invoice', 'workflow.void_payment', 'workflow.workspace_billing_usage', 'workflow.write_off_invoice',
   'workflow.year_end_checklist'
-], 'the functions callable by service_role are exactly the allowlisted workflow functions (2a: 3, 2b: 6, Phase 4: 35, Phase 5: 22, Phase 6: 3, Phase 7: 8)');
+], 'the functions callable by service_role are exactly the allowlisted workflow functions (2a: 3, 2b: 6, Phase 4: 35, Phase 5: 22, Phase 6: 3, Phase 7: 8, Phase 8: 4)');
 select is_empty($$
   select c.fn from callable c join pg_proc p on p.oid = c.oid
   where c.auth and exists (select 1 from unnest(p.proargnames) a where a ilike '%actor%')

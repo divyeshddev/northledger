@@ -336,3 +336,13 @@ All Phase 1 items still apply. Phase 2a additionally: started the Colima VM (`co
 ## Next step
 
 Owner: read the Phase 2b hand-off, `docs/database/LEDGER-LIMITATIONS.md` and the seven confirmations above, then accept Phase 2b or list changes. Phase 3 (core business: onboarding, shareholders, clients, contracts, time, suppliers, documents) starts in a new session after that and builds the first workflows on `private.workflow_gate`, `ledger.post_entry` and `guard_period_locked`.
+
+---
+
+## Phase 8 — PWA and API completeness (parallel builder thread; branch `phase-8-pwa-api`, cut from `main` at 7ab35c3 after PR 8)
+
+**Updated:** 2026-11-28. Built (details: DECISIONS D-8A-1 to D-8A-5, `docs/api/README.md`, `docs/mobile/SYNC-AND-IDEMPOTENCY.md`, MOBILE-STRATEGY section 7): installable PWA (manifest, icons, shell-only service worker cleared on sign-out, offline page, install prompt); generated OpenAPI (178 operations), typed client in `packages/api-client`, capability-to-endpoint map; `Idempotency-Key` on every POST; `updatedSince` incremental sync on seven lists; device-token storage and `/me/devices`; API-only core-journey test; static portability guard for the shared packages. Migrations `20261215100000` (device tokens), `...100100` (`expense_overview.updated_at`), `...100200` (idempotency keys); pgTAP 116 and 117; catalog test allowlists extended (workflow functions, Phase 8: 4). **Billing files untouched.**
+
+**Verification status: see the run noted in the hand-off.** Locally (no Docker, so no database): type check, lint, the unit tests of every package and `pnpm format:check` pass; the production build compiles. **Not run locally, CI only:** pgTAP (`supabase/tests/database/116`, `117`, and the catalog test), the integration tests (including `api-journey.integration.test.ts`) and the Playwright specs (`e2e/pwa.spec.ts`, the sign-out cache test in `auth-flows.spec.ts`). The generated `database.types.ts` additions were written by hand to match what the generator emits; `pnpm check:db-types` in CI is the judge.
+
+**Not built / caveats:** see MOBILE-STRATEGY section 7 (no Expo scratch app, no response schemas, no tombstones, no Lighthouse, no push sending, STORE-POLICIES not written, no phone-width screenshots reviewed). Opus 5.5 advisor review of the API audit and the sync and idempotency design was **not** requested from this thread (the advisor is the coordinator's to schedule). Merge note: the catalog test allowlist and `database.types.ts` are edited by several threads; expect a trivial conflict with the tasks and billing branches.
