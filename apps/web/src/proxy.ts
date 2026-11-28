@@ -16,6 +16,7 @@ const PROTECTED = [
   '/contracts',
   '/time',
   '/suppliers',
+  '/tasks',
   '/documents',
   '/invoices',
   '/receipts',

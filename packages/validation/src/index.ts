@@ -7,3 +7,4 @@ export * from './compensation';
 export * from './reporting';
 export * from './billing';
 export * from './support';
+export * from './tasks';

@@ -7,6 +7,7 @@ export type NavIconName =
   | 'contracts'
   | 'time'
   | 'suppliers'
+  | 'tasks'
   | 'documents'
   | 'corporation'
   | 'shareholders'
@@ -79,6 +80,7 @@ export function buildAppNavigation(access: NavAccess): NavGroup[] {
         { label: 'Contracts', href: '/contracts', icon: 'contracts' },
         { label: 'Time', href: '/time', icon: 'time' },
         { label: 'Suppliers', href: '/suppliers', icon: 'suppliers' },
+        { label: 'Tasks', href: '/tasks', icon: 'tasks' },
         { label: 'Documents', href: '/documents', icon: 'documents' },
       ],
     },

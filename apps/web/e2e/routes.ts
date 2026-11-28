@@ -20,6 +20,7 @@ export const appRoutes = [
   '/contracts',
   '/time',
   '/suppliers',
+  '/tasks',
   '/documents',
   '/payroll',
   '/dividends',
