@@ -28,10 +28,12 @@ begin
   end if;
   return old;
 end $$;
-alter function private.record_deletion() owner to nl_definer;
 create trigger invoices_record_deletion after delete on public.invoices for each row execute function private.record_deletion();
 create trigger expenses_record_deletion after delete on public.expenses for each row execute function private.record_deletion();
 create trigger time_entries_record_deletion after delete on public.time_entries for each row execute function private.record_deletion();
+
+-- (the owner changes after the triggers exist: the migration role loses EXECUTE once nl_definer owns the function)
+alter function private.record_deletion() owner to nl_definer;
 
 -- Rows deleted in a corporation since a time, oldest first. The caller needs read access to the corporation (the ids were
 -- already visible to them). horizon is the oldest change still kept: a client whose last sync is older does a full refresh.
