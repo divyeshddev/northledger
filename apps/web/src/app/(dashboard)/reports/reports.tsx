@@ -6,6 +6,7 @@ import type {
   AgingReport,
   BalanceSheet,
   GifiSummary,
+  MonthlyProfitAndLoss,
   ProfitAndLoss,
   StatementSection,
   TrialBalance,
@@ -56,7 +57,8 @@ type ReportKey =
   | 'trial-balance'
   | 'general-ledger'
   | 'ar-aging'
-  | 'gifi-summary';
+  | 'gifi-summary'
+  | 'monthly-pl';
 
 const NOTE =
   'Accrual basis, Canadian dollars, from the posted ledger. A recordkeeping report: it is not a tax return and no CPA has validated it. Review it with your accountant.';
@@ -168,6 +170,7 @@ export function Reports() {
           <TabsTrigger value="trial-balance">Trial balance</TabsTrigger>
           <TabsTrigger value="general-ledger">General ledger</TabsTrigger>
           <TabsTrigger value="ar-aging">Receivables aging</TabsTrigger>
+          <TabsTrigger value="monthly-pl">By month</TabsTrigger>
           <TabsTrigger value="gifi-summary">GIFI summary</TabsTrigger>
         </TabsList>
         <TabsContent value={tab} className="flex flex-col gap-4 pt-4">
@@ -218,6 +221,8 @@ function ReportBody({ tab, data }: { tab: ReportKey; data: unknown }) {
       return <GeneralLedgerView d={camel<GeneralLedger>(data)} />;
     case 'ar-aging':
       return <AgingView d={camel<AgingReport>(data)} />;
+    case 'monthly-pl':
+      return <MonthlyView d={camel<MonthlyProfitAndLoss>(data)} />;
     case 'gifi-summary':
       return <GifiView d={camel<GifiSummary>(data)} />;
   }
@@ -323,6 +328,61 @@ function BalanceSheetView({ d }: { d: BalanceSheet }) {
             </TableCell>
             <TableCell className="text-right font-semibold">
               <Money value={d.totalLiabilitiesAndEquity} />
+            </TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+function MonthlyView({ d }: { d: MonthlyProfitAndLoss }) {
+  if (d.months.length === 0) return <Empty />;
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-muted-foreground">
+        Revenue and expenses by calendar month, read from the ledger. Months with nothing posted are
+        not listed. If the period does not start or end on a month boundary, the first and last
+        months cover only part of the month. Closing entries are excluded.
+      </p>
+      <Table label="Revenue and expenses by month">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Month</TableHead>
+            <TableHead className="text-right">Revenue</TableHead>
+            <TableHead className="text-right">Expenses</TableHead>
+            <TableHead className="text-right">Net income</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {d.months.map((m) => (
+            <TableRow key={m.month}>
+              <TableHead scope="row" className="num">
+                {m.month.slice(0, 7)}
+              </TableHead>
+              <TableCell className="text-right">
+                <Money value={m.revenue} />
+              </TableCell>
+              <TableCell className="text-right">
+                <Money value={m.expenses} />
+              </TableCell>
+              <TableCell className="text-right">
+                <Money value={m.netIncome} />
+              </TableCell>
+            </TableRow>
+          ))}
+          <TableRow>
+            <TableHead scope="row" className="font-medium">
+              Total
+            </TableHead>
+            <TableCell className="text-right font-medium">
+              <Money value={d.totalRevenue} />
+            </TableCell>
+            <TableCell className="text-right font-medium">
+              <Money value={d.totalExpenses} />
+            </TableCell>
+            <TableCell className="text-right font-medium">
+              <Money value={d.totalNetIncome} />
             </TableCell>
           </TableRow>
         </TableBody>

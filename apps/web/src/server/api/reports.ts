@@ -6,6 +6,7 @@ import {
   buildProfitAndLoss,
   buildTrialBalance,
   buildGifiSummary,
+  buildMonthlyProfitAndLoss,
   reportToCsv,
   type AccountType,
   type BalanceRow,
@@ -167,6 +168,34 @@ export async function runReport(
               String(l.debit),
               String(l.credit),
             ]),
+          ],
+        ),
+    };
+  }
+  if (report === 'monthly-pl') {
+    const raw = await workflow<Json[]>('report_monthly_pl', {
+      p_actor_user_id: ctx.userId,
+      p_corporation_id: ctx.corporationId,
+      p_from: q.from,
+      p_to: q.to,
+    });
+    const mp = buildMonthlyProfitAndLoss(
+      raw.map((r) => ({
+        month: String(r.month),
+        revenue: String(r.revenue),
+        expenses: String(r.expenses),
+      })),
+    );
+    return {
+      body: { ...head, ...mp },
+      csv: () =>
+        reportToCsv(
+          'Revenue and expenses by month',
+          meta,
+          ['Month', 'Revenue', 'Expenses', 'Net income'],
+          [
+            ...mp.months.map((m) => [m.month.slice(0, 7), m.revenue, m.expenses, m.netIncome]),
+            ['Total', mp.totalRevenue, mp.totalExpenses, mp.totalNetIncome],
           ],
         ),
     };
