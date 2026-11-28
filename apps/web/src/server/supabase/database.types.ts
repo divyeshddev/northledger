@@ -5633,15 +5633,6 @@ export type Database = {
         Args: { p_actor_user_id: string; p_corporation_id: string; p_period_id: string };
         Returns: Json;
       };
-      import_clients: {
-        Args: {
-          p_actor_user_id: string;
-          p_corporation_id: string;
-          p_file_name: string;
-          p_rows: Json;
-        };
-        Returns: Json;
-      };
       idempotency_begin: {
         Args: { p_key: string; p_request_hash: string; p_user_id: string };
         Returns: Json;
@@ -5654,6 +5645,15 @@ export type Database = {
           p_user_id: string;
         };
         Returns: undefined;
+      };
+      import_clients: {
+        Args: {
+          p_actor_user_id: string;
+          p_corporation_id: string;
+          p_file_name: string;
+          p_rows: Json;
+        };
+        Returns: Json;
       };
       issue_credit_note: {
         Args: {
