@@ -13,6 +13,26 @@
 
 grant create on schema workflow, private to nl_workflow;
 
+-- nl_workflow is deliberately narrow (FORCE RLS plus per-table grants). The export needs to READ every exportable table, so it gets
+-- SELECT and one read-only policy named export_read on each of them (no insert, update or delete). nl_workflow is reachable only
+-- through the service_role-only workflow.* functions, each of which re-checks the actor. A table added by a later migration that is
+-- not given the same two statements shows up as a short count in pgTAP 116, which is the intended alarm.
+grant select on ref.table_classes to nl_workflow;
+do $$
+declare r record;
+begin
+  for r in
+    select t.table_name as tn from ref.table_classes t
+     where t.class in ('tenant_business', 'workflow_only', 'draftable')
+       and exists (select 1 from pg_catalog.pg_attribute a
+                    where a.attrelid = t.table_name::regclass and a.attname = 'corporation_id' and not a.attisdropped)
+  loop
+    execute format('grant select on %s to nl_workflow', r.tn::regclass);
+    execute format('drop policy if exists export_read on %s', r.tn::regclass);
+    execute format('create policy export_read on %s for select to nl_workflow using (true)', r.tn::regclass);
+  end loop;
+end $$;
+
 create function private.export_tables(p_corporation uuid) returns table (table_name text, row_count bigint)
 language plpgsql security definer set search_path = '' as $$
 declare r record; v_n bigint;
