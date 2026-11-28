@@ -5,11 +5,13 @@ import { encryptedStore } from '../../src/lib/encrypted-store';
 import { queue } from '../../src/lib/queue-instance';
 import { auth } from '../../src/lib/session';
 import { useSession } from '../../src/lib/session-store';
+import { useDashboard } from '../../src/lib/use-dashboard';
 import { useQueue } from '../../src/lib/use-queue';
 
 export default function Home() {
   const { session, corporations, corporationId, setCorporationId } = useSession();
   const { items, sync } = useQueue();
+  const dash = useDashboard(corporationId);
   const waiting = items.filter((i) => i.status === 'pending').length;
   const blocked = items.length - waiting;
 
@@ -30,6 +32,27 @@ export default function Home() {
           value={corporationId ?? ''}
           onChange={setCorporationId}
         />
+        <H>This calendar year</H>
+        {dash.data ? (
+          <>
+            <Body>Revenue: ${dash.data.revenue}</Body>
+            <Body>Expenses: ${dash.data.expenses}</Body>
+            <Body>Net income: ${dash.data.netIncome}</Body>
+            <Body>
+              Owed to you: ${dash.data.receivables} (overdue ${dash.data.overdueReceivables})
+            </Body>
+            <Body muted>
+              Per the books, from posted entries only. Not a bank statement, not a tax figure.
+            </Body>
+            {dash.data.insights.map((i) => (
+              <Body key={i.key}>{i.message}</Body>
+            ))}
+          </>
+        ) : (
+          <Body muted>
+            {dash.offline ? 'Connect to the internet to see your numbers.' : 'Loading...'}
+          </Body>
+        )}
         <Body>
           {items.length === 0
             ? 'Everything you captured has been sent.'

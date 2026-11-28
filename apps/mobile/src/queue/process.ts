@@ -46,6 +46,14 @@ export async function processItem(item: QueueItem, deps: QueueDeps): Promise<Out
   const next: QueueItem = { ...item, done: { ...item.done }, attempts: item.attempts + 1 };
   try {
     const w = item.work;
+    if (w.kind === 'mileage') {
+      await deps.call('postMileage', {
+        params: P,
+        body: w.body,
+        idempotencyKey: `${item.id}:mileage`,
+      } satisfies Args<'postMileage'>);
+      return { kind: 'done' };
+    }
     if (w.kind === 'time_entry') {
       await deps.call('postTimeEntries', {
         params: P,

@@ -9,6 +9,7 @@ export interface RefData {
   categories: Choice[];
   bankAccounts: Choice[];
   contracts: Choice[];
+  vehicles: Choice[];
 }
 
 /** The pick-lists the capture forms need. Fetched when online and cached (encrypted) so forms also work offline. */
@@ -16,7 +17,7 @@ export async function loadRefData(corporationId: string): Promise<RefData> {
   const name = `nl.ref.${corporationId}`;
   try {
     const P = { corporationId };
-    const [c, b, k] = await Promise.all([
+    const [c, b, k, vh] = await Promise.all([
       api.call<
         'getExpenseCategories',
         { items?: Record<string, unknown>[] } | Record<string, unknown>[]
@@ -26,6 +27,10 @@ export async function loadRefData(corporationId: string): Promise<RefData> {
         { items?: Record<string, unknown>[] } | Record<string, unknown>[]
       >('getBankAccounts', { params: P }),
       api.call<'getContracts', { items: Record<string, unknown>[] }>('getContracts', { params: P }),
+      api.call<'getVehicles', { items?: Record<string, unknown>[] } | Record<string, unknown>[]>(
+        'getVehicles',
+        { params: P },
+      ),
     ]);
     const list = (x: { items?: Record<string, unknown>[] } | Record<string, unknown>[]) =>
       Array.isArray(x) ? x : (x.items ?? []);
@@ -40,6 +45,7 @@ export async function loadRefData(corporationId: string): Promise<RefData> {
       categories: pick(list(c), 'name'),
       bankAccounts: pick(list(b), 'name'),
       contracts: pick(k.items, 'title', 'contractNumber'),
+      vehicles: pick(list(vh), 'name'),
     };
     await encryptedStore.setItem(name, JSON.stringify(data));
     return data;

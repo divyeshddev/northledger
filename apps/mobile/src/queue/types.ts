@@ -2,6 +2,7 @@ import type { CallArgs } from '@northledger/api-client';
 
 /** What a queued item asks the server to do. Everything queued becomes a DRAFT: nothing posts to the ledger from the phone. */
 export type QueuedWork =
+  | { kind: 'mileage'; body: NonNullable<CallArgs<'postMileage'>['body']> }
   | { kind: 'time_entry'; body: NonNullable<CallArgs<'postTimeEntries'>['body']> }
   | {
       kind: 'expense';

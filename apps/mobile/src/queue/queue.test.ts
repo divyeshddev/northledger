@@ -198,6 +198,23 @@ describe('the offline queue', () => {
     expect(await h.q.list()).toEqual([]);
   });
 
+  it('sends a trip as a draft log with its own Idempotency-Key', async () => {
+    const h = harness();
+    await h.q.add('corp', {
+      kind: 'mileage',
+      body: {
+        vehicleId: 'v1',
+        logDate: '2026-11-02',
+        odometerStart: '1000',
+        odometerEnd: '1042',
+        businessKm: '40',
+        source: 'manual',
+      } as never,
+    });
+    await h.q.sync();
+    expect(h.calls).toEqual([{ op: 'postMileage', key: 'item-1:mileage' }]);
+  });
+
   it('concurrent syncs share one run (no double send)', async () => {
     const h = harness();
     await h.q.add('corp', time);

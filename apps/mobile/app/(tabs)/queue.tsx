@@ -3,7 +3,8 @@ import { Body, Button, H, Screen } from '../../src/ui/kit';
 import { queue } from '../../src/lib/queue-instance';
 import { useQueue } from '../../src/lib/use-queue';
 
-const label = (kind: string) => (kind === 'expense' ? 'Expense' : 'Time entry');
+const label = (kind: string) =>
+  kind === 'expense' ? 'Expense' : kind === 'mileage' ? 'Trip' : 'Time entry';
 
 export default function Queue() {
   const { items, refresh, sync } = useQueue();

@@ -13,7 +13,12 @@ type Receipt = NonNullable<Extract<QueuedWork, { kind: 'expense' }>['receipt']>;
 
 export default function Expense() {
   const { corporationId } = useSession();
-  const [ref, setRef] = useState<RefData>({ categories: [], bankAccounts: [], contracts: [] });
+  const [ref, setRef] = useState<RefData>({
+    categories: [],
+    bankAccounts: [],
+    contracts: [],
+    vehicles: [],
+  });
   const [categoryId, setCategoryId] = useState('');
   const [bankId, setBankId] = useState('');
   const [description, setDescription] = useState('');
