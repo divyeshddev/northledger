@@ -2,6 +2,7 @@ import { createCorporationSchema } from '@northledger/validation';
 import { dbCall } from '@/server/api/db';
 import { withWorkspace } from '@/server/api/guards';
 import { json } from '@/server/api/respond';
+import { assertEntitlement } from '@/server/billing/entitlement';
 import { parseJson } from '@/server/api/validate';
 
 /** The corporations of this workspace that the caller can access (RLS decides; a scoped member sees fewer). */
@@ -20,6 +21,7 @@ export const GET = withWorkspace({}, async (_request, ctx) => {
 
 export const POST = withWorkspace({ capability: 'corporation.create' }, async (request, ctx) => {
   const b = await parseJson(request, createCorporationSchema);
+  await assertEntitlement(ctx.workspaceId, { kind: 'corporations' });
   const id = await dbCall(
     ctx.supabase.rpc('create_corporation', {
       p_workspace_id: ctx.workspaceId,

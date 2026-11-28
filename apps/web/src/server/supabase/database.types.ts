@@ -3776,6 +3776,72 @@ export type Database = {
           },
         ];
       };
+      subscriptions: {
+        Row: {
+          billing_interval: string | null;
+          cancel_at_period_end: boolean;
+          created_at: string;
+          current_period_end: string | null;
+          id: string;
+          past_due_since: string | null;
+          plan_key: string | null;
+          price_id: string | null;
+          stripe_status: string | null;
+          stripe_subscription_id: string;
+          sync_started_at: string | null;
+          sync_token: string | null;
+          synced_at: string | null;
+          trial_end: string | null;
+          updated_at: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          billing_interval?: string | null;
+          cancel_at_period_end?: boolean;
+          created_at?: string;
+          current_period_end?: string | null;
+          id?: string;
+          past_due_since?: string | null;
+          plan_key?: string | null;
+          price_id?: string | null;
+          stripe_status?: string | null;
+          stripe_subscription_id: string;
+          sync_started_at?: string | null;
+          sync_token?: string | null;
+          synced_at?: string | null;
+          trial_end?: string | null;
+          updated_at?: string;
+          workspace_id: string;
+        };
+        Update: {
+          billing_interval?: string | null;
+          cancel_at_period_end?: boolean;
+          created_at?: string;
+          current_period_end?: string | null;
+          id?: string;
+          past_due_since?: string | null;
+          plan_key?: string | null;
+          price_id?: string | null;
+          stripe_status?: string | null;
+          stripe_subscription_id?: string;
+          sync_started_at?: string | null;
+          sync_token?: string | null;
+          synced_at?: string | null;
+          trial_end?: string | null;
+          updated_at?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'subscriptions_workspace_id_fkey';
+            columns: ['workspace_id'];
+            isOneToOne: false;
+            referencedRelation: 'workspaces';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       suppliers: {
         Row: {
           corporation_id: string;

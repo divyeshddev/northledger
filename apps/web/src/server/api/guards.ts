@@ -29,7 +29,7 @@ import { uuid } from '@northledger/validation';
 export const GUARD = Symbol.for('northledger.route-guard');
 export type GuardKind = 'public' | 'user' | 'workspace' | 'tenant';
 
-export const PUBLIC_ROUTE_ALLOWLIST = ['health'] as const;
+export const PUBLIC_ROUTE_ALLOWLIST = ['health', 'stripe-webhook'] as const;
 export type PublicRouteName = (typeof PUBLIC_ROUTE_ALLOWLIST)[number];
 
 export type RouteHandler = (
