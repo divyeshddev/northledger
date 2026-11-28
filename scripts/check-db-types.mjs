@@ -34,7 +34,12 @@ if (process.argv.includes('--write')) {
   try {
     execFileSync('diff', ['-u', target.pathname, generatedPath], { encoding: 'utf8' });
   } catch (e) {
-    console.error(String(e.stdout ?? '').split('\n').slice(0, 400).join('\n'));
+    console.error(
+      String(e.stdout ?? '')
+        .split('\n')
+        .slice(0, 400)
+        .join('\n'),
+    );
   }
   console.error(
     'database.types.ts is out of date with the schema. Run "pnpm db:types" and commit the result.',
