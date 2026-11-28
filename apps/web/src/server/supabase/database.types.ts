@@ -6059,12 +6059,7 @@ export type Database = {
         };
         Returns: string;
       };
-      stripe_customer_workspace: { Args: { p_stripe_customer_id: string }; Returns: string };
-      stripe_event_processed: { Args: { p_event_id: string }; Returns: boolean };
-      staff_identity: {
-        Args: { p_user_id: string };
-        Returns: string;
-      };
+      staff_identity: { Args: { p_user_id: string }; Returns: string };
       staff_request_support_access: {
         Args: {
           p_reason: string;
@@ -6074,6 +6069,8 @@ export type Database = {
         };
         Returns: string;
       };
+      stripe_customer_workspace: { Args: { p_stripe_customer_id: string }; Returns: string };
+      stripe_event_processed: { Args: { p_event_id: string }; Returns: boolean };
       support_workspace_summary: {
         Args: { p_staff_user_id: string; p_workspace_id: string };
         Returns: Json;
