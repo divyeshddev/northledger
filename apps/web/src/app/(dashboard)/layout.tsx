@@ -34,6 +34,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const canManageTeam = me.workspaces.some(
     (w) => w.corporationScope === 'all' && roleHas(w.role, 'member.read'),
   );
+  const canManageBilling = me.workspaces.some((w) => roleHas(w.role, 'billing.manage'));
   const role = selected?.role;
 
   return (
@@ -41,6 +42,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       navigation={buildAppNavigation({
         canManageTeam,
         canExport: !!role && roleHas(role, 'export.create'),
+        canManageBilling,
         canRunSetup: !!role && roleHas(role, 'corporation.operational_settings'),
         canReadShareholders: !!role && roleHas(role, 'shareholder.read'),
         canReadBankAccounts: !!role && roleHas(role, 'bank_account.read'),

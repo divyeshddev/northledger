@@ -79,6 +79,8 @@ $$, array['bank_accounts.account_type', 'bank_accounts.corporation_id', 'bank_ac
 'profiles.locale', 'profiles.timezone', 'shareholders.corporation_id', 'shareholders.name',
 'shareholders.status', 'suppliers.corporation_id', 'suppliers.default_category_id', 'suppliers.default_tax_code', 'suppliers.email', 'suppliers.name', 'suppliers.notes',
 'suppliers.phone', 'suppliers.status', 'suppliers.tax_number', 'suppliers.website',
+'tasks.assigned_to', 'tasks.client_id', 'tasks.contract_id', 'tasks.corporation_id', 'tasks.description', 'tasks.due_date',
+'tasks.priority', 'tasks.remind_days_before', 'tasks.status', 'tasks.task_type', 'tasks.title',
 'time_entries.client_request_id', 'time_entries.contract_id', 'time_entries.corporation_id',
 'time_entries.description', 'time_entries.entry_date', 'time_entries.is_billable', 'time_entries.quantity',
 'time_entries.unit'],
@@ -114,21 +116,21 @@ select results_eq($$select fn collate "default" from callable where auth order b
 select results_eq($$select fn collate "default" from callable where svc order by 1$$, array[
   'workflow.advance_contract_recurrence', 'workflow.advisory_facts', 'workflow.allocate_payment', 'workflow.apply_credit_note',
   'workflow.approve_payroll_run', 'workflow.attach_expense_receipt', 'workflow.bulk_categorize_expenses', 'workflow.cancel_dividend',
-  'workflow.close_fiscal_year', 'workflow.create_account', 'workflow.declare_dividend', 'workflow.delete_expense_draft',
+  'workflow.claim_subscription_sync', 'workflow.close_fiscal_year', 'workflow.complete_subscription_sync', 'workflow.create_account', 'workflow.declare_dividend', 'workflow.delete_expense_draft',
   'workflow.delete_invoice_draft', 'workflow.delete_mileage_log', 'workflow.delete_payroll_run_draft', 'workflow.export_manifest', 'workflow.export_rows', 'workflow.file_gst_hst_period',
-  'workflow.finalize_document', 'workflow.generate_fiscal_year', 'workflow.generate_gst_hst_periods', 'workflow.gst_hst_period_lines',
-  'workflow.gst_hst_threshold_data', 'workflow.gst_hst_worksheet_data', 'workflow.issue_credit_note', 'workflow.issue_invoice',
-  'workflow.lock_period', 'workflow.log_auth_event', 'workflow.log_report_export', 'workflow.mark_invoice_sent', 'workflow.pay_expense', 'workflow.pay_payroll_run',
+  'workflow.finalize_document', 'workflow.generate_fiscal_year', 'workflow.generate_gst_hst_periods', 'workflow.get_stripe_customer', 'workflow.gst_hst_period_lines',
+  'workflow.gst_hst_threshold_data', 'workflow.gst_hst_worksheet_data', 'workflow.idempotency_begin', 'workflow.idempotency_finish', 'workflow.issue_credit_note', 'workflow.issue_invoice',
+  'workflow.lapse_overdue_subscriptions', 'workflow.lock_period', 'workflow.log_auth_event', 'workflow.log_report_export', 'workflow.mark_invoice_sent', 'workflow.pay_expense', 'workflow.pay_payroll_run',
   'workflow.post_adjustment', 'workflow.post_expense', 'workflow.post_opening_balances', 'workflow.rate_limit_hit', 'workflow.record_bank_transfer',
   'workflow.record_gst_hst_payment', 'workflow.record_other_income', 'workflow.record_payment', 'workflow.record_payroll_remittance',
-  'workflow.refund_unapplied', 'workflow.reimburse_mileage', 'workflow.relock_period', 'workflow.reopen_fiscal_year', 'workflow.report_balances', 'workflow.report_general_ledger', 'workflow.report_monthly_pl', 'workflow.reverse_payroll_run',
-  'workflow.review_employee_ei', 'workflow.review_expense', 'workflow.review_payroll_run', 'workflow.review_write_off',
+  'workflow.refund_unapplied', 'workflow.register_device', 'workflow.reimburse_mileage', 'workflow.relock_period', 'workflow.reopen_fiscal_year', 'workflow.report_balances', 'workflow.report_general_ledger', 'workflow.report_monthly_pl', 'workflow.reverse_payroll_run',
+  'workflow.review_employee_ei', 'workflow.review_expense', 'workflow.review_payroll_run', 'workflow.review_write_off', 'workflow.revoke_device',
   'workflow.save_credit_note_draft', 'workflow.save_employee', 'workflow.save_expense_category', 'workflow.save_expense_draft',
-  'workflow.save_invoice_draft', 'workflow.save_mileage_log', 'workflow.save_payroll_profile', 'workflow.save_payroll_run', 'workflow.save_vehicle',
-  'workflow.settle_dividend', 'workflow.shareholder_loan_action', 'workflow.unlock_period', 'workflow.update_account',
-  'workflow.update_dividend_records', 'workflow.void_expense', 'workflow.void_invoice', 'workflow.void_payment', 'workflow.write_off_invoice',
+  'workflow.save_invoice_draft', 'workflow.save_mileage_log', 'workflow.save_payroll_profile', 'workflow.save_payroll_run', 'workflow.save_stripe_customer', 'workflow.save_vehicle',
+  'workflow.settle_dividend', 'workflow.shareholder_loan_action', 'workflow.stripe_customer_workspace', 'workflow.stripe_event_processed', 'workflow.unlock_period', 'workflow.update_account',
+  'workflow.update_dividend_records', 'workflow.void_expense', 'workflow.void_invoice', 'workflow.void_payment', 'workflow.workspace_billing_usage', 'workflow.write_off_invoice',
   'workflow.year_end_checklist'
-], 'the functions callable by service_role are exactly the allowlisted workflow functions (2a: 3, 2b: 6, Phase 4: 35, Phase 5: 22, Phase 6: 3, export: 2)');
+], 'the functions callable by service_role are exactly the allowlisted workflow functions (2a: 3, 2b: 6, Phase 4: 35, Phase 5: 22, Phase 6: 3, Phase 7: 8, Phase 8: 4, export: 2)');
 select is_empty($$
   select c.fn from callable c join pg_proc p on p.oid = c.oid
   where c.auth and exists (select 1 from unnest(p.proargnames) a where a ilike '%actor%')
@@ -209,7 +211,7 @@ select is_empty($$
     ('ledger.period_lock_events', 'corporation_id'), ('ledger.fiscal_year_closings', 'corporation_id'),
     ('ledger.journal_entries', 'corporation_id'), ('ledger.journal_lines', 'corporation_id'),
     ('public.clients', 'corporation_id'), ('public.client_contacts', 'corporation_id'), ('public.contracts', 'corporation_id'),
-    ('public.suppliers', 'corporation_id'), ('public.time_entries', 'corporation_id'), ('public.shareholders', 'corporation_id'),
+    ('public.suppliers', 'corporation_id'), ('public.tasks', 'corporation_id'), ('public.time_entries', 'corporation_id'), ('public.shareholders', 'corporation_id'),
     ('public.shareholdings', 'corporation_id'), ('public.bank_accounts', 'corporation_id'),
     ('public.corporation_gst_registrations', 'corporation_id'), ('public.corporation_gst_methods', 'corporation_id'),
     ('public.corporation_payroll_settings', 'corporation_id'), ('public.client_documents', 'corporation_id'),

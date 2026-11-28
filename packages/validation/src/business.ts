@@ -110,8 +110,12 @@ const patch = <T extends z.ZodRawShape>(shape: T) =>
     .strict()
     .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to change.' });
 
+/** Incremental sync: only rows changed at or after this instant (ISO 8601), oldest change first. */
+export const updatedSince = z.string().datetime({ offset: true }).optional();
+
 /** Page and search parameters shared by every list. */
 export const pageQuery = z.object({
+  updatedSince,
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).max(100_000).default(0),
 });

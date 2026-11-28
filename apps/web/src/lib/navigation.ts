@@ -7,6 +7,7 @@ export type NavIconName =
   | 'contracts'
   | 'time'
   | 'suppliers'
+  | 'tasks'
   | 'documents'
   | 'corporation'
   | 'shareholders'
@@ -45,6 +46,7 @@ export interface NavGroup {
 export interface NavAccess {
   canManageTeam: boolean;
   canExport: boolean;
+  canManageBilling: boolean;
   canRunSetup: boolean;
   canReadShareholders: boolean;
   canReadBankAccounts: boolean;
@@ -77,6 +79,7 @@ export function buildAppNavigation(access: NavAccess): NavGroup[] {
         { label: 'Contracts', href: '/contracts', icon: 'contracts' },
         { label: 'Time', href: '/time', icon: 'time' },
         { label: 'Suppliers', href: '/suppliers', icon: 'suppliers' },
+        { label: 'Tasks', href: '/tasks', icon: 'tasks' },
         { label: 'Documents', href: '/documents', icon: 'documents' },
       ],
     },
@@ -155,6 +158,9 @@ export function buildAppNavigation(access: NavAccess): NavGroup[] {
           : []),
         ...(access.canExport
           ? [{ label: 'Export data', href: '/settings/export', icon: 'documents' as const }]
+          : []),
+        ...(access.canManageBilling
+          ? [{ label: 'Billing', href: '/settings/billing', icon: 'credits' as const }]
           : []),
         { label: 'Security', href: '/settings/security', icon: 'security' as const },
       ],

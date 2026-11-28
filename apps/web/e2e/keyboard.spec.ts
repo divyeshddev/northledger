@@ -109,6 +109,7 @@ test.describe('honest, working sign-in and navigation', () => {
       'Contracts',
       'Time',
       'Suppliers',
+      'Tasks',
       'Documents',
       'Invoices',
       'Receipts',
@@ -129,6 +130,7 @@ test.describe('honest, working sign-in and navigation', () => {
       'Opening balances',
       'Team',
       'Export data',
+      'Billing',
       'Security',
     ]);
   });

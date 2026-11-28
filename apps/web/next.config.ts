@@ -13,6 +13,14 @@ const config: NextConfig = {
   async headers() {
     return [
       {
+        // The service worker must never be served from a cache, or a fix could not reach installed apps.
+        source: '/sw.js',
+        headers: [
+          { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+          { key: 'Content-Type', value: 'text/javascript; charset=utf-8' },
+        ],
+      },
+      {
         source: '/:path*',
         headers: [
           { key: 'X-Content-Type-Options', value: 'nosniff' },
