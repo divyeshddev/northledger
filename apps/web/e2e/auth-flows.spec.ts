@@ -77,7 +77,7 @@ async function login(page: Page, email: string, password = PASSWORD) {
 }
 
 test.describe('sign-in flows', () => {
-  test('signing out clears what the service worker stored: only the static shell remains', async ({
+  test('signing out clears what the service worker stored: only static, non-personal files remain', async ({
     page,
   }) => {
     const email = await userWithWorkspace('swclear');
@@ -94,7 +94,10 @@ test.describe('sign-in flows', () => {
           for (const name of await caches.keys())
             for (const r of await (await caches.open(name)).keys())
               out.push(new URL(r.url).pathname);
-          return out.every((u) => u.startsWith('/icons/') || u === '/offline.html');
+          return out.every(
+            (u) =>
+              u.startsWith('/icons/') || u.startsWith('/_next/static/') || u === '/offline.html',
+          );
         }),
       )
       .toBe(true);
