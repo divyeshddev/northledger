@@ -19,6 +19,7 @@ grant create on schema workflow, private to nl_workflow;
 -- not given the same two statements shows up as a short count in pgTAP 116, which is the intended alarm.
 grant usage on schema ref to nl_workflow;
 grant select on ref.table_classes to nl_workflow;
+create policy table_classes_workflow_read on ref.table_classes for select to nl_workflow using (true);
 do $$
 declare r record;
 begin
