@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -7,9 +8,11 @@ import { describe, expect, it } from 'vitest';
  * import only relative files, each other, zod and decimal.js: never React, Next, Supabase, server-only or Node built-ins, and
  * never touch browser globals. (A real Expo scratch app is Phase 9; this is the static guard that keeps the door open.)
  */
-const packages = ['../../domain/src', '../../validation/src', '../../api-client/src'].map((p) =>
-  resolve(__dirname, p),
-);
+const packages = [
+  '../../packages/domain/src',
+  '../../packages/validation/src',
+  '../../packages/api-client/src',
+].map((p) => resolve(process.cwd(), p));
 const ALLOWED = [
   /^\./,
   /^@northledger\/(domain|validation|api-client)(\/|$)/,
