@@ -35,9 +35,8 @@ create function workflow.register_device(
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare v_id uuid;
 begin
-  if p_actor_user_id is null or not exists (select 1 from public.profiles p where p.id = p_actor_user_id) then
-    raise exception 'unknown user' using errcode = 'P0002';
-  end if;
+  if p_actor_user_id is null then raise exception 'unknown user' using errcode = 'P0002'; end if;
+  -- an unknown user fails the foreign key to auth.users (23503)
   insert into public.device_tokens (user_id, platform, token, device_name, app_version)
   values (p_actor_user_id, p_platform, p_token, p_device_name, p_app_version)
   on conflict (platform, token) do update

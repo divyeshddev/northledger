@@ -11,7 +11,7 @@ select is(workflow.register_device(tests.u('alice'), 'ios', 'token-alice-ios-000
 select is((select device_name from public.device_tokens where id = (select id from d1)), 'iPhone 15', 'and updates its name');
 select throws_ok($$select workflow.register_device(tests.u('alice'), 'windows', 'token-alice-ios-0000000002')$$, '23514', null, 'an unknown platform is refused');
 select throws_ok($$select workflow.register_device(tests.u('alice'), 'ios', 'short')$$, '23514', null, 'a token that is too short is refused');
-select throws_ok($$select workflow.register_device(md5('nobody')::uuid, 'ios', 'token-nobody-000000000001')$$, 'P0002', null, 'an unknown user is refused');
+select throws_ok($$select workflow.register_device(md5('nobody')::uuid, 'ios', 'token-nobody-000000000001')$$, '23503', null, 'an unknown user is refused');
 
 -- visibility and column privileges
 select tests.login_as(tests.u('alice'));
