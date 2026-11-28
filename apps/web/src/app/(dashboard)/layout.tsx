@@ -54,6 +54,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
         canReadDividends: !!role && roleHas(role, 'dividend.read'),
         canReadGst: !!role && roleHas(role, 'gst.read'),
         canReadReports: !!role && roleHas(role, 'report.read'),
+        canSeeSupportAccess: me.workspaces.some((w) => roleHas(w.role, 'audit.read_workspace')),
+        canCloseWorkspace: me.workspaces.some((w) => roleHas(w.role, 'workspace.close')),
       })}
       corporations={me.corporations.map((c) => ({
         id: c.id,

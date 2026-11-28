@@ -130,6 +130,8 @@ test.describe('honest, working sign-in and navigation', () => {
       'Team',
       'Billing',
       'Security',
+      'Support access',
+      'Close workspace',
     ]);
   });
 
