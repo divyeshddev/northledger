@@ -163,6 +163,15 @@ export function buildAppNavigation(access: NavAccess): NavGroup[] {
           ? [{ label: 'Billing', href: '/settings/billing', icon: 'credits' as const }]
           : []),
         { label: 'Security', href: '/settings/security', icon: 'security' as const },
+        ...(access.canManageBilling
+          ? [
+              {
+                label: 'Delete workspace',
+                href: '/settings/delete-workspace',
+                icon: 'security' as const,
+              },
+            ]
+          : []),
       ],
     },
   ];
