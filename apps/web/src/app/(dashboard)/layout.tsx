@@ -40,6 +40,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <AppShell
       navigation={buildAppNavigation({
         canManageTeam,
+        canExport: !!role && roleHas(role, 'export.create'),
         canRunSetup: !!role && roleHas(role, 'corporation.operational_settings'),
         canReadShareholders: !!role && roleHas(role, 'shareholder.read'),
         canReadBankAccounts: !!role && roleHas(role, 'bank_account.read'),

@@ -128,6 +128,7 @@ test.describe('honest, working sign-in and navigation', () => {
       'Accounting setup',
       'Opening balances',
       'Team',
+      'Export data',
       'Security',
     ]);
   });

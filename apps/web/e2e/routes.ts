@@ -28,6 +28,7 @@ export const appRoutes = [
   '/reports',
   '/setup',
   '/settings/corporation',
+  '/settings/export',
   '/settings/shareholders',
   '/settings/bank-accounts',
   '/settings/opening-balances',

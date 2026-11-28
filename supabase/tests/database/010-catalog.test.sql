@@ -115,7 +115,7 @@ select results_eq($$select fn collate "default" from callable where svc order by
   'workflow.advance_contract_recurrence', 'workflow.advisory_facts', 'workflow.allocate_payment', 'workflow.apply_credit_note',
   'workflow.approve_payroll_run', 'workflow.attach_expense_receipt', 'workflow.bulk_categorize_expenses', 'workflow.cancel_dividend',
   'workflow.close_fiscal_year', 'workflow.create_account', 'workflow.declare_dividend', 'workflow.delete_expense_draft',
-  'workflow.delete_invoice_draft', 'workflow.delete_mileage_log', 'workflow.delete_payroll_run_draft', 'workflow.file_gst_hst_period',
+  'workflow.delete_invoice_draft', 'workflow.delete_mileage_log', 'workflow.delete_payroll_run_draft', 'workflow.export_manifest', 'workflow.export_rows', 'workflow.file_gst_hst_period',
   'workflow.finalize_document', 'workflow.generate_fiscal_year', 'workflow.generate_gst_hst_periods', 'workflow.gst_hst_period_lines',
   'workflow.gst_hst_threshold_data', 'workflow.gst_hst_worksheet_data', 'workflow.issue_credit_note', 'workflow.issue_invoice',
   'workflow.lock_period', 'workflow.log_auth_event', 'workflow.log_report_export', 'workflow.mark_invoice_sent', 'workflow.pay_expense', 'workflow.pay_payroll_run',
@@ -128,7 +128,7 @@ select results_eq($$select fn collate "default" from callable where svc order by
   'workflow.settle_dividend', 'workflow.shareholder_loan_action', 'workflow.unlock_period', 'workflow.update_account',
   'workflow.update_dividend_records', 'workflow.void_expense', 'workflow.void_invoice', 'workflow.void_payment', 'workflow.write_off_invoice',
   'workflow.year_end_checklist'
-], 'the functions callable by service_role are exactly the allowlisted workflow functions (2a: 3, 2b: 6, Phase 4: 35, Phase 5: 22, Phase 6: 3)');
+], 'the functions callable by service_role are exactly the allowlisted workflow functions (2a: 3, 2b: 6, Phase 4: 35, Phase 5: 22, Phase 6: 3, export: 2)');
 select is_empty($$
   select c.fn from callable c join pg_proc p on p.oid = c.oid
   where c.auth and exists (select 1 from unnest(p.proargnames) a where a ilike '%actor%')
