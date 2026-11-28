@@ -59,6 +59,7 @@ export interface NavAccess {
   canReadDividends: boolean;
   canReadGst: boolean;
   canReadReports: boolean;
+  canImport: boolean;
 }
 
 export function buildAppNavigation(access: NavAccess): NavGroup[] {
@@ -155,6 +156,9 @@ export function buildAppNavigation(access: NavAccess): NavGroup[] {
           : []),
         ...(access.canManageTeam
           ? [{ label: 'Team', href: '/settings/team', icon: 'team' as const }]
+          : []),
+        ...(access.canImport
+          ? [{ label: 'Import clients', href: '/settings/import', icon: 'clients' as const }]
           : []),
         ...(access.canExport
           ? [{ label: 'Export data', href: '/settings/export', icon: 'documents' as const }]

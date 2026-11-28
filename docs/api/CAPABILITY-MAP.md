@@ -35,6 +35,7 @@ calls an endpoint that is not in `docs/api/openapi.json`, or when a server actio
 | page: settings/accounting/numbering-section | `GET /corporations/{corporationId}/numbering`<br>`PUT /corporations/{corporationId}/numbering` |
 | page: settings/corporation/corporation-settings | `GET /corporations/{corporationId}` |
 | page: settings/export/export-panel | `GET /corporations/{corporationId}/export` |
+| page: settings/import/import-panel | `POST /corporations/{corporationId}/imports/clients`<br>`POST /corporations/{corporationId}/imports/{x}/revert` |
 | page: settings/opening-balances/opening-balances-page | `GET /corporations/{corporationId}` |
 | page: settings/shareholders/shareholders-page | `GET /corporations/{corporationId}` |
 | page: settings/team/team-manager | `DELETE /workspaces/{x}/invitations/{x}`<br>`DELETE /workspaces/{x}/members/{x}`<br>`GET /workspaces/{x}/invitations`<br>`GET /workspaces/{x}/members`<br>`PATCH /workspaces/{x}/members/{x}`<br>`POST /workspaces/{x}/invitations` |

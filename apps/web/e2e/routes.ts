@@ -35,6 +35,7 @@ export const appRoutes = [
   '/settings/bank-accounts',
   '/settings/opening-balances',
   '/settings/team',
+  '/settings/import',
   '/settings/security',
 ] as const;
 /** The onboarding page needs a user with no workspace: the saved "fresh" session. */
