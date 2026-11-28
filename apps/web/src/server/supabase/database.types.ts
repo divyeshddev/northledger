@@ -3861,6 +3861,7 @@ export type Database = {
           description: string | null;
           due_date: string | null;
           id: string;
+          overdue_notified_on: string | null;
           priority: string;
           remind_days_before: number | null;
           reminded_for_date: string | null;
@@ -3885,6 +3886,7 @@ export type Database = {
           description?: string | null;
           due_date?: string | null;
           id?: string;
+          overdue_notified_on?: string | null;
           priority?: string;
           remind_days_before?: number | null;
           reminded_for_date?: string | null;
@@ -3908,6 +3910,7 @@ export type Database = {
           description?: string | null;
           due_date?: string | null;
           id?: string;
+          overdue_notified_on?: string | null;
           priority?: string;
           remind_days_before?: number | null;
           reminded_for_date?: string | null;
