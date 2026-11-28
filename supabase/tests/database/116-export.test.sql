@@ -51,7 +51,9 @@ select throws_ok($$select workflow.export_rows(tests.u('bob'), tests.corp('A1'),
 select lives_ok($$select workflow.export_manifest(tests.u('frank'), tests.corp('A1'))$$, 'an accountant may export');
 
 -- a lapsed (read-only) workspace can still export
+select tests.logout();
 update public.workspace_entitlements set mode = 'lapsed' where workspace_id = tests.ws('A');
+select tests.login_as_service();
 select lives_ok($$select workflow.export_manifest(tests.u('alice'), tests.corp('A1'))$$, 'a lapsed workspace can still export');
 select is(jsonb_array_length(workflow.export_rows(tests.u('alice'), tests.corp('A1'), 'public.clients', 0, 100)), 1, 'and read its pages');
 
