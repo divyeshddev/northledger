@@ -69,7 +69,7 @@ export async function withIdempotency(
     throw e;
   }
   let body: unknown = null;
-  let status = res.status;
+  const status = res.status;
   if (status >= 200 && status < 300) {
     const out = await res.clone().text();
     const json = res.headers.get('content-type')?.includes('json') && out.length <= MAX_BODY;

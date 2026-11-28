@@ -29,11 +29,11 @@ export default function manifest(): MetadataRoute.Manifest {
     shortcuts: [
       {
         name: 'Add expense',
-        url: '/expenses?new=1',
-        description: 'Record an expense with a receipt',
+        url: '/expenses',
+        description: 'Open expenses to record one with a receipt',
       },
-      { name: 'Add time', url: '/time?new=1', description: 'Log time against a contract' },
-      { name: 'Add trip', url: '/mileage?new=1', description: 'Log a business trip' },
+      { name: 'Add time', url: '/time', description: 'Open the time sheet' },
+      { name: 'Add trip', url: '/mileage', description: 'Open mileage to log a trip' },
     ],
   };
 }

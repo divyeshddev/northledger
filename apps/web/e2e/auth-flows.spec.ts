@@ -77,6 +77,29 @@ async function login(page: Page, email: string, password = PASSWORD) {
 }
 
 test.describe('sign-in flows', () => {
+  test('signing out clears what the service worker stored: only the static shell remains', async ({
+    page,
+  }) => {
+    const email = await userWithWorkspace('swclear');
+    await login(page, email);
+    await expect(page).toHaveURL(/\/dashboard/);
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+    await page.reload();
+    await page.getByRole('button', { name: 'Log out' }).click();
+    await expect(page).toHaveURL(/\/login/);
+    await expect
+      .poll(async () =>
+        page.evaluate(async () => {
+          const out: string[] = [];
+          for (const name of await caches.keys())
+            for (const r of await (await caches.open(name)).keys())
+              out.push(new URL(r.url).pathname);
+          return out.every((u) => u.startsWith('/icons/') || u === '/offline.html');
+        }),
+      )
+      .toBe(true);
+  });
+
   test('password login lands on the dashboard; logout ends the session and the dashboard redirects', async ({
     page,
   }) => {

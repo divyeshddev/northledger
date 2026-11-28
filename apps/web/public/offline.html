@@ -1,24 +1,67 @@
 <!doctype html>
 <html lang="en-CA">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Offline · NorthLedger</title>
-<style>
-  :root{color-scheme:light dark}
-  body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:env(safe-area-inset-top) 1.5rem env(safe-area-inset-bottom);font:16px/1.5 system-ui,sans-serif;background:#F7F3EA;color:#0A121C}
-  @media (prefers-color-scheme:dark){body{background:#0A121C;color:#F7F3EA}}
-  main{max-width:26rem}
-  h1{font:600 1.5rem/1.2 Georgia,serif;margin:0 0 .75rem}
-  a{display:inline-block;margin-top:1rem;padding:.75rem 1.25rem;min-height:44px;box-sizing:border-box;border-radius:6px;background:#0A121C;color:#F7F3EA;text-decoration:none}
-  @media (prefers-color-scheme:dark){a{background:#F7F3EA;color:#0A121C}}
-</style>
-</head>
-<body>
-<main>
-  <h1>You are offline</h1>
-  <p>NorthLedger needs a connection to show your financial records. Nothing you entered has been sent, and no financial data is stored on this device. Reconnect and try again.</p>
-  <a href="/dashboard">Try again</a>
-</main>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Offline · NorthLedger</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: env(safe-area-inset-top) 1.5rem env(safe-area-inset-bottom);
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        background: #f7f3ea;
+        color: #0a121c;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #0a121c;
+          color: #f7f3ea;
+        }
+      }
+      main {
+        max-width: 26rem;
+      }
+      h1 {
+        font:
+          600 1.5rem/1.2 Georgia,
+          serif;
+        margin: 0 0 0.75rem;
+      }
+      a {
+        display: inline-block;
+        margin-top: 1rem;
+        padding: 0.75rem 1.25rem;
+        min-height: 44px;
+        box-sizing: border-box;
+        border-radius: 6px;
+        background: #0a121c;
+        color: #f7f3ea;
+        text-decoration: none;
+      }
+      @media (prefers-color-scheme: dark) {
+        a {
+          background: #f7f3ea;
+          color: #0a121c;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>You are offline</h1>
+      <p>
+        NorthLedger needs a connection to show your financial records. Nothing you entered has been
+        sent, and no financial data is stored on this device. Reconnect and try again.
+      </p>
+      <a href="/dashboard">Try again</a>
+    </main>
+  </body>
 </html>

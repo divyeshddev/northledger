@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
 
 interface InstallPromptEvent extends Event {
@@ -15,7 +15,18 @@ const DISMISS_KEY = 'nl-install-dismissed';
  * Offline is announced, never silent: a role="status" banner appears while navigator.onLine is false.
  */
 export function PwaProvider() {
-  const [online, setOnline] = useState(true);
+  const online = useSyncExternalStore(
+    (notify) => {
+      window.addEventListener('online', notify);
+      window.addEventListener('offline', notify);
+      return () => {
+        window.removeEventListener('online', notify);
+        window.removeEventListener('offline', notify);
+      };
+    },
+    () => navigator.onLine,
+    () => true,
+  );
   const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
 
   useEffect(() => {
@@ -24,9 +35,6 @@ export function PwaProvider() {
         /* the app works without it; there is nothing to tell the user */
       });
     }
-    setOnline(navigator.onLine);
-    const up = () => setOnline(true);
-    const down = () => setOnline(false);
     const onPrompt = (e: Event) => {
       e.preventDefault();
       let dismissed = false;
@@ -37,13 +45,9 @@ export function PwaProvider() {
       }
       if (!dismissed) setInstallEvent(e as InstallPromptEvent);
     };
-    window.addEventListener('online', up);
-    window.addEventListener('offline', down);
     window.addEventListener('beforeinstallprompt', onPrompt);
     window.addEventListener('appinstalled', () => setInstallEvent(null));
     return () => {
-      window.removeEventListener('online', up);
-      window.removeEventListener('offline', down);
       window.removeEventListener('beforeinstallprompt', onPrompt);
     };
   }, []);

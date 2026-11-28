@@ -57,3 +57,6 @@ export function createApiClient({ baseUrl, getAccessToken, fetch: f = fetch }: A
   }
   return { request };
 }
+
+export { createEndpoints, operations } from './endpoints';
+export type { CallArgs, OperationId, OperationTypes } from './endpoints';

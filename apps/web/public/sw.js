@@ -9,13 +9,20 @@ const SHELL = [
   '/icons/apple-touch-icon.png',
 ];
 
+async function precache() {
+  const c = await caches.open(CACHE);
+  await c.addAll(SHELL);
+}
+
+/** Deletes every cache this worker owns, then restores the static shell (no user data) so the offline page still works. */
 async function clearAll() {
   const names = await caches.keys();
   await Promise.all(names.filter((n) => n.startsWith('nl-')).map((n) => caches.delete(n)));
+  await precache().catch(() => {});
 }
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil(precache().then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
@@ -23,7 +30,9 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((names) =>
-        Promise.all(names.filter((n) => n.startsWith('nl-') && n !== CACHE).map((n) => caches.delete(n))),
+        Promise.all(
+          names.filter((n) => n.startsWith('nl-') && n !== CACHE).map((n) => caches.delete(n)),
+        ),
       )
       .then(() => self.clients.claim()),
   );
