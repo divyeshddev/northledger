@@ -3,7 +3,8 @@
 --  * ops.job_runs: one row per run of a scheduled job. Written only by the job wrapper (which runs as the cron owner),
 --    read only through the platform-staff workflow functions. Holds no tenant data and no stack traces: the error text is the
 --    database's message, cut to 300 characters.
---  * private.run_lapse_overdue_job(): calls workflow.lapse_overdue_subscriptions() with the default grace period, records the
+--  * private.run_lapse_overdue_job(grace): calls workflow.lapse_overdue_subscriptions() with the default grace period (the
+--    optional argument exists for tests; the schedule passes none), records the
 --    outcome, and never raises (a failing job must not break pg_cron's own bookkeeping; the failure is a row). Runs hourly.
 --    It is SECURITY INVOKER and meant to be run by pg_cron as the postgres role; no API role can execute it.
 create table ops.job_runs (
@@ -25,13 +26,13 @@ grant select on ops.job_runs to nl_definer;
 create policy job_runs_definer on ops.job_runs for select to nl_definer using (true);
 insert into ref.table_classes (table_name, class) values ('ops.job_runs', 'ops');
 
-create function private.run_lapse_overdue_job() returns void
+create function private.run_lapse_overdue_job(p_grace interval default null) returns void
 language plpgsql set search_path = '' as $$
 declare v_id bigint; v_n integer;
 begin
   insert into ops.job_runs (job_name) values ('lapse_overdue_subscriptions') returning id into v_id;
   begin
-    v_n := workflow.lapse_overdue_subscriptions();
+    v_n := case when p_grace is null then workflow.lapse_overdue_subscriptions() else workflow.lapse_overdue_subscriptions(p_grace) end;
     update ops.job_runs set finished_at = now(), ok = true, affected = v_n where id = v_id;
   exception when others then
     update ops.job_runs set finished_at = now(), ok = false, error = pg_catalog.left(sqlerrm, 300) where id = v_id;
