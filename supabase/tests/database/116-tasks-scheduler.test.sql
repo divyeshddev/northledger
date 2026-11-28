@@ -10,11 +10,14 @@ grant execute on function pg_temp.at(date, integer) to public;
 -- roles and tenancy ---------------------------------------------------------------------------------------------------
 select tests.login_as(tests.u('dave'));
 select lives_ok($$insert into public.tasks (corporation_id, title, due_date, remind_days_before) values (tests.corp('A1'), 'Call client', date '2030-03-10', 2)$$, 'a Bookkeeper creates a task');
+select tests.logout();
 select tests.login_as(tests.u('erin'));
 select throws_ok($$insert into public.tasks (corporation_id, title) values (tests.corp('A1'), 'Nope')$$, '42501', null, 'a Viewer cannot create a task');
 select is((select count(*) from public.tasks)::integer, 1, 'a Viewer can read tasks');
+select tests.logout();
 select tests.login_as(tests.u('bob'));
 select is((select count(*) from public.tasks)::integer, 0, 'another workspace sees nothing');
+select tests.logout();
 select tests.login_as(tests.u('dave'));
 select throws_ok($$insert into public.tasks (corporation_id, title, assigned_to) values (tests.corp('A1'), 'x', tests.u('bob'))$$, '23503', null, 'the assignee must belong to the corporation');
 select throws_ok($$insert into public.tasks (corporation_id, title, source, source_key) values (tests.corp('A1'), 'x', 'system', 'k')$$, '42501', null, 'a person cannot set source columns');
