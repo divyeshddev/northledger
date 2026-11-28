@@ -5585,6 +5585,10 @@ export type Database = {
         };
         Returns: Json;
       };
+      report_monthly_pl: {
+        Args: { p_actor_user_id: string; p_corporation_id: string; p_from: string; p_to: string };
+        Returns: Json;
+      };
       reverse_payroll_run: {
         Args: {
           p_actor_user_id: string;

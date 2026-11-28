@@ -121,7 +121,7 @@ select results_eq($$select fn collate "default" from callable where svc order by
   'workflow.lapse_overdue_subscriptions', 'workflow.lock_period', 'workflow.log_auth_event', 'workflow.log_report_export', 'workflow.mark_invoice_sent', 'workflow.pay_expense', 'workflow.pay_payroll_run',
   'workflow.post_adjustment', 'workflow.post_expense', 'workflow.post_opening_balances', 'workflow.rate_limit_hit', 'workflow.record_bank_transfer',
   'workflow.record_gst_hst_payment', 'workflow.record_other_income', 'workflow.record_payment', 'workflow.record_payroll_remittance',
-  'workflow.refund_unapplied', 'workflow.reimburse_mileage', 'workflow.relock_period', 'workflow.reopen_fiscal_year', 'workflow.report_balances', 'workflow.report_general_ledger', 'workflow.reverse_payroll_run',
+  'workflow.refund_unapplied', 'workflow.reimburse_mileage', 'workflow.relock_period', 'workflow.reopen_fiscal_year', 'workflow.report_balances', 'workflow.report_general_ledger', 'workflow.report_monthly_pl', 'workflow.reverse_payroll_run',
   'workflow.review_employee_ei', 'workflow.review_expense', 'workflow.review_payroll_run', 'workflow.review_write_off',
   'workflow.save_credit_note_draft', 'workflow.save_employee', 'workflow.save_expense_category', 'workflow.save_expense_draft',
   'workflow.save_invoice_draft', 'workflow.save_mileage_log', 'workflow.save_payroll_profile', 'workflow.save_payroll_run', 'workflow.save_stripe_customer', 'workflow.save_vehicle',
