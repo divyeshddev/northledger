@@ -23,7 +23,8 @@ select throws_ok($$insert into public.tasks (corporation_id, title, assigned_to)
 select throws_ok($$insert into public.tasks (corporation_id, title, source, source_key) values (tests.corp('A1'), 'x', 'system', 'k')$$, '42501', null, 'a person cannot set source columns');
 select tests.logout();
 
--- scheduler -----------------------------------------------------------------------------------------------------------
+-- scheduler (pg_cron runs as postgres) --------------------------------------------------------------------------------
+set local role postgres;
 delete from public.notifications;
 update public.tasks set assigned_to = null;
 -- 2030-03-08 08:00 Toronto: reminder window opens (due 03-10, 2 days before); no assignee, so the workspace owner is told
