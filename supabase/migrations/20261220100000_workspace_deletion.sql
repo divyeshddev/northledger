@@ -204,16 +204,22 @@ begin
 end $$;
 
 -- ── the destructive step ────────────────────────────────────────────────────────────────────
--- Owned by postgres, not nl_definer or nl_workflow: erasing a corporation's records must get past the append-only ledger triggers,
--- which no application identity can (that is the point of them). It switches triggers off for this transaction only
--- (session_replication_role = replica; foreign keys are triggers too, so the row order does not matter), deletes by catalog
--- (every table of ref.table_classes that carries workspace_id or corporation_id, so a later table is included automatically,
--- and a pgTAP test pins that nothing is left), and writes the audit row. It refuses unless the deletion is due, the retention
--- date has passed, and the stored files are already gone. It is the only function that does this; see SECURITY-LIMITATIONS.
+-- Owned by postgres, not nl_definer or nl_workflow. Erasing a corporation's records has to get past the append-only ledger and
+-- freeze triggers, which no application identity can. It does NOT switch triggers or foreign keys off. Instead (migration
+-- 20261220100100) every row-level trigger that fires on DELETE carries a WHEN clause that exempts a row only when
+--     the transaction-local setting nl.erasure_workspace equals the ROW'S OWN workspace id   AND   current_user is postgres.
+-- This function sets that setting (set_config(..., true): it dies with the transaction) and is the only code that does. Foreign
+-- keys stay enforced, so the tables are deleted in whatever order the keys allow: a table whose rows are still referenced is
+-- retried after the others (a savepoint per attempt). Which tables: every table of ref.table_classes that carries workspace_id
+-- or corporation_id, so a later table is included automatically (a pgTAP test pins that nothing is left). It refuses unless the
+-- deletion is erasure_due, the retention date has passed and the stored files are already gone. One audit row survives the
+-- delete: workspace, who asked, when, row counts per table.
 create function workflow.erase_workspace(p_workspace_id uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   d platform.workspace_deletions; r record; v_corps uuid[]; v_n bigint; v_total bigint := 0;
+  v_pending text[] := '{}'; v_next text[]; v_tn text; v_progress boolean; v_counts jsonb := '{}'::jsonb;
+  v_cols jsonb := '{}'::jsonb;
 begin
   select * into d from platform.workspace_deletions where workspace_id = p_workspace_id for update;
   if not found or d.status <> 'erasure_due' or d.storage_purged_at is null
@@ -221,34 +227,52 @@ begin
     raise exception 'This workspace is not ready to be erased.' using errcode = '42501';
   end if;
   select coalesce(pg_catalog.array_agg(c.id), '{}') into v_corps from public.corporations c where c.workspace_id = p_workspace_id;
-  perform pg_catalog.set_config('session_replication_role', 'replica', true);
   for r in
     select t.table_name as tn,
-           exists (select 1 from pg_catalog.pg_attribute a where a.attrelid = t.table_name::regclass
-                    and a.attname = 'workspace_id' and not a.attisdropped) as has_ws,
-           exists (select 1 from pg_catalog.pg_attribute a where a.attrelid = t.table_name::regclass
-                    and a.attname = 'corporation_id' and not a.attisdropped) as has_corp
+           case when exists (select 1 from pg_catalog.pg_attribute a where a.attrelid = t.table_name::regclass
+                              and a.attname = 'workspace_id' and not a.attisdropped) then 'workspace_id'
+                when exists (select 1 from pg_catalog.pg_attribute a where a.attrelid = t.table_name::regclass
+                              and a.attname = 'corporation_id' and not a.attisdropped) then 'corporation_id' end as col
       from ref.table_classes t
      where t.class not in ('global_reference', 'audit')
        and t.table_name not in ('platform.workspace_deletions', 'public.workspaces')
-     order by t.table_name
   loop
-    if r.has_ws then
-      execute pg_catalog.format('delete from %s where workspace_id = $1', r.tn::regclass) using p_workspace_id;
-    elsif r.has_corp then
-      execute pg_catalog.format('delete from %s where corporation_id = any ($1)', r.tn::regclass) using v_corps;
-    else
-      continue;
+    if r.col is not null then
+      v_pending := v_pending || r.tn;
+      v_cols := v_cols || pg_catalog.jsonb_build_object(r.tn, r.col);
     end if;
-    get diagnostics v_n = row_count;
-    v_total := v_total + v_n;
+  end loop;
+  perform pg_catalog.set_config('nl.erasure_workspace', p_workspace_id::text, true);
+  loop
+    v_progress := false; v_next := '{}';
+    foreach v_tn in array v_pending loop
+      begin
+        if v_cols ->> v_tn = 'workspace_id' then
+          execute pg_catalog.format('delete from %s where workspace_id = $1', v_tn::regclass) using p_workspace_id;
+        else
+          execute pg_catalog.format('delete from %s where corporation_id = any ($1)', v_tn::regclass) using v_corps;
+        end if;
+        get diagnostics v_n = row_count;
+        if v_n > 0 then v_counts := v_counts || pg_catalog.jsonb_build_object(v_tn, v_n); end if;
+        v_total := v_total + v_n;
+        v_progress := true;
+      exception when foreign_key_violation then
+        v_next := v_next || v_tn;
+      end;
+    end loop;
+    exit when pg_catalog.cardinality(v_next) = 0;
+    if not v_progress then
+      raise exception 'Erasure could not order these tables: %', pg_catalog.array_to_string(v_next, ', ') using errcode = '23503';
+    end if;
+    v_pending := v_next;
   end loop;
   delete from public.workspaces where id = p_workspace_id;
-  perform pg_catalog.set_config('session_replication_role', 'origin', true);
+  perform pg_catalog.set_config('nl.erasure_workspace', '', true);
   update platform.workspace_deletions set status = 'erased', erased_at = now(), updated_at = now() where workspace_id = p_workspace_id;
   insert into audit.audit_logs (workspace_id, corporation_id, actor_user_id, actor_kind, action, entity_type, entity_id, metadata)
-  values (p_workspace_id, null, null, 'system', 'workspace.erased', 'workspace', p_workspace_id::text,
-          pg_catalog.jsonb_build_object('rows_deleted', v_total, 'retention_until', d.retention_until));
+  values (p_workspace_id, null, d.requested_by, 'system', 'workspace.erased', 'workspace', p_workspace_id::text,
+          pg_catalog.jsonb_build_object('rows_deleted', v_total, 'rows_by_table', v_counts, 'requested_by', d.requested_by,
+            'requested_at', d.requested_at, 'retention_until', d.retention_until, 'erased_at', now()));
   return pg_catalog.jsonb_build_object('erased', true, 'rows_deleted', v_total);
 end $$;
 

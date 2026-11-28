@@ -1,0 +1,68 @@
+-- Workspace erasure (D-151): the append-only, freeze and write-identity triggers must not block workflow.erase_workspace, and
+-- nothing else. Rather than editing every trigger function, every row-level trigger on public.* and ledger.* that fires on DELETE is
+-- recreated with a WHEN clause:
+--
+--   NOT (current_setting('nl.erasure_workspace', true) IS NOT DISTINCT FROM OLD.workspace_id::text AND current_user = 'postgres')
+--
+-- A row is exempt only when the transaction-local setting names the row's OWN workspace and the code runs as postgres (the owner
+-- of the SECURITY DEFINER eraser). An API user, nl_workflow or nl_definer who sets the setting stays blocked (current_user), and
+-- so does a row of any other workspace (id mismatch). The audit_row AFTER DELETE triggers are exempted too, so erasing does not
+-- write one audit row per deleted row; the eraser writes one summary row instead.
+--
+-- A trigger on INSERT or UPDATE and DELETE cannot use OLD in WHEN for INSERT, so it is split: the original keeps its name and loses
+-- DELETE, and "<name>_del" is created for DELETE alone. Triggers on UPDATE and/or DELETE only are recreated in place (same name,
+-- same events), so the catalog checks of their event bits still hold. A pgTAP test (117) fails when a later migration adds a delete
+-- trigger without the clause.
+
+do $$
+declare
+  r record; m text[]; v_events text[]; v_rest text[]; v_col text; v_when text; v_old_when text; v_exec text; v_cond text;
+  v_has_insert boolean; v_name text;
+begin
+  for r in
+    select g.oid, g.tgname, g.tgrelid, g.tgrelid::regclass::text as rel, pg_catalog.pg_get_triggerdef(g.oid) as def
+      from pg_catalog.pg_trigger g
+      join pg_catalog.pg_class c on c.oid = g.tgrelid
+     where not g.tgisinternal and g.tgparentid = 0
+       and (g.tgtype & 1) = 1 and (g.tgtype & 8) = 8
+       and c.relnamespace::regnamespace::text in ('public', 'ledger')
+     order by g.tgrelid::regclass::text, g.tgname
+  loop
+    if exists (select 1 from pg_catalog.pg_attribute a where a.attrelid = r.tgrelid and a.attname = 'workspace_id' and not a.attisdropped) then
+      v_col := 'workspace_id';
+    elsif r.rel = 'workspaces' or r.rel = 'public.workspaces' then
+      v_col := 'id';
+    else
+      raise exception 'trigger % on % has a DELETE event but the table has no workspace_id', r.tgname, r.rel;
+    end if;
+    v_cond := pg_catalog.format(
+      'NOT (pg_catalog.current_setting(''nl.erasure_workspace'', true) IS NOT DISTINCT FROM OLD.%I::text AND current_user = ''postgres'')', v_col);
+
+    m := regexp_match(r.def, '^CREATE TRIGGER (\S+) (BEFORE|AFTER) (.+?) ON ');
+    v_events := string_to_array(m[3], ' OR ');
+    v_has_insert := exists (select 1 from unnest(v_events) e where e = 'INSERT');
+    v_rest := array(select e from unnest(v_events) e where e <> 'DELETE');
+    m := regexp_match(r.def, ' FOR EACH ROW(.*)$');
+    v_exec := m[1];
+    v_old_when := (regexp_match(v_exec, '^ WHEN \((.*)\) EXECUTE '))[1];
+    if v_old_when is not null then
+      if v_has_insert then raise exception 'trigger % on % has INSERT and its own WHEN; split it by hand', r.tgname, r.rel; end if;
+      v_exec := substr(v_exec, strpos(v_exec, ' EXECUTE '));
+      v_when := '((' || v_old_when || ') AND ' || v_cond || ')';
+    else
+      v_when := v_cond;
+    end if;
+    v_exec := trim(v_exec);
+    execute pg_catalog.format('drop trigger %I on %s', r.tgname, r.rel);
+    if not v_has_insert then
+      execute pg_catalog.format('create trigger %I %s %s on %s for each row when (%s) %s',
+        r.tgname, (regexp_match(r.def, '^CREATE TRIGGER \S+ (BEFORE|AFTER) '))[1], array_to_string(v_events, ' OR '), r.rel, v_when, v_exec);
+    else
+      v_name := r.tgname || '_del';
+      execute pg_catalog.format('create trigger %I %s %s on %s for each row %s',
+        r.tgname, (regexp_match(r.def, '^CREATE TRIGGER \S+ (BEFORE|AFTER) '))[1], array_to_string(v_rest, ' OR '), r.rel, v_exec);
+      execute pg_catalog.format('create trigger %I %s DELETE on %s for each row when (%s) %s',
+        v_name, (regexp_match(r.def, '^CREATE TRIGGER \S+ (BEFORE|AFTER) '))[1], r.rel, v_cond, v_exec);
+    end if;
+  end loop;
+end $$;

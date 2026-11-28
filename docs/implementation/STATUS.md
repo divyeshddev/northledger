@@ -2,7 +2,7 @@
 
 ## Workspace deletion workflow (branch `phase-7-deletion`, builder thread, 2026-11-28)
 
-Built: request (Owner, aal2, typed name, export prompt) with a 30-day grace, cancel, sealing with the six-year retention date, the daily pg_cron state job, the destructive `workflow.erase_workspace`, the server-side erasure runner (Stripe cancel, file purge, then rows), the API (`/workspaces/{id}/deletion` GET/POST/DELETE, `/internal/erasure`), the Owner screen `/settings/delete-workspace`, pgTAP `117-workspace-deletion`, unit tests for the runner. Decisions D-150 to D-153.
+Built: request (Owner, aal2, typed name, export prompt) with a 30-day grace, cancel, sealing with the six-year retention date, the daily pg_cron state job, the destructive `workflow.erase_workspace` (trigger exemption flag, no `session_replication_role`; migration 20261220100100), the server-side erasure runner (Stripe cancel, file purge, then rows), the API (`/workspaces/{id}/deletion` GET/POST/DELETE, `/internal/erasure`), the Owner screen `/settings/delete-workspace`, pgTAP `117-workspace-deletion`, unit tests for the runner. Decisions D-150 to D-153.
 **Not verified locally** (no database in the builder environment): all SQL, pgTAP and the generated `database.types.ts` (hand-edited, `Args: never` for the two no-argument functions) are checked only by CI. **Open for CEO/CPA:** the six-year rule and what a sealed workspace's members may still see. **Not built:** user-level account deletion (person with no workspace), a scheduler entry for `/internal/erasure` (needs `CRON_SECRET` and a Vercel cron or equivalent), email to the owner at grace end.
 
 ## Phase 7 — SaaS commercial features: STARTED, first slice only (branch `phase-7-saas`, cut from `main` after Phase 6 merged as 6d77e1a)

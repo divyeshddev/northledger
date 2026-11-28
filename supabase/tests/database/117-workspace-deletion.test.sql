@@ -88,11 +88,41 @@ select is((select status from platform.workspace_deletions where workspace_id = 
 select is((select count(*)::int from audit.audit_logs where workspace_id = tests.ws('B') and action = 'workspace.erased'), 1, 'the erasure is audited');
 select ok((select count(*) > 0 from audit.audit_logs where workspace_id = tests.ws('B') and action = 'workspace.deletion_requested'), 'the earlier audit rows remain');
 
--- ── retention elapsed: A becomes due ─────────────────────────────────────────────────────────────
+-- ── the exemption is narrow: a flag naming another workspace does not unlock this one's ledger ─────────────────────
+select ok((select count(*) > 0 from ledger.journal_lines where workspace_id = tests.ws('A')), 'A has ledger lines');
+select set_config('nl.erasure_workspace', tests.ws('B')::text, true);
+select throws_matching($$delete from ledger.journal_lines where workspace_id = tests.ws('A')$$, 'immutable', 'a flag for another workspace does not unlock the ledger');
+select set_config('nl.erasure_workspace', '', true);
+select throws_matching($$delete from ledger.journal_lines where workspace_id = tests.ws('A')$$, 'immutable', 'with no flag the ledger stays append-only');
+-- every row-level trigger that fires on DELETE carries the exemption clause (a later migration that forgets it fails here)
+select is_empty($$
+  select g.tgrelid::regclass::text || '.' || g.tgname from pg_trigger g join pg_class c on c.oid = g.tgrelid
+   where not g.tgisinternal and g.tgparentid = 0 and (g.tgtype & 1) = 1 and (g.tgtype & 8) = 8
+     and c.relnamespace::regnamespace::text in ('public', 'ledger')
+     and (pg_get_triggerdef(g.oid) not like '%nl.erasure_workspace%' or pg_get_triggerdef(g.oid) not like '%current_user = ''postgres''%')
+$$, 'every DELETE trigger on public and ledger carries the erasure exemption (workspace match and current_user = postgres)');
+
+-- ── retention elapsed: A (with ledger entries) becomes due and is erased; nothing of it is left ──────────────────────
 update platform.workspace_deletions set retention_until = current_date - 1 where workspace_id = tests.ws('A');
 select tests.login_as_service();
 select is(workflow.run_workspace_deletions() ->> 'erasure_due', '1', 'once the retention date has passed A is due');
+select lives_ok($$select workflow.mark_workspace_storage_purged(tests.ws('A'))$$, 'files recorded as gone');
+select is(workflow.erase_workspace(tests.ws('A')) ->> 'erased', 'true', 'A, with its posted ledger, is erased');
 select tests.logout();
+select is((select count(*)::int from ledger.journal_entries where workspace_id = tests.ws('A')), 0, 'its journal entries are gone');
+select is((select count(*)::int from ledger.journal_lines where workspace_id = tests.ws('A')), 0, 'its journal lines are gone');
+select is((select count(*)::int from ledger.accounts where workspace_id = tests.ws('A')), 0, 'its accounts are gone');
+select is((select count(*)::int from public.workspaces where id in (tests.ws('A'), tests.ws('B'))), 0, 'both workspaces are gone');
+select is((select count(*)::int from public.expenses where workspace_id = tests.ws('A')), 0, 'its expenses are gone');
+select ok((select (metadata -> 'rows_by_table') ? 'ledger.journal_lines' from audit.audit_logs where workspace_id = tests.ws('A') and action = 'workspace.erased'),
+  'the one surviving audit record carries row counts per table');
+-- completeness: no catalogued tenant row of the erased workspaces remains
+select is_empty($$
+  select t.table_name from ref.table_classes t
+   where t.class not in ('global_reference', 'audit') and t.table_name not in ('platform.workspace_deletions')
+     and exists (select 1 from pg_attribute a where a.attrelid = t.table_name::regclass and a.attname = 'workspace_id' and not a.attisdropped)
+     and (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %s where workspace_id in (%L, %L)', t.table_name::regclass, tests.ws('A'), tests.ws('B')), false, true, '')))[1]::text::int > 0
+$$, 'no catalogued table holds a row of an erased workspace');
 -- the table is closed to every API role
 select tests.login_as(tests.u('alice'), 'aal2');
 select throws_ok($$select * from platform.workspace_deletions$$, '42501', null, 'no API role can read the deletion table');
