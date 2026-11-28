@@ -5923,7 +5923,7 @@ export type Database = {
         Returns: undefined;
       };
       revoke_device: { Args: { p_actor_user_id: string; p_device_id: string }; Returns: undefined };
-      run_workspace_deletions: { Args: never; Returns: Json };
+      run_workspace_deletions: { Args: Record<PropertyKey, never>; Returns: Json };
       save_credit_note_draft: {
         Args: {
           p_actor_user_id: string;
@@ -6104,7 +6104,7 @@ export type Database = {
         Returns: string;
       };
       workspace_billing_usage: { Args: { p_workspace_id: string }; Returns: Json };
-      workspace_erasure_due: { Args: never; Returns: Json };
+      workspace_erasure_due: { Args: Record<PropertyKey, never>; Returns: Json };
       workspace_storage_paths: {
         Args: { p_after: string; p_limit: number; p_workspace_id: string };
         Returns: Json;
