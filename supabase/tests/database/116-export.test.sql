@@ -58,6 +58,7 @@ select lives_ok($$select workflow.export_manifest(tests.u('alice'), tests.corp('
 select is(jsonb_array_length(workflow.export_rows(tests.u('alice'), tests.corp('A1'), 'public.clients', 0, 100)), 1, 'and read its pages');
 
 -- only the service key may call the functions
+select tests.logout();
 select tests.login_as(tests.u('alice'));
 select throws_ok($$select workflow.export_manifest(tests.u('alice'), tests.corp('A1'))$$, '42501', null, 'a signed-in user cannot call the export functions directly');
 select * from finish();
