@@ -3,6 +3,7 @@ import { dbCall } from '@/server/api/db';
 import { withWorkspace } from '@/server/api/guards';
 import { RATES } from '@/server/api/rate-limit';
 import { json } from '@/server/api/respond';
+import { assertEntitlement } from '@/server/billing/entitlement';
 import { parseJson } from '@/server/api/validate';
 
 export const GET = withWorkspace({ capability: 'member.read' }, async (_request, ctx) => {
@@ -26,6 +27,7 @@ export const POST = withWorkspace(
   { capability: ['member.manage', 'member.manage_limited'], rate: RATES.invite, rateKey: 'invite' },
   async (request, ctx) => {
     const b = await parseJson(request, inviteMemberSchema);
+    await assertEntitlement(ctx.workspaceId, { kind: 'seat', role: b.role });
     const rows = await dbCall(
       ctx.supabase.rpc('invite_member', {
         p_workspace_id: ctx.workspaceId,
