@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "Typed client for /api/v1 shared by web and mobile. Endpoint methods are generated from the OpenAPI document once the API exists (Phase 2+). Today: transport and error handling only.",
+  "description": "Typed client for /api/v1 shared by web and mobile: transport, error handling and one typed call() per operation, generated from the route files (operations.generated.ts).",
   "exports": {
     ".": "./src/index.ts"
   },
@@ -16,5 +16,9 @@
     "@northledger/config": "workspace:*",
     "eslint": "10.14.0",
     "vitest": "5.1.0"
+  },
+  "dependencies": {
+    "@northledger/validation": "workspace:*",
+    "zod": "4.6.7"
   }
 }

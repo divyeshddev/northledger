@@ -6,6 +6,8 @@ import { json } from '@/server/api/respond';
 import { DOCUMENT_COLUMNS } from '@/server/api/resources';
 import { searchPattern, toApi } from '@/server/api/rows';
 import { parseJson, parseQuery } from '@/server/api/validate';
+import { syncFilter, syncMeta, syncOrder, syncStart } from '@/server/api/sync';
+import { assertEntitlement } from '@/server/billing/entitlement';
 import { signedUploadFor } from '@/server/services/documents';
 
 /**
@@ -14,6 +16,7 @@ import { signedUploadFor } from '@/server/services/documents';
  */
 export const GET = withTenant({ capability: 'document.read' }, async (request, ctx) => {
   const q = parseQuery(request, documentListQuery);
+  const startedAt = syncStart();
   let ids: string[] | null = null;
   if (q.clientId || q.contractId) {
     const links = q.clientId
@@ -45,10 +48,17 @@ export const GET = withTenant({ capability: 'document.read' }, async (request, c
   if (q.tag) query = query.contains('tags', [q.tag]);
   const pattern = searchPattern(q.q);
   if (pattern) query = query.or(`file_name.ilike.${pattern},description.ilike.${pattern}`);
+  query = syncFilter(query, q);
   const page = await dbPage(
-    query.order('created_at', { ascending: false }).range(q.offset, q.offset + q.limit - 1),
+    syncOrder(query, q, (x) => x.order('created_at', { ascending: false })).range(
+      q.offset,
+      q.offset + q.limit - 1,
+    ),
   );
-  return json({ items: page.data.map((r) => toApi(r)), total: page.count });
+  return json({
+    items: page.data.map((r) => toApi(r)),
+    ...syncMeta(q, page.count, page.data.length, startedAt),
+  });
 });
 
 /**
@@ -59,6 +69,10 @@ export const POST = withTenant(
   { capability: 'document.write', rate: RATES.upload, rateKey: 'upload' },
   async (request, ctx) => {
     const b = await parseJson(request, createDocumentSchema);
+    await assertEntitlement(ctx.workspaceId, {
+      kind: 'storage',
+      addingBytes: Math.max(1, b.fileSize),
+    });
     const rows = await dbCall(
       ctx.supabase.rpc('create_document', {
         p_corporation_id: ctx.corporationId,

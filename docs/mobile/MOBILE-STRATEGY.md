@@ -1,6 +1,6 @@
 # NorthLedger — Mobile Strategy
 
-**Status: DRAFT v0.2 (Phase 0, reconciled with Fable reviews 1–2; awaiting owner approval).** Goal: the Expo app (Phase 9) is built on what the web phases already produce, with no backend rework.
+**Status: v0.3, updated in Phase 8 (the PWA and API-completeness work below is built; see the Phase 8 section). The Phase 0 text is kept; where Phase 8 differs it says so.** Goal: the Expo app (Phase 9) is built on what the web phases already produce, with no backend rework.
 
 ## 1. What makes it cheap (commitments in the architecture)
 
@@ -38,3 +38,11 @@ pnpm + Turborepo; Expo SDK 58 (RN 0.88, React 19.3, Node ≥ 22.13; Expo changel
 ## 6. Risks
 
 Offline double-posting (mitigated by `client_request_id`); stale `change_seq` cursors after restore; storage-policy behaviour of signed upload URLs (spike); store review of financial apps and of location use (policy lookup + plain-language permission copy); push provider data residency (decide in Phase 9; avoid financial content in push payloads).
+
+## 7. Phase 8 outcome (what is built, what is not)
+
+**Built.** Installable PWA (manifest, icons incl. maskable, shell-only service worker cleared on sign-out, offline page, install prompt, offline banner; D-8A-1). The API is described by a generated OpenAPI 3.1 document (`docs/api/openapi.json`, 178 operations) and a typed client (`packages/api-client`); the capability map (`docs/api/CAPABILITY-MAP.md`) shows every UI call is an API operation and no server action exists. Idempotency-Key on every POST, `updatedSince` sync on seven lists (D-8A-2, D-8A-3; `SYNC-AND-IDEMPOTENCY.md`), signed receipt upload verified from a non-browser client, device-token storage and API (D-8A-5), the core journey run through the typed client only (`api-journey.integration.test.ts`), and a static portability guard for `domain`, `validation` and `api-client`.
+
+**Differences from the Phase 0 table above.** Sync is `updated_at` plus offset paging with no tombstones and no `change_seq` cursor (D-8A-2). Receipt upload uses the existing signed-upload documents flow (no new spike needed: it already worked from supabase-js outside the browser).
+
+**Not done (honest list).** A real Expo scratch app importing the shared packages (a static guard exists; the real check belongs to Phase 9). Response schemas in the API description. Tombstones. Lighthouse runs (no Lighthouse is installed in CI; installability is asserted by the Playwright PWA spec instead, and that is **not** a Lighthouse score). Sending any push. `docs/mobile/STORE-POLICIES.md` (Phase 8 deliverable in section 4, still not written: Apple and Google rules have not been looked up). The explicit camera-capture button (phones already offer Camera, Photo Library and Files from the standard file input because the upload accepts images). Per-screen visual review at phone width beyond what the existing axe and mobile-width Playwright specs cover (no phone-width screenshots were viewed in this phase).

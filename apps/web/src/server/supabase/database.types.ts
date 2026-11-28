@@ -1161,6 +1161,43 @@ export type Database = {
           },
         ];
       };
+      device_tokens: {
+        Row: {
+          app_version: string | null;
+          created_at: string;
+          device_name: string | null;
+          id: string;
+          last_seen_at: string;
+          platform: string;
+          revoked_at: string | null;
+          token: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          app_version?: string | null;
+          created_at?: string;
+          device_name?: string | null;
+          id?: string;
+          last_seen_at?: string;
+          platform: string;
+          revoked_at?: string | null;
+          token: string;
+          user_id: string;
+        };
+        Update: {
+          app_version?: string | null;
+          created_at?: string;
+          device_name?: string | null;
+          id?: string;
+          last_seen_at?: string;
+          platform?: string;
+          revoked_at?: string | null;
+          token?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       dividend_distributions: {
         Row: {
           cancel_declare_entry_id: string | null;
@@ -3849,6 +3886,72 @@ export type Database = {
           },
         ];
       };
+      subscriptions: {
+        Row: {
+          billing_interval: string | null;
+          cancel_at_period_end: boolean;
+          created_at: string;
+          current_period_end: string | null;
+          id: string;
+          past_due_since: string | null;
+          plan_key: string | null;
+          price_id: string | null;
+          stripe_status: string | null;
+          stripe_subscription_id: string;
+          sync_started_at: string | null;
+          sync_token: string | null;
+          synced_at: string | null;
+          trial_end: string | null;
+          updated_at: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          billing_interval?: string | null;
+          cancel_at_period_end?: boolean;
+          created_at?: string;
+          current_period_end?: string | null;
+          id?: string;
+          past_due_since?: string | null;
+          plan_key?: string | null;
+          price_id?: string | null;
+          stripe_status?: string | null;
+          stripe_subscription_id: string;
+          sync_started_at?: string | null;
+          sync_token?: string | null;
+          synced_at?: string | null;
+          trial_end?: string | null;
+          updated_at?: string;
+          workspace_id: string;
+        };
+        Update: {
+          billing_interval?: string | null;
+          cancel_at_period_end?: boolean;
+          created_at?: string;
+          current_period_end?: string | null;
+          id?: string;
+          past_due_since?: string | null;
+          plan_key?: string | null;
+          price_id?: string | null;
+          stripe_status?: string | null;
+          stripe_subscription_id?: string;
+          sync_started_at?: string | null;
+          sync_token?: string | null;
+          synced_at?: string | null;
+          trial_end?: string | null;
+          updated_at?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'subscriptions_workspace_id_fkey';
+            columns: ['workspace_id'];
+            isOneToOne: false;
+            referencedRelation: 'workspaces';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       suppliers: {
         Row: {
           corporation_id: string;
@@ -3915,6 +4018,111 @@ export type Database = {
           },
           {
             foreignKeyName: 'suppliers_workspace_id_corporation_id_fkey';
+            columns: ['workspace_id', 'corporation_id'];
+            isOneToOne: false;
+            referencedRelation: 'corporations';
+            referencedColumns: ['workspace_id', 'id'];
+          },
+        ];
+      };
+      tasks: {
+        Row: {
+          assigned_to: string | null;
+          client_id: string | null;
+          completed_at: string | null;
+          contract_id: string | null;
+          corporation_id: string;
+          created_at: string;
+          created_by: string | null;
+          description: string | null;
+          due_date: string | null;
+          id: string;
+          overdue_notified_on: string | null;
+          priority: string;
+          remind_days_before: number | null;
+          reminded_for_date: string | null;
+          source: string;
+          source_key: string | null;
+          status: string;
+          task_type: string;
+          title: string;
+          updated_at: string;
+          updated_by: string | null;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          assigned_to?: string | null;
+          client_id?: string | null;
+          completed_at?: string | null;
+          contract_id?: string | null;
+          corporation_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          description?: string | null;
+          due_date?: string | null;
+          id?: string;
+          overdue_notified_on?: string | null;
+          priority?: string;
+          remind_days_before?: number | null;
+          reminded_for_date?: string | null;
+          source?: string;
+          source_key?: string | null;
+          status?: string;
+          task_type?: string;
+          title: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          workspace_id: string;
+        };
+        Update: {
+          assigned_to?: string | null;
+          client_id?: string | null;
+          completed_at?: string | null;
+          contract_id?: string | null;
+          corporation_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          description?: string | null;
+          due_date?: string | null;
+          id?: string;
+          overdue_notified_on?: string | null;
+          priority?: string;
+          remind_days_before?: number | null;
+          reminded_for_date?: string | null;
+          source?: string;
+          source_key?: string | null;
+          status?: string;
+          task_type?: string;
+          title?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'tasks_corporation_id_assigned_to_fkey';
+            columns: ['corporation_id', 'assigned_to'];
+            isOneToOne: false;
+            referencedRelation: 'corporation_members';
+            referencedColumns: ['corporation_id', 'user_id'];
+          },
+          {
+            foreignKeyName: 'tasks_corporation_id_client_id_fkey';
+            columns: ['corporation_id', 'client_id'];
+            isOneToOne: false;
+            referencedRelation: 'clients';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'tasks_corporation_id_contract_id_fkey';
+            columns: ['corporation_id', 'contract_id'];
+            isOneToOne: false;
+            referencedRelation: 'contracts';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'tasks_workspace_id_corporation_id_fkey';
             columns: ['workspace_id', 'corporation_id'];
             isOneToOne: false;
             referencedRelation: 'corporations';
@@ -4357,6 +4565,7 @@ export type Database = {
           tax_code: string;
           total_amount: string | null;
           unpaid_balance: string | null;
+          updated_at: string;
         };
         ComputedFields: never;
         Relationships: [
@@ -5287,6 +5496,10 @@ export type Database = {
         };
         Returns: undefined;
       };
+      claim_subscription_sync: {
+        Args: { p_stripe_subscription_id: string; p_workspace_id: string };
+        Returns: string;
+      };
       close_fiscal_year: {
         Args: {
           p_actor_user_id: string;
@@ -5294,6 +5507,22 @@ export type Database = {
           p_corporation_id: string;
           p_fiscal_year_id: string;
           p_reason?: string;
+        };
+        Returns: string;
+      };
+      complete_subscription_sync: {
+        Args: {
+          p_billing_interval: string;
+          p_cancel_at_period_end: boolean;
+          p_current_period_end: string;
+          p_event_id: string;
+          p_event_type: string;
+          p_plan_key: string;
+          p_price_id: string;
+          p_stripe_status: string;
+          p_stripe_subscription_id: string;
+          p_token: string;
+          p_trial_end: string;
         };
         Returns: string;
       };
@@ -5327,6 +5556,20 @@ export type Database = {
       delete_payroll_run_draft: {
         Args: { p_actor_user_id: string; p_corporation_id: string; p_run_id: string };
         Returns: undefined;
+      };
+      export_manifest: {
+        Args: { p_actor_user_id: string; p_corporation_id: string };
+        Returns: Json;
+      };
+      export_rows: {
+        Args: {
+          p_actor_user_id: string;
+          p_corporation_id: string;
+          p_limit: number;
+          p_offset: number;
+          p_table: string;
+        };
+        Returns: Json;
       };
       file_gst_hst_period: {
         Args: {
@@ -5371,6 +5614,7 @@ export type Database = {
         Args: { p_actor_user_id: string; p_corporation_id: string; p_through: string };
         Returns: number;
       };
+      get_stripe_customer: { Args: { p_workspace_id: string }; Returns: string };
       gst_hst_period_lines: {
         Args: {
           p_actor_user_id: string;
@@ -5398,6 +5642,19 @@ export type Database = {
         };
         Returns: Json;
       };
+      idempotency_begin: {
+        Args: { p_key: string; p_request_hash: string; p_user_id: string };
+        Returns: Json;
+      };
+      idempotency_finish: {
+        Args: {
+          p_key: string;
+          p_response_body: Json;
+          p_response_status: number;
+          p_user_id: string;
+        };
+        Returns: undefined;
+      };
       issue_credit_note: {
         Args: {
           p_actor_user_id: string;
@@ -5418,6 +5675,7 @@ export type Database = {
         };
         Returns: string;
       };
+      lapse_overdue_subscriptions: { Args: { p_grace?: string }; Returns: number };
       lock_period: {
         Args: {
           p_actor_user_id: string;
@@ -5551,6 +5809,16 @@ export type Database = {
         Args: { p_actor_user_id: string; p_corporation_id: string; p_lines: Json; p_payload: Json };
         Returns: string;
       };
+      register_device: {
+        Args: {
+          p_actor_user_id: string;
+          p_app_version?: string;
+          p_device_name?: string;
+          p_platform: string;
+          p_token: string;
+        };
+        Returns: string;
+      };
       reimburse_mileage: {
         Args: {
           p_actor_user_id: string;
@@ -5646,6 +5914,7 @@ export type Database = {
         Args: { p_actor_user_id: string; p_corporation_id: string; p_write_off_id: string };
         Returns: undefined;
       };
+      revoke_device: { Args: { p_actor_user_id: string; p_device_id: string }; Returns: undefined };
       save_credit_note_draft: {
         Args: {
           p_actor_user_id: string;
@@ -5723,6 +5992,10 @@ export type Database = {
         };
         Returns: string;
       };
+      save_stripe_customer: {
+        Args: { p_stripe_customer_id: string; p_workspace_id: string };
+        Returns: string;
+      };
       save_vehicle: {
         Args: {
           p_actor_user_id: string;
@@ -5760,6 +6033,8 @@ export type Database = {
         };
         Returns: string;
       };
+      stripe_customer_workspace: { Args: { p_stripe_customer_id: string }; Returns: string };
+      stripe_event_processed: { Args: { p_event_id: string }; Returns: boolean };
       unlock_period: {
         Args: {
           p_actor_user_id: string;
@@ -5819,6 +6094,7 @@ export type Database = {
         };
         Returns: string;
       };
+      workspace_billing_usage: { Args: { p_workspace_id: string }; Returns: Json };
       write_off_invoice: {
         Args: {
           p_actor_user_id: string;
