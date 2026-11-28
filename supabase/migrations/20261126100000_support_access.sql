@@ -8,7 +8,7 @@
 --   * Every request and every read is written to the audit log against the workspace, where the Owner and Admins can read it.
 --   * Only the read_metadata scope can be requested today. read_financial exists in the table but nothing can use it yet, and the
 --     request function says so rather than pretending.
-grant create on schema workflow, public to nl_definer;
+grant create on schema workflow, public, private to nl_definer;
 grant insert on platform.support_access_grants to nl_definer;
 
 -- ── owner side: what has support asked for, and what did they do ─────────────────────────────
@@ -32,7 +32,9 @@ end $$;
 grant execute on function public.workspace_support_access(uuid) to authenticated;
 
 -- ── staff side (server only: secret key, actor passed and re-verified) ───────────────────────
-create function workflow.staff_identity(p_user_id uuid) returns text
+-- One definition of "is this user active platform staff". nl_definer cannot call into schema workflow, so the other staff
+-- functions use this private helper rather than workflow.staff_identity.
+create function private.require_staff(p_user_id uuid) returns text
 language plpgsql stable security definer set search_path = '' as $$
 declare v_role text;
 begin
@@ -41,12 +43,15 @@ begin
   return v_role;
 end $$;
 
+create function workflow.staff_identity(p_user_id uuid) returns text
+language sql stable security definer set search_path = '' as $$ select private.require_staff(p_user_id) $$;
+
 create function workflow.admin_tenants(p_staff_user_id uuid, p_limit integer, p_offset integer)
 returns table (workspace_id uuid, name text, status text, created_at timestamptz, mode text, plan_key text,
                corporations bigint, members bigint)
 language plpgsql stable security definer set search_path = '' as $$
 begin
-  perform workflow.staff_identity(p_staff_user_id);
+  perform private.require_staff(p_staff_user_id);
   if p_limit is null or p_limit not between 1 and 100 or p_offset is null or p_offset < 0 then
     raise exception 'Choose a page of 1 to 100 rows.' using errcode = '22023';
   end if;
@@ -63,7 +68,7 @@ create function workflow.staff_request_support_access(p_staff_user_id uuid, p_wo
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare v_id uuid;
 begin
-  perform workflow.staff_identity(p_staff_user_id);
+  perform private.require_staff(p_staff_user_id);
   if p_scope is distinct from 'read_metadata' then
     raise exception 'Only read_metadata access can be requested at present.' using errcode = '22023';
   end if;
@@ -90,7 +95,7 @@ create function workflow.support_workspace_summary(p_staff_user_id uuid, p_works
 language plpgsql security definer set search_path = '' as $$
 declare v_grant uuid; v_out jsonb;
 begin
-  perform workflow.staff_identity(p_staff_user_id);
+  perform private.require_staff(p_staff_user_id);
   select g.id into v_grant from platform.support_access_grants g
    where g.staff_user_id = p_staff_user_id and g.workspace_id = p_workspace_id and g.approved_at is not null
      and g.revoked_at is null and g.starts_at <= now() and g.expires_at > now()
@@ -120,7 +125,7 @@ declare r record;
 begin
   for r in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where pg_get_userbyid(p.proowner) = 'postgres' and ((n.nspname = 'workflow' and p.proname in ('staff_identity','admin_tenants','staff_request_support_access','support_workspace_summary'))
-      or (n.nspname = 'public' and p.proname = 'workspace_support_access'))
+      or (n.nspname = 'public' and p.proname = 'workspace_support_access') or (n.nspname = 'private' and p.proname = 'require_staff'))
   loop execute format('alter function %s owner to nl_definer', r.sig); end loop;
 end $$;
-revoke create on schema workflow, public from nl_definer;
+revoke create on schema workflow, public, private from nl_definer;
