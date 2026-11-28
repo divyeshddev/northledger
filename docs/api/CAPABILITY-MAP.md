@@ -40,6 +40,7 @@ calls an endpoint that is not in `docs/api/openapi.json`, or when a server actio
 | page: setup/setup-wizard | `GET /corporations/{corporationId}`<br>`PATCH /me`<br>`PUT /corporations/{corporationId}/onboarding` |
 | page: shareholder-loan/shareholder-loan | `GET /corporations/{corporationId}/bank-accounts`<br>`GET /corporations/{corporationId}/shareholders`<br>`POST /corporations/{corporationId}/shareholder-loan` |
 | page: suppliers/suppliers-list | `GET /corporations/{corporationId}/suppliers`<br>`PATCH /corporations/{corporationId}/suppliers/{x}`<br>`POST /corporations/{corporationId}/suppliers` |
+| page: tasks/tasks-list | `GET /corporations/{corporationId}/clients`<br>`GET /corporations/{corporationId}/contracts`<br>`GET /corporations/{corporationId}/tasks`<br>`PATCH /corporations/{corporationId}/tasks/{x}`<br>`POST /corporations/{corporationId}/tasks` |
 | page: time/time-sheet | `DELETE /corporations/{corporationId}/time-entries/{x}`<br>`GET /corporations/{corporationId}`<br>`GET /corporations/{corporationId}/contracts`<br>`PATCH /corporations/{corporationId}/time-entries/{x}`<br>`POST /corporations/{corporationId}/time-entries` |
 | page: year-end/advisories | `GET /corporations/{corporationId}/advisories` |
 | page: year-end/year-end | `ANY /corporations/{corporationId}/fiscal-periods/history`<br>`ANY /corporations/{corporationId}/year-end/{x}`<br>`GET /corporations/{corporationId}/fiscal-periods`<br>`POST /corporations/{corporationId}/fiscal-periods/{x}/{x}` |

@@ -4,6 +4,7 @@ import type * as v from '@northledger/validation';
 
 export const operations = {
   postAuthEvents: { method: 'POST', path: '/auth/events' },
+  postBillingStripeWebhook: { method: 'POST', path: '/billing/stripe/webhook' },
   getCorporation: { method: 'GET', path: '/corporations/{corporationId}' },
   patchCorporation: { method: 'PATCH', path: '/corporations/{corporationId}' },
   getAccounts: { method: 'GET', path: '/corporations/{corporationId}/accounts' },
@@ -148,6 +149,10 @@ export const operations = {
   postSuppliers: { method: 'POST', path: '/corporations/{corporationId}/suppliers' },
   getSuppliersById: { method: 'GET', path: '/corporations/{corporationId}/suppliers/{supplierId}' },
   patchSuppliersById: { method: 'PATCH', path: '/corporations/{corporationId}/suppliers/{supplierId}' },
+  getTasks: { method: 'GET', path: '/corporations/{corporationId}/tasks' },
+  postTasks: { method: 'POST', path: '/corporations/{corporationId}/tasks' },
+  getTasksById: { method: 'GET', path: '/corporations/{corporationId}/tasks/{taskId}' },
+  patchTasksById: { method: 'PATCH', path: '/corporations/{corporationId}/tasks/{taskId}' },
   getTaxRates: { method: 'GET', path: '/corporations/{corporationId}/tax-rates' },
   getTaxSettings: { method: 'GET', path: '/corporations/{corporationId}/tax-settings' },
   getTimeEntries: { method: 'GET', path: '/corporations/{corporationId}/time-entries' },
@@ -170,6 +175,9 @@ export const operations = {
   getWorkspaces: { method: 'GET', path: '/workspaces' },
   postWorkspaces: { method: 'POST', path: '/workspaces' },
   patchWorkspacesById: { method: 'PATCH', path: '/workspaces/{workspaceId}' },
+  getWorkspacesBilling: { method: 'GET', path: '/workspaces/{workspaceId}/billing' },
+  postWorkspacesBillingCheckout: { method: 'POST', path: '/workspaces/{workspaceId}/billing/checkout' },
+  postWorkspacesBillingPortal: { method: 'POST', path: '/workspaces/{workspaceId}/billing/portal' },
   postWorkspacesClose: { method: 'POST', path: '/workspaces/{workspaceId}/close' },
   getWorkspacesCorporations: { method: 'GET', path: '/workspaces/{workspaceId}/corporations' },
   postWorkspacesCorporations: { method: 'POST', path: '/workspaces/{workspaceId}/corporations' },
@@ -185,6 +193,7 @@ export const operations = {
 
 export interface OperationTypes {
   postAuthEvents: { params: Record<never, never>; query: never; body: z.input<typeof v.authEventSchema> };
+  postBillingStripeWebhook: { params: Record<never, never>; query: never; body: never };
   getCorporation: { params: { corporationId: string }; query: never; body: never };
   patchCorporation: { params: { corporationId: string }; query: never; body: z.input<typeof v.updateCorporationSettingsSchema> };
   getAccounts: { params: { corporationId: string }; query: never; body: never };
@@ -329,6 +338,10 @@ export interface OperationTypes {
   postSuppliers: { params: { corporationId: string }; query: never; body: z.input<typeof v.createSupplierSchema> };
   getSuppliersById: { params: { corporationId: string; supplierId: string }; query: never; body: never };
   patchSuppliersById: { params: { corporationId: string; supplierId: string }; query: never; body: z.input<typeof v.updateSupplierSchema> };
+  getTasks: { params: { corporationId: string }; query: z.input<typeof v.taskListQuery>; body: never };
+  postTasks: { params: { corporationId: string }; query: never; body: z.input<typeof v.createTaskSchema> };
+  getTasksById: { params: { corporationId: string; taskId: string }; query: never; body: never };
+  patchTasksById: { params: { corporationId: string; taskId: string }; query: never; body: z.input<typeof v.updateTaskSchema> };
   getTaxRates: { params: { corporationId: string }; query: z.input<typeof v.taxRateQuerySchema>; body: never };
   getTaxSettings: { params: { corporationId: string }; query: never; body: never };
   getTimeEntries: { params: { corporationId: string }; query: z.input<typeof v.timeListQuery>; body: never };
@@ -351,6 +364,9 @@ export interface OperationTypes {
   getWorkspaces: { params: Record<never, never>; query: never; body: never };
   postWorkspaces: { params: Record<never, never>; query: never; body: z.input<typeof v.createWorkspaceSchema> };
   patchWorkspacesById: { params: { workspaceId: string }; query: never; body: z.input<typeof v.updateWorkspaceSchema> };
+  getWorkspacesBilling: { params: { workspaceId: string }; query: never; body: never };
+  postWorkspacesBillingCheckout: { params: { workspaceId: string }; query: never; body: z.input<typeof v.checkoutSchema> };
+  postWorkspacesBillingPortal: { params: { workspaceId: string }; query: never; body: never };
   postWorkspacesClose: { params: { workspaceId: string }; query: never; body: never };
   getWorkspacesCorporations: { params: { workspaceId: string }; query: never; body: never };
   postWorkspacesCorporations: { params: { workspaceId: string }; query: never; body: z.input<typeof v.createCorporationSchema> };

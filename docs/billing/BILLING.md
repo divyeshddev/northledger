@@ -1,6 +1,13 @@
 # Billing design and what the owner must set up (Phase 7, first slice)
 
-Status: **design plus the plan and entitlement module only. No Stripe code exists yet and nothing here has touched Stripe.** Statements about Stripe below are intentions to check against Stripe's current official documentation before building (CLAUDE.md §10.9); none has been verified yet.
+Status: **slice 2 built (2026-11-28): subscription sync, webhook, Checkout and portal routes, plan enforcement. Nothing has run against Stripe, even in test mode** (no key exists). Verified: the installed SDK's types (stripe 23.1.0: `current_period_end` is on the subscription item, not the subscription), the signature check against the SDK's own test-header generator, and the flow with a fake gateway. **Not verified: Stripe's current online documentation, the live shape of every event, Checkout and portal behaviour.** Check those in test mode before relying on them (CLAUDE.md §10.9).
+
+### Slice 2 as built
+- Routes: `POST /api/v1/billing/stripe/webhook` (public, signature-verified), `GET /api/v1/workspaces/{id}/billing`, `POST .../billing/checkout`, `POST .../billing/portal` (Owner only, `billing.manage`). Missing keys answer 503 "Billing is not set up yet".
+- Environment variable names (values never in the repo): see `apps/web/.env.example` (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `APP_BASE_URL`, `STRIPE_TRIAL_DAYS`, `STRIPE_PRICE_<PLAN>_<MONTHLY|ANNUAL>`).
+- Events handled: `checkout.session.completed`, `customer.subscription.*`, `invoice.paid`, `invoice.payment_failed`, `invoice.payment_action_required`. Everything else is acknowledged and ignored.
+- Decisions D-125 to D-131 in DECISIONS.md. The grace-period job is not scheduled yet (D-127).
+- Plan limits are enforced on corporation create, invitation create and document upload (D-130). Other limits (for example features such as mileage) are not yet gated.
 
 ## What exists
 - `packages/domain/src/billing/plans.ts`: the single definition of plans, limits and features, and the functions meant to decide what a workspace may do (**not yet called by any API or screen; wiring them in is unbuilt**) (`checkLimit`, `checkStorage`, `checkSeat`, `hasFeature`, `canWrite`, `canExport`, `countedSeats`, and `sanitizeOverrides` for untrusted override JSON). Limits are **provisional placeholders**; no price is defined anywhere. While the product is free every workspace is on `free`, which restricts nothing.

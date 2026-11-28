@@ -7,6 +7,7 @@ import { DOCUMENT_COLUMNS } from '@/server/api/resources';
 import { searchPattern, toApi } from '@/server/api/rows';
 import { parseJson, parseQuery } from '@/server/api/validate';
 import { syncFilter, syncMeta, syncOrder, syncStart } from '@/server/api/sync';
+import { assertEntitlement } from '@/server/billing/entitlement';
 import { signedUploadFor } from '@/server/services/documents';
 
 /**
@@ -68,6 +69,10 @@ export const POST = withTenant(
   { capability: 'document.write', rate: RATES.upload, rateKey: 'upload' },
   async (request, ctx) => {
     const b = await parseJson(request, createDocumentSchema);
+    await assertEntitlement(ctx.workspaceId, {
+      kind: 'storage',
+      addingBytes: Math.max(1, b.fileSize),
+    });
     const rows = await dbCall(
       ctx.supabase.rpc('create_document', {
         p_corporation_id: ctx.corporationId,

@@ -29,11 +29,19 @@ if (process.argv.includes('--write')) {
   writeFileSync(target, formatted);
   console.log('Wrote database.types.ts');
 } else if (readFileSync(target, 'utf8') !== formatted) {
-  // show what differs (first 150 lines of a unified diff) so a failing CI run can be fixed without the local stack
-  const fresh = join(tmpdir(), 'database.types.generated.ts');
-  writeFileSync(fresh, formatted);
-  const d = spawnSync('diff', ['-u', target.pathname, fresh], { encoding: 'utf8' });
-  console.error((d.stdout ?? '').split('\n').slice(0, 150).join('\n'));
+  // Show what differs so the file can be corrected from the CI log when no local stack is available.
+  const generatedPath = join(tmpdir(), 'database.types.generated.ts');
+  writeFileSync(generatedPath, formatted);
+  try {
+    execFileSync('diff', ['-u', target.pathname, generatedPath], { encoding: 'utf8' });
+  } catch (e) {
+    console.error(
+      String(e.stdout ?? '')
+        .split('\n')
+        .slice(0, 400)
+        .join('\n'),
+    );
+  }
   console.error(
     'database.types.ts is out of date with the schema. Run "pnpm db:types" and commit the result.',
   );

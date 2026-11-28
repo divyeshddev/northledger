@@ -42,6 +42,7 @@ const ICONS: Record<NavIconName, LucideIcon> = {
   contracts: FileText,
   time: Clock,
   suppliers: Store,
+  tasks: CalendarCheck,
   documents: FolderOpen,
   corporation: Building2,
   shareholders: PieChart,
