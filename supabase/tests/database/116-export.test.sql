@@ -12,7 +12,9 @@ select tests.login_as_service();
 create temp table man as select workflow.export_manifest(tests.u('alice'), tests.corp('A1')) as j;
 
 select ok((select jsonb_array_length(j -> 'tables') > 20 from man), 'the manifest lists the corporation tables (computed from the catalog)');
+select tests.logout();
 select is((select count(*)::int from audit.audit_logs where action = 'corporation.exported' and corporation_id = tests.corp('A1')), 1, 'the export is audited once');
+select tests.login_as_service();
 
 -- completeness: every table the catalog classes as business data, with a corporation_id, is in the manifest, with the real row count
 create temp table expected as
