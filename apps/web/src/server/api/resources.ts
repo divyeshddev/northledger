@@ -37,3 +37,6 @@ export const CORPORATION_COLUMNS =
 
 export const OPENING_LINE_COLUMNS =
   'id, line_type, amount::text, bank_account_id, shareholder_id, memo';
+
+export const TASK_COLUMNS =
+  'id, title, description, task_type, assigned_to, due_date, priority, status, client_id, contract_id, remind_days_before, completed_at, source, created_by, created_at, updated_at';

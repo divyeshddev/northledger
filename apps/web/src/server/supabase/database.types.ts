@@ -3915,6 +3915,111 @@ export type Database = {
           },
         ];
       };
+      tasks: {
+        Row: {
+          assigned_to: string | null;
+          client_id: string | null;
+          completed_at: string | null;
+          contract_id: string | null;
+          corporation_id: string;
+          created_at: string;
+          created_by: string | null;
+          description: string | null;
+          due_date: string | null;
+          id: string;
+          overdue_notified_on: string | null;
+          priority: string;
+          remind_days_before: number | null;
+          reminded_for_date: string | null;
+          source: string;
+          source_key: string | null;
+          status: string;
+          task_type: string;
+          title: string;
+          updated_at: string;
+          updated_by: string | null;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          assigned_to?: string | null;
+          client_id?: string | null;
+          completed_at?: string | null;
+          contract_id?: string | null;
+          corporation_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          description?: string | null;
+          due_date?: string | null;
+          id?: string;
+          overdue_notified_on?: string | null;
+          priority?: string;
+          remind_days_before?: number | null;
+          reminded_for_date?: string | null;
+          source?: string;
+          source_key?: string | null;
+          status?: string;
+          task_type?: string;
+          title: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          workspace_id: string;
+        };
+        Update: {
+          assigned_to?: string | null;
+          client_id?: string | null;
+          completed_at?: string | null;
+          contract_id?: string | null;
+          corporation_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          description?: string | null;
+          due_date?: string | null;
+          id?: string;
+          overdue_notified_on?: string | null;
+          priority?: string;
+          remind_days_before?: number | null;
+          reminded_for_date?: string | null;
+          source?: string;
+          source_key?: string | null;
+          status?: string;
+          task_type?: string;
+          title?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'tasks_corporation_id_assigned_to_fkey';
+            columns: ['corporation_id', 'assigned_to'];
+            isOneToOne: false;
+            referencedRelation: 'corporation_members';
+            referencedColumns: ['corporation_id', 'user_id'];
+          },
+          {
+            foreignKeyName: 'tasks_corporation_id_client_id_fkey';
+            columns: ['corporation_id', 'client_id'];
+            isOneToOne: false;
+            referencedRelation: 'clients';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'tasks_corporation_id_contract_id_fkey';
+            columns: ['corporation_id', 'contract_id'];
+            isOneToOne: false;
+            referencedRelation: 'contracts';
+            referencedColumns: ['corporation_id', 'id'];
+          },
+          {
+            foreignKeyName: 'tasks_workspace_id_corporation_id_fkey';
+            columns: ['workspace_id', 'corporation_id'];
+            isOneToOne: false;
+            referencedRelation: 'corporations';
+            referencedColumns: ['workspace_id', 'id'];
+          },
+        ];
+      };
       time_entries: {
         Row: {
           client_request_id: string | null;
