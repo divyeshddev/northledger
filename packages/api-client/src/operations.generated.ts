@@ -93,6 +93,9 @@ export const operations = {
   postGstHstPeriodsGenerate: { method: 'POST', path: '/corporations/{corporationId}/gst-hst/periods/generate' },
   postGstMethods: { method: 'POST', path: '/corporations/{corporationId}/gst-methods' },
   postGstRegistrations: { method: 'POST', path: '/corporations/{corporationId}/gst-registrations' },
+  getImports: { method: 'GET', path: '/corporations/{corporationId}/imports' },
+  postImportsRevert: { method: 'POST', path: '/corporations/{corporationId}/imports/{batchId}/revert' },
+  postImportsClients: { method: 'POST', path: '/corporations/{corporationId}/imports/clients' },
   getInvoices: { method: 'GET', path: '/corporations/{corporationId}/invoices' },
   postInvoices: { method: 'POST', path: '/corporations/{corporationId}/invoices' },
   deleteInvoicesById: { method: 'DELETE', path: '/corporations/{corporationId}/invoices/{invoiceId}' },
@@ -287,6 +290,9 @@ export interface OperationTypes {
   postGstHstPeriodsGenerate: { params: { corporationId: string }; query: never; body: z.input<typeof v.generatePeriodsSchema> };
   postGstMethods: { params: { corporationId: string }; query: never; body: z.input<typeof v.setGstMethodSchema> };
   postGstRegistrations: { params: { corporationId: string }; query: never; body: z.input<typeof v.setGstRegistrationSchema> };
+  getImports: { params: { corporationId: string }; query: never; body: never };
+  postImportsRevert: { params: { corporationId: string; batchId: string }; query: never; body: never };
+  postImportsClients: { params: { corporationId: string }; query: never; body: z.input<typeof v.importClientsSchema> };
   getInvoices: { params: { corporationId: string }; query: unknown; body: never };
   postInvoices: { params: { corporationId: string }; query: never; body: z.input<typeof v.invoiceDraftSchema> };
   deleteInvoicesById: { params: { corporationId: string; invoiceId: string }; query: never; body: never };

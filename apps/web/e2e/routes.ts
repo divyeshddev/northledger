@@ -35,6 +35,7 @@ export const appRoutes = [
   '/settings/bank-accounts',
   '/settings/opening-balances',
   '/settings/team',
+  '/settings/import',
   '/settings/security',
   '/settings/delete-workspace',
 ] as const;

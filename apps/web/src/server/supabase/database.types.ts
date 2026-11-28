@@ -355,6 +355,7 @@ export type Database = {
           currency: string;
           email: string | null;
           id: string;
+          import_batch_id: string | null;
           is_non_resident: boolean;
           name: string;
           notes: string | null;
@@ -383,6 +384,7 @@ export type Database = {
           currency?: string;
           email?: string | null;
           id?: string;
+          import_batch_id?: string | null;
           is_non_resident?: boolean;
           name: string;
           notes?: string | null;
@@ -410,6 +412,7 @@ export type Database = {
           currency?: string;
           email?: string | null;
           id?: string;
+          import_batch_id?: string | null;
           is_non_resident?: boolean;
           name?: string;
           notes?: string | null;
@@ -424,6 +427,13 @@ export type Database = {
           workspace_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: 'clients_corporation_id_import_batch_id_fkey';
+            columns: ['corporation_id', 'import_batch_id'];
+            isOneToOne: false;
+            referencedRelation: 'import_batches';
+            referencedColumns: ['corporation_id', 'id'];
+          },
           {
             foreignKeyName: 'clients_workspace_id_corporation_id_fkey';
             columns: ['workspace_id', 'corporation_id'];
@@ -2030,6 +2040,69 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: 'gst_hst_periods_workspace_id_corporation_id_fkey';
+            columns: ['workspace_id', 'corporation_id'];
+            isOneToOne: false;
+            referencedRelation: 'corporations';
+            referencedColumns: ['workspace_id', 'id'];
+          },
+        ];
+      };
+      import_batches: {
+        Row: {
+          corporation_id: string;
+          created_at: string;
+          created_by: string | null;
+          entity: string;
+          file_name: string;
+          id: string;
+          reverted_at: string | null;
+          reverted_by: string | null;
+          rows_imported: number;
+          rows_kept: number | null;
+          rows_received: number;
+          rows_removed: number | null;
+          rows_skipped: number;
+          status: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          corporation_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          entity: string;
+          file_name: string;
+          id?: string;
+          reverted_at?: string | null;
+          reverted_by?: string | null;
+          rows_imported: number;
+          rows_kept?: number | null;
+          rows_received: number;
+          rows_removed?: number | null;
+          rows_skipped: number;
+          status?: string;
+          workspace_id: string;
+        };
+        Update: {
+          corporation_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          entity?: string;
+          file_name?: string;
+          id?: string;
+          reverted_at?: string | null;
+          reverted_by?: string | null;
+          rows_imported?: number;
+          rows_kept?: number | null;
+          rows_received?: number;
+          rows_removed?: number | null;
+          rows_skipped?: number;
+          status?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'import_batches_workspace_id_corporation_id_fkey';
             columns: ['workspace_id', 'corporation_id'];
             isOneToOne: false;
             referencedRelation: 'corporations';
@@ -5580,6 +5653,15 @@ export type Database = {
         };
         Returns: undefined;
       };
+      import_clients: {
+        Args: {
+          p_actor_user_id: string;
+          p_corporation_id: string;
+          p_file_name: string;
+          p_rows: Json;
+        };
+        Returns: Json;
+      };
       issue_credit_note: {
         Args: {
           p_actor_user_id: string;
@@ -5808,6 +5890,10 @@ export type Database = {
           p_run_id: string;
         };
         Returns: undefined;
+      };
+      revert_import: {
+        Args: { p_actor_user_id: string; p_batch_id: string; p_corporation_id: string };
+        Returns: Json;
       };
       review_employee_ei: {
         Args: {
