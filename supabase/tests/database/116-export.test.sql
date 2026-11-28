@@ -61,5 +61,15 @@ select is(jsonb_array_length(workflow.export_rows(tests.u('alice'), tests.corp('
 select tests.logout();
 select tests.login_as(tests.u('alice'));
 select throws_ok($$select workflow.export_manifest(tests.u('alice'), tests.corp('A1'))$$, '42501', null, 'a signed-in user cannot call the export functions directly');
+-- coverage guard: every table the export treats as business data must keep nl_workflow SELECT and the export_read policy. Grants are
+-- computed once when migration 20261216100000 runs, so a table added by a later migration fails here until it gets the same two statements.
+select tests.logout();
+select is_empty($$
+  select t.table_name from ref.table_classes t
+   where t.class in ('tenant_business', 'workflow_only', 'draftable')
+     and exists (select 1 from pg_attribute a where a.attrelid = t.table_name::regclass and a.attname = 'corporation_id' and not a.attisdropped)
+     and (not has_table_privilege('nl_workflow', t.table_name::regclass, 'select')
+       or not exists (select 1 from pg_policy p where p.polrelid = t.table_name::regclass and p.polname = 'export_read'))
+$$, 'every exportable table has nl_workflow SELECT and the export_read policy (add both to the migration that creates a new table)');
 select * from finish();
 rollback;
