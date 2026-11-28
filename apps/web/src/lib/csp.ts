@@ -26,6 +26,8 @@ export function buildCsp({
     "img-src 'self' blob: data:",
     "font-src 'self'",
     `connect-src 'self'${supabaseOrigin ? ` ${supabaseOrigin}` : ''}${dev ? ' ws://localhost:* ws://127.0.0.1:*' : ''}`,
+    "worker-src 'self'",
+    "manifest-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

@@ -355,6 +355,7 @@ export type Database = {
           currency: string;
           email: string | null;
           id: string;
+          import_batch_id: string | null;
           is_non_resident: boolean;
           name: string;
           notes: string | null;
@@ -383,6 +384,7 @@ export type Database = {
           currency?: string;
           email?: string | null;
           id?: string;
+          import_batch_id?: string | null;
           is_non_resident?: boolean;
           name: string;
           notes?: string | null;
@@ -410,6 +412,7 @@ export type Database = {
           currency?: string;
           email?: string | null;
           id?: string;
+          import_batch_id?: string | null;
           is_non_resident?: boolean;
           name?: string;
           notes?: string | null;
@@ -424,6 +427,13 @@ export type Database = {
           workspace_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: 'clients_corporation_id_import_batch_id_fkey';
+            columns: ['corporation_id', 'import_batch_id'];
+            isOneToOne: false;
+            referencedRelation: 'import_batches';
+            referencedColumns: ['corporation_id', 'id'];
+          },
           {
             foreignKeyName: 'clients_workspace_id_corporation_id_fkey';
             columns: ['workspace_id', 'corporation_id'];
@@ -1150,6 +1160,43 @@ export type Database = {
             referencedColumns: ['workspace_id', 'id'];
           },
         ];
+      };
+      device_tokens: {
+        Row: {
+          app_version: string | null;
+          created_at: string;
+          device_name: string | null;
+          id: string;
+          last_seen_at: string;
+          platform: string;
+          revoked_at: string | null;
+          token: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          app_version?: string | null;
+          created_at?: string;
+          device_name?: string | null;
+          id?: string;
+          last_seen_at?: string;
+          platform: string;
+          revoked_at?: string | null;
+          token: string;
+          user_id: string;
+        };
+        Update: {
+          app_version?: string | null;
+          created_at?: string;
+          device_name?: string | null;
+          id?: string;
+          last_seen_at?: string;
+          platform?: string;
+          revoked_at?: string | null;
+          token?: string;
+          user_id?: string;
+        };
+        Relationships: [];
       };
       dividend_distributions: {
         Row: {
@@ -1993,6 +2040,69 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: 'gst_hst_periods_workspace_id_corporation_id_fkey';
+            columns: ['workspace_id', 'corporation_id'];
+            isOneToOne: false;
+            referencedRelation: 'corporations';
+            referencedColumns: ['workspace_id', 'id'];
+          },
+        ];
+      };
+      import_batches: {
+        Row: {
+          corporation_id: string;
+          created_at: string;
+          created_by: string | null;
+          entity: string;
+          file_name: string;
+          id: string;
+          reverted_at: string | null;
+          reverted_by: string | null;
+          rows_imported: number;
+          rows_kept: number | null;
+          rows_received: number;
+          rows_removed: number | null;
+          rows_skipped: number;
+          status: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          corporation_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          entity: string;
+          file_name: string;
+          id?: string;
+          reverted_at?: string | null;
+          reverted_by?: string | null;
+          rows_imported: number;
+          rows_kept?: number | null;
+          rows_received: number;
+          rows_removed?: number | null;
+          rows_skipped: number;
+          status?: string;
+          workspace_id: string;
+        };
+        Update: {
+          corporation_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          entity?: string;
+          file_name?: string;
+          id?: string;
+          reverted_at?: string | null;
+          reverted_by?: string | null;
+          rows_imported?: number;
+          rows_kept?: number | null;
+          rows_received?: number;
+          rows_removed?: number | null;
+          rows_skipped?: number;
+          status?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'import_batches_workspace_id_corporation_id_fkey';
             columns: ['workspace_id', 'corporation_id'];
             isOneToOne: false;
             referencedRelation: 'corporations';
@@ -4455,6 +4565,7 @@ export type Database = {
           tax_code: string;
           total_amount: string | null;
           unpaid_balance: string | null;
+          updated_at: string;
         };
         ComputedFields: never;
         Relationships: [
@@ -5472,6 +5583,20 @@ export type Database = {
         Args: { p_actor_user_id: string; p_corporation_id: string; p_run_id: string };
         Returns: undefined;
       };
+      export_manifest: {
+        Args: { p_actor_user_id: string; p_corporation_id: string };
+        Returns: Json;
+      };
+      export_rows: {
+        Args: {
+          p_actor_user_id: string;
+          p_corporation_id: string;
+          p_limit: number;
+          p_offset: number;
+          p_table: string;
+        };
+        Returns: Json;
+      };
       file_gst_hst_period: {
         Args: {
           p_actor_user_id: string;
@@ -5532,6 +5657,28 @@ export type Database = {
       };
       gst_hst_worksheet_data: {
         Args: { p_actor_user_id: string; p_corporation_id: string; p_period_id: string };
+        Returns: Json;
+      };
+      idempotency_begin: {
+        Args: { p_key: string; p_request_hash: string; p_user_id: string };
+        Returns: Json;
+      };
+      idempotency_finish: {
+        Args: {
+          p_key: string;
+          p_response_body: Json;
+          p_response_status: number;
+          p_user_id: string;
+        };
+        Returns: undefined;
+      };
+      import_clients: {
+        Args: {
+          p_actor_user_id: string;
+          p_corporation_id: string;
+          p_file_name: string;
+          p_rows: Json;
+        };
         Returns: Json;
       };
       issue_credit_note: {
@@ -5688,6 +5835,16 @@ export type Database = {
         Args: { p_actor_user_id: string; p_corporation_id: string; p_lines: Json; p_payload: Json };
         Returns: string;
       };
+      register_device: {
+        Args: {
+          p_actor_user_id: string;
+          p_app_version?: string;
+          p_device_name?: string;
+          p_platform: string;
+          p_token: string;
+        };
+        Returns: string;
+      };
       reimburse_mileage: {
         Args: {
           p_actor_user_id: string;
@@ -5752,6 +5909,10 @@ export type Database = {
         };
         Returns: undefined;
       };
+      revert_import: {
+        Args: { p_actor_user_id: string; p_batch_id: string; p_corporation_id: string };
+        Returns: Json;
+      };
       review_employee_ei: {
         Args: {
           p_actor_user_id: string;
@@ -5779,6 +5940,7 @@ export type Database = {
         Args: { p_actor_user_id: string; p_corporation_id: string; p_write_off_id: string };
         Returns: undefined;
       };
+      revoke_device: { Args: { p_actor_user_id: string; p_device_id: string }; Returns: undefined };
       save_credit_note_draft: {
         Args: {
           p_actor_user_id: string;

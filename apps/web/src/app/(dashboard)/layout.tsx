@@ -41,6 +41,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <AppShell
       navigation={buildAppNavigation({
         canManageTeam,
+        canExport: !!role && roleHas(role, 'export.create'),
         canManageBilling,
         canRunSetup: !!role && roleHas(role, 'corporation.operational_settings'),
         canReadShareholders: !!role && roleHas(role, 'shareholder.read'),
@@ -56,6 +57,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         canReadReports: !!role && roleHas(role, 'report.read'),
         canSeeSupportAccess: me.workspaces.some((w) => roleHas(w.role, 'audit.read_workspace')),
         canCloseWorkspace: me.workspaces.some((w) => roleHas(w.role, 'workspace.close')),
+        canImport: !!role && roleHas(role, 'client.write'),
       })}
       corporations={me.corporations.map((c) => ({
         id: c.id,

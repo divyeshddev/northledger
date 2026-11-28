@@ -1,0 +1,155 @@
+// @vitest-environment node
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * The API completeness audit (Phase 8): every API call the web UI makes (apiFetch / useApi with corp.path) must be an
+ * operation in docs/api/openapi.json, and no server action may exist. docs/api/CAPABILITY-MAP.md is generated from the
+ * calls found in the UI source (UPDATE_OPENAPI=1 regenerates it), so a screen that gains a call to a missing endpoint fails here.
+ */
+const raw = (o: Record<string, string>) => o;
+const files = raw({
+  ...(import.meta.glob('../../app/**/*.{ts,tsx}', {
+    eager: true,
+    query: '?raw',
+    import: 'default',
+  }) as Record<string, string>),
+  ...(import.meta.glob('../../components/**/*.{ts,tsx}', {
+    eager: true,
+    query: '?raw',
+    import: 'default',
+  }) as Record<string, string>),
+  ...(import.meta.glob('../../lib/**/*.{ts,tsx}', {
+    eager: true,
+    query: '?raw',
+    import: 'default',
+  }) as Record<string, string>),
+});
+const root = resolve(process.cwd(), '../..');
+const spec = JSON.parse(readFileSync(resolve(root, 'docs/api/openapi.json'), 'utf8')) as {
+  paths: Record<string, Record<string, unknown>>;
+};
+
+const rel = (f: string) => f.replace('../../', '');
+const isApiRoute = (f: string) => f.startsWith('../../app/api/') || /\.test\.tsx?$/.test(f);
+const norm = (s: string) =>
+  s
+    .replace(/\$\{[^}]*\}/g, '{x}')
+    .replace(/\?.*$/, '')
+    .replace(/\/$/, '');
+
+interface Call {
+  file: string;
+  method: string;
+  path: string;
+}
+const CALL =
+  /(?:apiFetch(?:<[^>]*>)?\(\s*'(GET|POST|PATCH|PUT|DELETE)'\s*,\s*|useApi(?:<(?:[^<>]|<[^<>]*>)*>)?\(\s*(?:[\w.!?]+\s*\?\s*)?)(corp!?\.path\()?\s*(`[^`]*`|'[^']*')/g;
+
+// every corp.path('...') literal, wherever it ends up (a prop, a variable): the method is then unknown
+const PATH_LITERAL = /corp!?\.path\(\s*(`[^`]*`|'[^']*')/g;
+
+const calls: Call[] = [];
+for (const [file, src] of Object.entries(files)) {
+  if (isApiRoute(file)) continue;
+  for (const m of src.matchAll(CALL)) {
+    const lit = m[3]!.slice(1, -1);
+    const prefix = m[2] ? '/corporations/{corporationId}' : '';
+    // a path built from a variable base (`${base}/issue`) is covered by the literal that defined the base
+    if (lit.startsWith('${')) continue;
+    calls.push({ file: rel(file), method: m[1] ?? 'GET', path: norm(prefix + lit) });
+  }
+  for (const m of src.matchAll(PATH_LITERAL)) {
+    const lit = m[1]!.slice(1, -1);
+    if (lit.startsWith('${')) continue;
+    calls.push({
+      file: rel(file),
+      method: 'ANY',
+      path: norm('/corporations/{corporationId}' + lit),
+    });
+  }
+}
+
+const operations = Object.entries(spec.paths).flatMap(([path, methods]) =>
+  Object.keys(methods).map((method) => ({ method: method.toUpperCase(), segs: path.split('/') })),
+);
+/** Segment by segment: an operation's {param} matches anything; a dynamic {x} in the call (an action name) matches anything. */
+const resolveCall = (c: Call) => {
+  const segs = c.path.split('/');
+  return operations.find(
+    (o) =>
+      (c.method === 'ANY' || o.method === c.method) &&
+      o.segs.length === segs.length &&
+      o.segs.every((s, i) => s.startsWith('{') || segs[i]!.includes('{') || s === segs[i]),
+  );
+};
+
+describe('API completeness audit', () => {
+  it('finds the UI calls (guards against a vacuous scan)', () => {
+    expect(calls.length).toBeGreaterThan(100);
+  });
+
+  it('every API call the web UI makes is an operation in the OpenAPI document', () => {
+    const missing = calls
+      .filter((c) => !resolveCall(c))
+      .map((c) => `${c.method} ${c.path} (${c.file})`);
+    expect(missing).toEqual([]);
+  });
+
+  it('no server action exists (business logic must live behind /api/v1)', () => {
+    const actions = Object.entries(files)
+      .filter(([f, s]) => !isApiRoute(f) && /^\s*['"]use server['"]/m.test(s))
+      .map(([f]) => rel(f));
+    expect(actions).toEqual([]);
+  });
+
+  it('the capability map is up to date (UPDATE_OPENAPI=1 regenerates it)', () => {
+    const byArea = new Map<string, Set<string>>();
+    for (const c of calls) {
+      const area = c.file
+        .replace(/^app\/\(dashboard\)\//, 'page: ')
+        .replace(/^app\//, 'page: ')
+        .replace(/^components\//, 'component: ')
+        .replace(/^lib\//, 'lib: ')
+        .replace(/\/(page|[\w-]+)\.tsx?$/, (m, n: string) => (n === 'page' ? '' : `/${n}`));
+      (byArea.get(area) ?? byArea.set(area, new Set()).get(area)!).add(`${c.method} ${c.path}`);
+    }
+    // an unknown-method path is shown only when the same screen has no call with a known method to that path
+    for (const set of byArea.values())
+      for (const x of [...set])
+        if (
+          x.startsWith('ANY ') &&
+          [...set].some((y) => !y.startsWith('ANY ') && y.split(' ')[1] === x.slice(4))
+        )
+          set.delete(x);
+    const lines = [
+      '# Capability to endpoint map',
+      '',
+      'GENERATED by `apps/web/src/server/api/capability-map.test.ts` from the API calls in the web UI source. Do not edit by hand:',
+      '`UPDATE_OPENAPI=1 pnpm --filter @northledger/web exec vitest run src/server/api` regenerates it. The test fails when a screen',
+      'calls an endpoint that is not in `docs/api/openapi.json`, or when a server action appears.',
+      '',
+      '| Screen or component | API operations it calls (all under `/api/v1`) |',
+      '|---|---|',
+      ...[...byArea.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(
+          ([a, set]) =>
+            `| ${a} | ${[...set]
+              .sort()
+              .map((x) => `\`${x}\``)
+              .join('<br>')} |`,
+        ),
+      '',
+    ];
+    const text = lines.join('\n');
+    const file = resolve(root, 'docs/api/CAPABILITY-MAP.md');
+    if (process.env.UPDATE_OPENAPI === '1') {
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, text);
+    }
+    expect(existsSync(file)).toBe(true);
+    expect(readFileSync(file, 'utf8')).toBe(text);
+  });
+});

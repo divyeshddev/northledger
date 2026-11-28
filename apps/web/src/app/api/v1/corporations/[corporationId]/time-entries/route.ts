@@ -5,9 +5,11 @@ import { json } from '@/server/api/respond';
 import { TIME_COLUMNS, TIME_DECIMALS } from '@/server/api/resources';
 import { toApi } from '@/server/api/rows';
 import { parseJson, parseQuery } from '@/server/api/validate';
+import { syncFilter, syncMeta, syncOrder, syncStart } from '@/server/api/sync';
 
 export const GET = withTenant({ capability: 'time.read' }, async (request, ctx) => {
   const q = parseQuery(request, timeListQuery);
+  const startedAt = syncStart();
   let query = ctx.supabase
     .from('time_entries')
     .select(
@@ -34,18 +36,18 @@ export const GET = withTenant({ capability: 'time.read' }, async (request, ctx) 
   }
   if (q.billable) query = query.eq('is_billable', q.billable === 'true');
   if (q.status) query = query.eq('status', q.status);
+  query = syncFilter(query, q);
   const page = await dbPage(
-    query
-      .order('entry_date', { ascending: false })
-      .order('created_at', { ascending: false })
-      .range(q.offset, q.offset + q.limit - 1),
+    syncOrder(query, q, (x) =>
+      x.order('entry_date', { ascending: false }).order('created_at', { ascending: false }),
+    ).range(q.offset, q.offset + q.limit - 1),
   );
   return json({
     items: page.data.map(({ contract, ...e }) => ({
       ...toApi(e, TIME_DECIMALS),
       contract: contract ? toApi(contract) : null,
     })),
-    total: page.count,
+    ...syncMeta(q, page.count, page.data.length, startedAt),
   });
 });
 

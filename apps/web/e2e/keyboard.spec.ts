@@ -129,6 +129,8 @@ test.describe('honest, working sign-in and navigation', () => {
       'Accounting setup',
       'Opening balances',
       'Team',
+      'Import clients',
+      'Export data',
       'Billing',
       'Security',
       'Support access',
