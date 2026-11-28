@@ -100,7 +100,7 @@ select is_empty($$
    where not g.tgisinternal and g.tgparentid = 0 and (g.tgtype & 1) = 1 and (g.tgtype & 8) = 8
      and c.relnamespace::regnamespace::text in ('public', 'ledger')
      and exists (select 1 from pg_attribute a where a.attrelid = g.tgrelid and a.attname in ('workspace_id') and not a.attisdropped)
-     and (pg_get_triggerdef(g.oid) not like '%nl.erasure_workspace%' or pg_get_triggerdef(g.oid) not like '%current_user = ''postgres''%')
+     and (pg_get_triggerdef(g.oid) not like '%nl.erasure_workspace%' or pg_get_triggerdef(g.oid) not ilike '%current_user = ''postgres''%')
 $$, 'every DELETE trigger on public and ledger carries the erasure exemption (workspace match and current_user = postgres)');
 
 -- ── retention elapsed: A (with ledger entries) becomes due and is erased; nothing of it is left ──────────────────────
@@ -122,7 +122,7 @@ select is_empty($$
   select t.table_name from ref.table_classes t
    where t.class not in ('global_reference', 'audit') and t.table_name not in ('platform.workspace_deletions')
      and exists (select 1 from pg_attribute a where a.attrelid = t.table_name::regclass and a.attname = 'workspace_id' and not a.attisdropped)
-     and (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %s where workspace_id in (%L, %L)', t.table_name::regclass, tests.ws('A'), tests.ws('B')), false, true, '')))[1]::text::int > 0
+     and case when exists (select 1 from pg_attribute a where a.attrelid = t.table_name::regclass and a.attname = 'workspace_id' and not a.attisdropped) then (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %s where workspace_id in (%L, %L)', t.table_name::regclass, tests.ws('A'), tests.ws('B')), false, true, '')))[1]::text::int else 0 end > 0
 $$, 'no catalogued table holds a row of an erased workspace');
 -- the table is closed to every API role
 select tests.login_as(tests.u('alice'), 'aal2');

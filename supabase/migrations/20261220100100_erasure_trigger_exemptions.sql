@@ -16,10 +16,21 @@
 
 -- Creating a trigger needs EXECUTE on its function, which sits with the function owners (nl_workflow, nl_definer). The migration role
 -- joins both for the duration of this file only.
-grant nl_workflow, nl_definer to current_user;
+create temp table _lent_roles (rolname text primary key);
+do $$
+declare v text;
+begin
+  foreach v in array array['nl_workflow', 'nl_definer'] loop
+    if not pg_catalog.pg_has_role(current_user, v, 'member') then
+      execute pg_catalog.format('grant %I to %I', v, current_user);
+      insert into _lent_roles values (v);
+    end if;
+  end loop;
+end $$;
 
 -- Each trigger function's owner lends EXECUTE to the migration role for the duration of this file (set role to the owner, grant,
 -- reset). Recreating a trigger needs EXECUTE on its function; nobody else gets it, and it is taken back at the end.
+create temp table _lent_functions (fn text primary key);
 create function pg_temp.lend_trigger_functions(p_grant boolean) returns void language plpgsql as $f$
 declare r record;
 begin
@@ -32,10 +43,17 @@ begin
        and c.relnamespace::regnamespace::text in ('public', 'ledger')
        and pg_catalog.pg_get_userbyid(p.proowner) <> current_user
   loop
-    execute pg_catalog.format('set local role %I', r.owner_name);
-    execute pg_catalog.format(case when p_grant then 'grant execute on function %s to %I' else 'revoke execute on function %s from %I' end,
-                              r.fn, 'postgres');
-    execute 'reset role';
+    if p_grant then
+      if pg_catalog.has_function_privilege('postgres', r.fn, 'execute') then continue; end if;
+      insert into _lent_functions values (r.fn);
+      execute pg_catalog.format('set local role %I', r.owner_name);
+      execute pg_catalog.format('grant execute on function %s to postgres', r.fn);
+      execute 'reset role';
+    elsif exists (select 1 from _lent_functions f where f.fn = r.fn) then
+      execute pg_catalog.format('set local role %I', r.owner_name);
+      execute pg_catalog.format('revoke execute on function %s from postgres', r.fn);
+      execute 'reset role';
+    end if;
   end loop;
 end $f$;
 select pg_temp.lend_trigger_functions(true);
@@ -100,4 +118,13 @@ end $$;
 
 select pg_temp.lend_trigger_functions(false);
 
-revoke nl_workflow, nl_definer from current_user;
+do $$
+declare v text;
+begin
+  for v in select rolname from _lent_roles loop
+    execute pg_catalog.format('revoke %I from %I', v, current_user);
+  end loop;
+end $$;
+
+drop table _lent_roles;
+drop table _lent_functions;
