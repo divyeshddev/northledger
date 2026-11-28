@@ -14,6 +14,7 @@ select throws_ok($$select workflow.staff_request_support_access(tests.u('staffer
 select throws_ok($$select workflow.staff_request_support_access(tests.u('staffer'), gen_random_uuid(), 'read_metadata', 'checking a billing issue')$$, 'P0002', null, 'an unknown workspace is not found');
 
 create temp table req as select workflow.staff_request_support_access(tests.u('staffer'), tests.ws('A'), 'read_metadata', 'checking a billing issue') as id;
+grant select on req to public;
 select is(workflow.staff_request_support_access(tests.u('staffer'), tests.ws('A'), 'read_metadata', 'checking a billing issue again'), (select id from req), 'a second request while one is open returns the same one');
 select throws_ok($$select workflow.support_workspace_summary(tests.u('staffer'), tests.ws('A'))$$, '42501', null, 'no read without an approved grant');
 
@@ -35,6 +36,7 @@ select tests.logout();
 -- while active, staff can read the summary and nothing else
 select tests.login_as_service();
 create temp table sum1 as select workflow.support_workspace_summary(tests.u('staffer'), tests.ws('A')) as j;
+grant select on sum1 to public;
 select is((select array(select k from jsonb_object_keys(j) k order by 1)::text from sum1), '{corporations,members_by_role,subscription,workspace}', 'the summary is metadata only');
 select tests.logout();
 select tests.login_as(tests.u('alice'));
