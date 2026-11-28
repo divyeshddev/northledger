@@ -18,6 +18,28 @@
 -- joins both for the duration of this file only.
 grant nl_workflow, nl_definer to current_user;
 
+-- Each trigger function's owner lends EXECUTE to the migration role for the duration of this file (set role to the owner, grant,
+-- reset). Recreating a trigger needs EXECUTE on its function; nobody else gets it, and it is taken back at the end.
+create function pg_temp.lend_trigger_functions(p_grant boolean) returns void language plpgsql as $f$
+declare r record;
+begin
+  for r in
+    select distinct g.tgfoid::regprocedure::text as fn, pg_catalog.pg_get_userbyid(p.proowner) as owner_name
+      from pg_catalog.pg_trigger g
+      join pg_catalog.pg_class c on c.oid = g.tgrelid
+      join pg_catalog.pg_proc p on p.oid = g.tgfoid
+     where not g.tgisinternal and g.tgparentid = 0 and (g.tgtype & 1) = 1 and (g.tgtype & 8) = 8
+       and c.relnamespace::regnamespace::text in ('public', 'ledger')
+       and pg_catalog.pg_get_userbyid(p.proowner) <> current_user
+  loop
+    execute pg_catalog.format('set local role %I', r.owner_name);
+    execute pg_catalog.format(case when p_grant then 'grant execute on function %s to %I' else 'revoke execute on function %s from %I' end,
+                              r.fn, 'postgres');
+    execute 'reset role';
+  end loop;
+end $f$;
+select pg_temp.lend_trigger_functions(true);
+
 do $$
 declare
   r record; m text[]; v_events text[]; v_rest text[]; v_col text; v_when text; v_old_when text; v_exec text; v_cond text;
@@ -72,5 +94,7 @@ begin
     end if;
   end loop;
 end $$;
+
+select pg_temp.lend_trigger_functions(false);
 
 revoke nl_workflow, nl_definer from current_user;
