@@ -1,5 +1,48 @@
 # NorthLedger — Status
 
+## Hand-off to the owner (2026-11-29, builder thread, phases 6 to 10 at $0)
+
+Nothing has cost money since the repo was made public. CI runs on pull requests and pushes to `main` only. **Nothing here has run against a hosted project, on a phone, or past a CPA, a lawyer or an outside security reviewer.** pgTAP, integration and e2e run only in CI on a local Supabase stack.
+
+### What is built and what is not, by phase
+
+| Phase | Built (merged, CI green) | Not built or not verified |
+|---|---|---|
+| 6 Reporting | Dashboard; trial balance, P&L, balance sheet, general ledger, A/R aging, monthly P&L, GIFI summary; audited CSV | Income by client, contract, year; expenses by category, supplier, receipt status; compensation, loan, vehicle, GST/HST-by-period and asset-register reports; cash-basis P&L (needs a CPA) |
+| 7 SaaS | Plan and entitlements; Stripe gateway and webhooks in **test mode**; owner Billing page; tasks and scheduler; data export; CSV client import; support access and platform admin (tenant list, job runs and failures); close workspace; workspace deletion workflow; hourly lapse job | Live Stripe; email delivery (stub only, no provider); in-app notification preferences; importers other than clients; break-glass access (OQ-11) |
+| 8 PWA and API | Installable PWA, offline shell; OpenAPI (generated, typed client); idempotency keys; incremental sync; device tokens; API-only journey test | PWA not tried on a real phone |
+| 9 Expo app | Sign-in, biometric unlock, corporation switcher, receipt capture, expense drafts, time entry, encrypted offline queue; delete tombstones; 16 screen tests; `STORE-POLICIES.md` | **Never run on a device or simulator**; store policies are **unverified** (built from search results, not the official pages); no store accounts or submissions |
+| 10 Launch prep | Runbook, incident response, support process, ASVS L1 self-review, CPA and legal checklists, beta plan, draft launch readiness report, Lighthouse in CI (passes), Dependabot | Backup restore never done; hosted verification never done; beta not started; the documents are drafts that nobody outside the build has read |
+
+### Owner stop gates, in order
+
+Order is the order they unlock. Each is marked **$0** (free, no card) or **Paid** (needs Divyesh's explicit permission under the zero-spend rule). Claude does the build and test work behind each gate once it is open.
+
+| # | Gate | Cost | Notes |
+|---|---|---|---|
+| 1 | Real-device run of the Expo app and the PWA (iOS and Android, Expo Go or a dev build) | $0 | Divyesh runs it and reports defects. Nothing in `apps/mobile` has been seen on a screen |
+| 2 | Read `docs/mobile/STORE-POLICIES.md` against the official Apple and Google pages and correct it | $0 | Claude can do it if the pages are reachable; a person must confirm before any submission |
+| 3 | Stripe **test** account and test keys, so billing can be tried end to end | $0 | Test mode only. No live mode, no real card |
+| 4 | Decide who engages a CPA: OQ-30 (ten groups), six-year retention, Quick Method (estimate stays OFF until signed), GST/HST period rule, payroll and dividend treatment | Paid | `docs/financial-model/CPA-REVIEW-CHECKLIST.md` |
+| 5 | Engage a lawyer: Terms and Privacy (drafts), retention and deletion wording, breach notification, break-glass for a locked-out Owner (OQ-11), CASL | Paid | `docs/legal/LEGAL-REVIEW-CHECKLIST.md` |
+| 6 | Email provider account (Resend, US, disclosed exception OQ-5) and error monitoring (Sentry, OQ-4) | $0 to start, may become paid | Free tiers exist; confirm limits before creating. Claude wires them in once keys exist |
+| 7 | Production **and staging** Supabase project, Canada region, on a plan with documented backups | Paid (Free plan backups are not documented, OQ-1) | Real customer data must not go on a plan without backups. A free staging project is possible for tests only |
+| 8 | **Backup restore test** on staging, recorded in the runbook | $0 once gate 7 exists (PITR add-on may be paid) | Never done. Until done, every report says "restore not verified" |
+| 9 | Run pgTAP and integration against hosted staging; verify hosted Auth settings (password length, email confirmation, MFA, JWT keys) | $0 | Claude does the run after gate 7 |
+| 10 | Vercel project, domain, DNS, email sending domain (SPF, DKIM) | Paid (domain; Vercel plan to be checked) | Owner creates; Claude configures |
+| 11 | Apple Developer and Google Play accounts; store submissions | Paid | Needs gate 2 and gate 1 first |
+| 12 | Stripe live mode: products, prices, tax on our own fee, refund policy | Paid / real money | Only after gates 4 and 5 |
+| 13 | First production deployment approval (CLAUDE.md stop gate 3), then beta with real data | Paid (follows from 7 and 10) | `docs/implementation/BETA-PLAN.md` entry conditions apply |
+| 14 | Optional: outside penetration test, uptime or alerting service | Paid | Not required for a closed beta |
+
+### Open follow-ups that need no money
+- minimatch advisory (moderate, Expo build tooling) from `pnpm audit`; a pnpm override needs a check that the mobile build still works.
+- In-app notification preferences were not built; email delivery waits on gate 6.
+- Per-IP and Data API rate limits, wider audit coverage (SECURITY-LIMITATIONS 10, 11, 18).
+- Retention wording on the close-workspace screen needs owner or counsel review (gates 4 and 5).
+
+The sections below are the per-phase history, newest first.
+
 ## Workspace deletion workflow (branch `phase-7-deletion`, builder thread, 2026-11-28)
 
 Built: request (Owner, aal2, typed name, export prompt) with a 30-day grace, cancel, sealing with the six-year retention date, the daily pg_cron state job, the destructive `workflow.erase_workspace` (trigger exemption flag, no `session_replication_role`; migration 20261220100100), the server-side erasure runner (Stripe cancel, file purge, then rows), the API (`/workspaces/{id}/deletion` GET/POST/DELETE, `/internal/erasure`), the Owner screen `/settings/delete-workspace`, pgTAP `117-workspace-deletion`, unit tests for the runner. Decisions D-150 to D-153.
