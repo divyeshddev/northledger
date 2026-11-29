@@ -1,0 +1,43 @@
+{
+  "name": "@northledger/mobile",
+  "private": true,
+  "version": "0.0.0",
+  "main": "expo-router/entry",
+  "description": "NorthLedger companion app (Expo). Receipt capture, expenses, time entry and an offline queue on the public /api/v1 API only.",
+  "scripts": {
+    "start": "expo start",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@northledger/api-client": "workspace:*",
+    "@northledger/design-tokens": "workspace:*",
+    "@northledger/domain": "workspace:*",
+    "@northledger/validation": "workspace:*",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "@supabase/supabase-js": "2.119.0",
+    "aes-js": "3.1.2",
+    "expo": "58.1.0",
+    "expo-constants": "~58.0.16",
+    "expo-crypto": "~58.0.9",
+    "expo-image-picker": "~58.0.10",
+    "expo-linking": "~58.0.17",
+    "expo-local-authentication": "~58.0.3",
+    "expo-network": "~58.0.6",
+    "expo-router": "~58.0.33",
+    "expo-secure-store": "~58.0.3",
+    "expo-status-bar": "~58.0.5",
+    "react": "19.3.1",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.30.1"
+  },
+  "devDependencies": {
+    "@northledger/config": "workspace:*",
+    "@types/aes-js": "3.1.4",
+    "@types/react": "19.2.14",
+    "eslint": "10.14.0",
+    "vitest": "5.1.0"
+  }
+}

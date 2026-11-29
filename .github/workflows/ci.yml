@@ -29,6 +29,13 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build
+      # the Expo app must still bundle with the shared packages (public values only; nothing is signed or published)
+      - run: pnpm --filter @northledger/mobile exec expo export --platform android --output-dir "$RUNNER_TEMP/mobile-export"
+        env:
+          CI: '1'
+          EXPO_PUBLIC_API_URL: https://example.invalid
+          EXPO_PUBLIC_SUPABASE_URL: https://example.invalid
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
 
   e2e:
     # Real sign-ins against a local Supabase stack: axe on every page (public and signed-in), keyboard and CSP checks.

@@ -153,6 +153,7 @@ export const operations = {
   postSuppliers: { method: 'POST', path: '/corporations/{corporationId}/suppliers' },
   getSuppliersById: { method: 'GET', path: '/corporations/{corporationId}/suppliers/{supplierId}' },
   patchSuppliersById: { method: 'PATCH', path: '/corporations/{corporationId}/suppliers/{supplierId}' },
+  getSyncDeletions: { method: 'GET', path: '/corporations/{corporationId}/sync/deletions' },
   getTasks: { method: 'GET', path: '/corporations/{corporationId}/tasks' },
   postTasks: { method: 'POST', path: '/corporations/{corporationId}/tasks' },
   getTasksById: { method: 'GET', path: '/corporations/{corporationId}/tasks/{taskId}' },
@@ -350,6 +351,7 @@ export interface OperationTypes {
   postSuppliers: { params: { corporationId: string }; query: never; body: z.input<typeof v.createSupplierSchema> };
   getSuppliersById: { params: { corporationId: string; supplierId: string }; query: never; body: never };
   patchSuppliersById: { params: { corporationId: string; supplierId: string }; query: never; body: z.input<typeof v.updateSupplierSchema> };
+  getSyncDeletions: { params: { corporationId: string }; query: z.input<typeof v.syncDeletionsQuery>; body: never };
   getTasks: { params: { corporationId: string }; query: z.input<typeof v.taskListQuery>; body: never };
   postTasks: { params: { corporationId: string }; query: never; body: z.input<typeof v.createTaskSchema> };
   getTasksById: { params: { corporationId: string; taskId: string }; query: never; body: never };

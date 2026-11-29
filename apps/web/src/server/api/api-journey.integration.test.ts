@@ -5,6 +5,7 @@
 // sync (updatedSince) and device-token registration. The client's fetch is routed to the real route handlers.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createApiClient, createEndpoints } from '@northledger/api-client';
+import { responseSchemas } from '@northledger/validation';
 import { createUser, type TestUser } from '@/test/api-harness';
 
 const modules = import.meta.glob('../../app/api/v1/**/route.ts', { eager: true }) as Record<
@@ -40,6 +41,11 @@ let alice: TestUser;
 let api: ReturnType<typeof createEndpoints>;
 const today = new Date().toISOString().slice(0, 10);
 const year = today.slice(0, 4);
+/** Every response the app relies on is parsed with its published schema, so the schema cannot drift from the server. */
+function conforms<K extends keyof typeof responseSchemas>(op: K, value: unknown) {
+  const r = responseSchemas[op].safeParse(value);
+  expect(r.success, r.success ? '' : JSON.stringify(r.error.issues)).toBe(true);
+}
 const key = () => `jrn-${crypto.randomUUID()}`;
 let corp = '';
 
@@ -70,7 +76,7 @@ describe('the core journey through the typed client only', () => {
     );
     await expect(anon.call('getMe', {})).rejects.toMatchObject({ status: 401 });
     const me = await api.call<'getMe', { userId?: string; id?: string }>('getMe', {});
-    expect(me).toBeDefined();
+    conforms('getMe', me);
   });
 
   it('creates a workspace, a corporation, a bank account, a client and a contract', async () => {
@@ -149,6 +155,8 @@ describe('the core journey through the typed client only', () => {
     const list = await api.call<'getTimeEntries', { items: unknown[] }>('getTimeEntries', {
       params: P,
     });
+    conforms('getTimeEntries', list);
+    conforms('postTimeEntries', first);
     expect(list.items).toHaveLength(1);
   });
 
@@ -189,6 +197,8 @@ describe('the core journey through the typed client only', () => {
         isSensitive: false,
       },
     });
+    conforms('postExpenses', exp);
+    conforms('postDocuments', doc);
     const up = await alice.client.storage
       .from('documents')
       .uploadToSignedUrl(
@@ -266,6 +276,7 @@ describe('the core journey through the typed client only', () => {
       'getInvoices',
       { items: { id: string }[]; total: number; syncedAt: string; nextOffset: number | null }
     >('getInvoices', { params: P, query: { limit: 1 } as never });
+    conforms('getInvoices', all);
     expect(all.items).toHaveLength(1);
     expect(all.syncedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     const later = new Date(Date.now() + 60_000).toISOString();
@@ -281,6 +292,26 @@ describe('the core journey through the typed client only', () => {
     expect(since.items.length).toBeGreaterThan(0);
   });
 
+  it('tells a syncing client which rows were deleted (tombstones)', async () => {
+    const P = { corporationId: corp };
+    const before = new Date(Date.now() - 1000).toISOString();
+    const t = await api.call<'postTimeEntries', { id: string }>('postTimeEntries', {
+      params: P,
+      idempotencyKey: key(),
+      body: { contractId, date: today, quantity: '1', unit: 'hours' as const, billable: true },
+    });
+    await api.call('deleteTimeEntriesById', { params: { ...P, entryId: t.id } });
+    const out = await api.call<
+      'getSyncDeletions',
+      { items: { table: string; id: string }[]; horizon: string; syncedAt: string }
+    >('getSyncDeletions', { params: P, query: { since: before } as never });
+    expect(out.items).toEqual(
+      expect.arrayContaining([expect.objectContaining({ table: 'time_entries', id: t.id })]),
+    );
+    conforms('getSyncDeletions', out);
+    expect(out.horizon).toMatch(/^\d{4}-/);
+  });
+
   it('registers a device for push, never returns the token, and revokes it', async () => {
     const token = 'journey-device-token-' + crypto.randomUUID();
     const reg = await api.call<'postMeDevices', { id: string }>('postMeDevices', {
@@ -294,6 +325,7 @@ describe('the core journey through the typed client only', () => {
       'getMeDevices',
       {},
     );
+    conforms('getMeDevices', list);
     expect(list.items).toHaveLength(1);
     expect(JSON.stringify(list)).not.toContain(token);
     await api.call('deleteMeDevicesById', { params: { deviceId: reg.id } });

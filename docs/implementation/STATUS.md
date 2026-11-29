@@ -351,3 +351,11 @@ Owner: read the Phase 2b hand-off, `docs/database/LEDGER-LIMITATIONS.md` and the
 **Verification status: see the run noted in the hand-off.** Locally (no Docker, so no database): type check, lint, the unit tests of every package and `pnpm format:check` pass; the production build compiles. **Not run locally, CI only:** pgTAP (`supabase/tests/database/116`, `117`, and the catalog test), the integration tests (including `api-journey.integration.test.ts`) and the Playwright specs (`e2e/pwa.spec.ts`, the sign-out cache test in `auth-flows.spec.ts`). The generated `database.types.ts` additions were written by hand to match what the generator emits; `pnpm check:db-types` in CI is the judge.
 
 **Not built / caveats:** see MOBILE-STRATEGY section 7 (no Expo scratch app, no response schemas, no tombstones, no Lighthouse, no push sending, STORE-POLICIES not written, no phone-width screenshots reviewed). Opus 5.5 advisor review of the API audit and the sync and idempotency design was **not** requested from this thread (the advisor is the coordinator's to schedule). Merge note: the catalog test allowlist and `database.types.ts` are edited by several threads; expect a trivial conflict with the tasks and billing branches.
+
+---
+
+## Phase 9 — Expo app, first slice (builder thread; branch `phase-9-mobile`, cut from `main` after PR 12)
+
+**Updated:** 2026-11-28. Built: delete tombstones for sync (`ops.sync_deletions`, trigger, `workflow.sync_deletions`, `GET /corporations/{id}/sync/deletions`; D-9-1), response schemas for the app's operations in OpenAPI and the typed client (D-9-2), and `apps/mobile` (sign-in, biometric unlock, corporation switcher, receipt capture, expense drafts, time entry, encrypted offline queue). Details and the honest not-done list: `docs/mobile/MOBILE-STRATEGY.md` section 8.
+
+**Verification:** locally, type check, lint and unit tests (queue: 9 tests) for the mobile app, all packages and web, and `expo export --platform android` succeeds. pgTAP, the API journey integration test and e2e run only in CI (no Docker here); see the PR for their result. Not run on a phone or simulator.
