@@ -114,7 +114,7 @@ select results_eq($$select fn collate "default" from callable where auth order b
   'public.update_corporation_settings', 'public.update_document', 'public.update_workspace', 'public.workspace_deletion_status', 'public.workspace_support_access'
 ], 'the functions callable by authenticated are exactly the allowlist (policy helpers + user RPCs)');
 select results_eq($$select fn collate "default" from callable where svc order by 1$$, array[
-  'workflow.admin_tenants', 'workflow.advance_contract_recurrence', 'workflow.advisory_facts', 'workflow.allocate_payment', 'workflow.apply_credit_note',
+  'workflow.admin_job_runs', 'workflow.admin_tenants', 'workflow.advance_contract_recurrence', 'workflow.advisory_facts', 'workflow.allocate_payment', 'workflow.apply_credit_note',
   'workflow.approve_payroll_run', 'workflow.attach_expense_receipt', 'workflow.bulk_categorize_expenses', 'workflow.cancel_dividend',
   'workflow.claim_subscription_sync', 'workflow.close_fiscal_year', 'workflow.complete_subscription_sync', 'workflow.create_account', 'workflow.declare_dividend', 'workflow.delete_expense_draft',
   'workflow.delete_invoice_draft', 'workflow.delete_mileage_log', 'workflow.delete_payroll_run_draft', 'workflow.erase_workspace', 'workflow.export_manifest', 'workflow.export_rows', 'workflow.file_gst_hst_period',

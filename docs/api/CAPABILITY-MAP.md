@@ -9,6 +9,7 @@ calls an endpoint that is not in `docs/api/openapi.json`, or when a server actio
 | component: finance/refund-dialog | `ANY /corporations/{corporationId}/bank-accounts`<br>`POST /corporations/{corporationId}/refunds` |
 | page: (auth)/login/login-form | `POST /auth/events` |
 | page: adjustments/adjustment-form | `GET /corporations/{corporationId}/accounts`<br>`POST /corporations/{corporationId}/adjustments` |
+| page: admin/job-runs | `GET /admin/job-runs` |
 | page: admin/tenant-list | `GET /admin/tenants`<br>`POST /admin/support-access` |
 | page: admin/workspaces/[workspaceId]/workspace-summary | `GET /admin/workspaces/{x}/summary` |
 | page: clients/[clientId]/client-detail | `ANY /corporations/{corporationId}/clients/{x}/activity`<br>`ANY /corporations/{corporationId}/documents`<br>`GET /corporations/{corporationId}/clients/{x}`<br>`PATCH /corporations/{corporationId}/clients/{x}` |
