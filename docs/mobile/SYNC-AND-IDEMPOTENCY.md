@@ -24,7 +24,7 @@ Seven list endpoints page and sync: `invoices`, `expenses`, `clients`, `supplier
 - Every response carries `total`, `nextOffset` (null on the last page) and `syncedAt`: the server time the request **started**.
 - To sync: remember the `syncedAt` of the **first** page of a pass; request pages until `nextOffset` is null; next time use that remembered value as `updatedSince`. Rows that change while you page are picked up by the next pass.
 - Apply the rows by `id` (insert or replace). `status` carries archived, void and similar states.
-- **No tombstones.** Rows are voided or archived rather than deleted, with one exception: draft invoices and expenses can be hard-deleted, and a deleted draft simply stops appearing. A client should do a full refresh of those two lists now and then (for example on app start after 24 hours, or on pull-to-refresh) to drop deleted drafts. This is a known limit (D-8A-2), not a defect to be hidden.
+- **Deletes (tombstones, Phase 9).** Rows are voided or archived rather than deleted, with three exceptions: draft invoices, draft expenses and unbilled time entries can be hard-deleted. `GET /corporations/{id}/sync/deletions?since=...` returns `{ items: [{ table, id, deletedAt }], horizon, syncedAt }` for those three tables, oldest first (up to 1000). Call it with the same `since` as `updatedSince` and remove those ids locally. Tombstones are kept 90 days: when the client's last sync is older than `horizon`, it does a full refresh instead.
 - Other lists (payments, mileage, accounts and so on) are small, ordered and unpaged; they are not part of the offline set in the version-one app.
 
 ## Receipts and files (signed upload, native-safe)

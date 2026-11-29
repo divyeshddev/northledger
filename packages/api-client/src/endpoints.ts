@@ -1,6 +1,10 @@
+import type { responseSchemas, ResponseOf } from '@northledger/validation';
 import type { createApiClient } from './index';
 import { operations, type OperationId, type OperationTypes } from './operations.generated';
 
+type ResponseFor<K extends OperationId> = K extends keyof typeof responseSchemas
+  ? ResponseOf<K>
+  : unknown;
 type Empty = Record<never, never>;
 type Part<T, K extends string> = [T] extends [never] ? { [P in K]?: undefined } : { [P in K]?: T };
 type HasKeys<T> = keyof T extends never ? false : true;
@@ -33,11 +37,11 @@ function queryString(query: Record<string, unknown> | undefined): string {
 
 /**
  * One typed method over every operation in the OpenAPI document. Request bodies and queries are typed from the shared Zod
- * schemas (`z.input`); responses are not described yet, so `call<R>` takes the response type from the caller.
+ * schemas (`z.input`); the response type comes from `responseSchemas` in packages/validation where one exists (otherwise `unknown`, or the caller's `R`).
  */
 export function createEndpoints(api: ReturnType<typeof createApiClient>) {
   return {
-    call<K extends OperationId, R = unknown>(op: K, args: CallArgs<K>): Promise<R> {
+    call<K extends OperationId, R = ResponseFor<K>>(op: K, args: CallArgs<K>): Promise<R> {
       const { method, path } = operations[op];
       const a = args as {
         params?: Record<string, string>;

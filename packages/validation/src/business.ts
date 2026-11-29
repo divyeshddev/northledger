@@ -571,3 +571,9 @@ export const documentListQuery = pageQuery.extend({
   status: z.enum(['available', 'archived']).default('available'),
 });
 export const linkDocumentSchema = z.strictObject({ documentId: uuid });
+
+/** GET /corporations/{id}/sync/deletions: deletions since a time (omit `since` for everything still kept). */
+export const syncDeletionsQuery = z.object({
+  since: updatedSince,
+  limit: z.coerce.number().int().min(1).max(1000).default(500),
+});

@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "NorthLedger",
+    "slug": "northledger",
+    "scheme": "northledger",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "NorthLedger uses the camera only when you choose to photograph a receipt.",
+          "photosPermission": false
+        }
+      ],
+      [
+        "expo-local-authentication",
+        { "faceIDPermission": "NorthLedger uses Face ID to unlock the app." }
+      ]
+    ],
+    "ios": { "bundleIdentifier": "ca.northledger.app", "supportsTablet": false },
+    "android": { "package": "ca.northledger.app" },
+    "experiments": { "typedRoutes": false }
+  }
+}
