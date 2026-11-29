@@ -1,34 +1,45 @@
 # NorthLedger — Status
 
-## Hand-off to the owner (2026-11-29, builder thread, phases 7 to 10 at $0)
+## Hand-off to the owner (2026-11-29, builder thread, phases 6 to 10 at $0)
 
-**Built and merged (CI green on each):** billing against Stripe test mode, tasks and scheduler, PWA and API, data export, CSV client import, support access and admin (tenant list, job runs and failures), workspace closing and deletion, scheduled job record and hourly lapse job, tombstone triggers, Expo mobile slices, and Phase 10 preparation documents with a Lighthouse check in CI (passes on the 7 public pages). Nothing has cost money since the repo was made public; CI runs on pull requests and pushes to `main` only.
+Nothing has cost money since the repo was made public. CI runs on pull requests and pushes to `main` only. **Nothing here has run against a hosted project, on a phone, or past a CPA, a lawyer or an outside security reviewer.** pgTAP, integration and e2e run only in CI on a local Supabase stack.
 
-**Not verified, said plainly:** pgTAP, integration and e2e run only in CI against a local Supabase stack, never against a hosted project. The newest admin page and the Phase 10 documents have not been opened or reviewed by a person. No backup has ever been taken or restored. No CPA has validated any calculation. No lawyer has reviewed Terms or Privacy. No outside security review exists; `docs/security/ASVS-L1-SELF-REVIEW.md` is a self-review, not a certification.
+### What is built and what is not, by phase
 
-### Stop gates that need Divyesh (nothing below was started)
+| Phase | Built (merged, CI green) | Not built or not verified |
+|---|---|---|
+| 6 Reporting | Dashboard; trial balance, P&L, balance sheet, general ledger, A/R aging, monthly P&L, GIFI summary; audited CSV | Income by client, contract, year; expenses by category, supplier, receipt status; compensation, loan, vehicle, GST/HST-by-period and asset-register reports; cash-basis P&L (needs a CPA) |
+| 7 SaaS | Plan and entitlements; Stripe gateway and webhooks in **test mode**; owner Billing page; tasks and scheduler; data export; CSV client import; support access and platform admin (tenant list, job runs and failures); close workspace; workspace deletion workflow; hourly lapse job | Live Stripe; email delivery (stub only, no provider); in-app notification preferences; importers other than clients; break-glass access (OQ-11) |
+| 8 PWA and API | Installable PWA, offline shell; OpenAPI (generated, typed client); idempotency keys; incremental sync; device tokens; API-only journey test | PWA not tried on a real phone |
+| 9 Expo app | Sign-in, biometric unlock, corporation switcher, receipt capture, expense drafts, time entry, encrypted offline queue; delete tombstones; 16 screen tests; `STORE-POLICIES.md` | **Never run on a device or simulator**; store policies are **unverified** (built from search results, not the official pages); no store accounts or submissions |
+| 10 Launch prep | Runbook, incident response, support process, ASVS L1 self-review, CPA and legal checklists, beta plan, draft launch readiness report, Lighthouse in CI (passes), Dependabot | Backup restore never done; hosted verification never done; beta not started; the documents are drafts that nobody outside the build has read |
 
-| # | Gate | Why it stops | See |
+### Owner stop gates, in order
+
+Order is the order they unlock. Each is marked **$0** (free, no card) or **Paid** (needs Divyesh's explicit permission under the zero-spend rule). Claude does the build and test work behind each gate once it is open.
+
+| # | Gate | Cost | Notes |
 |---|---|---|---|
-| 1 | Create the hosted Supabase project (Canada region) and choose a plan with documented backups | Costs money; Free plan backups are not documented (OQ-1). Real customer data must not go on a plan without backups | LAUNCH-READINESS-REPORT B1 |
-| 2 | One backup restore on staging, recorded | Needs the project from gate 1 | RUNBOOK section 5 |
-| 3 | Run pgTAP and integration against hosted staging; verify hosted Auth settings | Needs gate 1; Claude does the run | SECURITY-LIMITATIONS 1 |
-| 4 | Engage a lawyer: Terms, Privacy, retention and deletion wording, breach notification | Paid; legal sign-off | docs/legal/LEGAL-REVIEW-CHECKLIST.md |
-| 5 | Engage a CPA: group A of the checklist, six-year retention, Quick Method (the estimate stays off until signed) | Paid; professional sign-off | docs/financial-model/CPA-REVIEW-CHECKLIST.md, OQ-29, OQ-30 |
-| 6 | Decide break-glass access for a locked-out Owner | Needs counsel | OQ-11 |
-| 7 | Error monitoring (Sentry, US) and email (Resend, US) accounts | Accounts and possible cost; disclosed vendor exceptions | OQ-4, OQ-5 |
-| 8 | Vercel project, domain, DNS, email sending domain | Creates external resources and cost | RUNBOOK section 1 |
-| 9 | Stripe live mode, products, prices, tax on our own fee, refund policy | Real money | LAUNCH-READINESS-REPORT, Before charging |
-| 10 | App store accounts and submissions (Apple, Google) | Fees and legal terms | Phase 9 notes |
-| 11 | First production deployment approval | Stop gate 3 in CLAUDE.md | RUNBOOK section 3 |
-| 12 | Any real customer data, beta invitations | Needs gates 1 to 5 | docs/implementation/BETA-PLAN.md |
-| 13 | Optional paid items: outside penetration test, uptime or alerting service | Cost | LAUNCH-READINESS-REPORT, Can follow |
+| 1 | Real-device run of the Expo app and the PWA (iOS and Android, Expo Go or a dev build) | $0 | Divyesh runs it and reports defects. Nothing in `apps/mobile` has been seen on a screen |
+| 2 | Read `docs/mobile/STORE-POLICIES.md` against the official Apple and Google pages and correct it | $0 | Claude can do it if the pages are reachable; a person must confirm before any submission |
+| 3 | Stripe **test** account and test keys, so billing can be tried end to end | $0 | Test mode only. No live mode, no real card |
+| 4 | Decide who engages a CPA: OQ-30 (ten groups), six-year retention, Quick Method (estimate stays OFF until signed), GST/HST period rule, payroll and dividend treatment | Paid | `docs/financial-model/CPA-REVIEW-CHECKLIST.md` |
+| 5 | Engage a lawyer: Terms and Privacy (drafts), retention and deletion wording, breach notification, break-glass for a locked-out Owner (OQ-11), CASL | Paid | `docs/legal/LEGAL-REVIEW-CHECKLIST.md` |
+| 6 | Email provider account (Resend, US, disclosed exception OQ-5) and error monitoring (Sentry, OQ-4) | $0 to start, may become paid | Free tiers exist; confirm limits before creating. Claude wires them in once keys exist |
+| 7 | Production **and staging** Supabase project, Canada region, on a plan with documented backups | Paid (Free plan backups are not documented, OQ-1) | Real customer data must not go on a plan without backups. A free staging project is possible for tests only |
+| 8 | **Backup restore test** on staging, recorded in the runbook | $0 once gate 7 exists (PITR add-on may be paid) | Never done. Until done, every report says "restore not verified" |
+| 9 | Run pgTAP and integration against hosted staging; verify hosted Auth settings (password length, email confirmation, MFA, JWT keys) | $0 | Claude does the run after gate 7 |
+| 10 | Vercel project, domain, DNS, email sending domain (SPF, DKIM) | Paid (domain; Vercel plan to be checked) | Owner creates; Claude configures |
+| 11 | Apple Developer and Google Play accounts; store submissions | Paid | Needs gate 2 and gate 1 first |
+| 12 | Stripe live mode: products, prices, tax on our own fee, refund policy | Paid / real money | Only after gates 4 and 5 |
+| 13 | First production deployment approval (CLAUDE.md stop gate 3), then beta with real data | Paid (follows from 7 and 10) | `docs/implementation/BETA-PLAN.md` entry conditions apply |
+| 14 | Optional: outside penetration test, uptime or alerting service | Paid | Not required for a closed beta |
 
 ### Open follow-ups that need no money
 - minimatch advisory (moderate, Expo build tooling) from `pnpm audit`; a pnpm override needs a check that the mobile build still works.
-- Notification preferences (in-app) were not built in this thread; email delivery waits on gate 7.
+- In-app notification preferences were not built; email delivery waits on gate 6.
 - Per-IP and Data API rate limits, wider audit coverage (SECURITY-LIMITATIONS 10, 11, 18).
-- Retention wording on the close-workspace screen needs owner or counsel review.
+- Retention wording on the close-workspace screen needs owner or counsel review (gates 4 and 5).
 
 The sections below are the per-phase history, newest first.
 
