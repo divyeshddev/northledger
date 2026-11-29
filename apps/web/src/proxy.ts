@@ -31,6 +31,7 @@ const PROTECTED = [
   '/reports',
   '/adjustments',
   '/settings',
+  '/admin',
   '/invite',
 ];
 const AUTH_PAGES = ['/login', '/register', '/forgot-password'];

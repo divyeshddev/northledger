@@ -111,10 +111,10 @@ select results_eq($$select fn collate "default" from callable where auth order b
   'public.leave_workspace', 'public.remove_member', 'public.request_workspace_deletion', 'public.revoke_invitation', 'public.revoke_support_access',
   'public.save_opening_balances', 'public.set_gst_method', 'public.set_gst_registration', 'public.set_member_scope',
   'public.set_numbering_format', 'public.set_onboarding_step', 'public.set_payroll_settings', 'public.set_shareholding', 'public.transfer_ownership',
-  'public.update_corporation_settings', 'public.update_document', 'public.update_workspace', 'public.workspace_deletion_status'
+  'public.update_corporation_settings', 'public.update_document', 'public.update_workspace', 'public.workspace_deletion_status', 'public.workspace_support_access'
 ], 'the functions callable by authenticated are exactly the allowlist (policy helpers + user RPCs)');
 select results_eq($$select fn collate "default" from callable where svc order by 1$$, array[
-  'workflow.advance_contract_recurrence', 'workflow.advisory_facts', 'workflow.allocate_payment', 'workflow.apply_credit_note',
+  'workflow.admin_tenants', 'workflow.advance_contract_recurrence', 'workflow.advisory_facts', 'workflow.allocate_payment', 'workflow.apply_credit_note',
   'workflow.approve_payroll_run', 'workflow.attach_expense_receipt', 'workflow.bulk_categorize_expenses', 'workflow.cancel_dividend',
   'workflow.claim_subscription_sync', 'workflow.close_fiscal_year', 'workflow.complete_subscription_sync', 'workflow.create_account', 'workflow.declare_dividend', 'workflow.delete_expense_draft',
   'workflow.delete_invoice_draft', 'workflow.delete_mileage_log', 'workflow.delete_payroll_run_draft', 'workflow.erase_workspace', 'workflow.export_manifest', 'workflow.export_rows', 'workflow.file_gst_hst_period',
@@ -127,10 +127,10 @@ select results_eq($$select fn collate "default" from callable where svc order by
   'workflow.revert_import', 'workflow.review_employee_ei', 'workflow.review_expense', 'workflow.review_payroll_run', 'workflow.review_write_off', 'workflow.revoke_device', 'workflow.run_workspace_deletions',
   'workflow.save_credit_note_draft', 'workflow.save_employee', 'workflow.save_expense_category', 'workflow.save_expense_draft',
   'workflow.save_invoice_draft', 'workflow.save_mileage_log', 'workflow.save_payroll_profile', 'workflow.save_payroll_run', 'workflow.save_stripe_customer', 'workflow.save_vehicle',
-  'workflow.settle_dividend', 'workflow.shareholder_loan_action', 'workflow.stripe_customer_workspace', 'workflow.stripe_event_processed', 'workflow.sync_deletions', 'workflow.unlock_period', 'workflow.update_account',
+  'workflow.settle_dividend', 'workflow.shareholder_loan_action', 'workflow.staff_identity', 'workflow.staff_request_support_access', 'workflow.stripe_customer_workspace', 'workflow.stripe_event_processed', 'workflow.support_workspace_summary', 'workflow.sync_deletions', 'workflow.unlock_period', 'workflow.update_account',
   'workflow.update_dividend_records', 'workflow.void_expense', 'workflow.void_invoice', 'workflow.void_payment', 'workflow.workspace_billing_usage', 'workflow.workspace_erasure_due', 'workflow.workspace_storage_paths', 'workflow.workspace_subscription_ids', 'workflow.write_off_invoice',
   'workflow.year_end_checklist'
-], 'the functions callable by service_role are exactly the allowlisted workflow functions (2a: 3, 2b: 6, Phase 4: 35, Phase 5: 22, Phase 6: 3, Phase 7: 8, Phase 8: 4, export: 2, import: 2, Phase 9: 1, deletion: 6)');
+], 'the functions callable by service_role are exactly the allowlisted workflow functions (2a: 3, 2b: 6, Phase 4: 35, Phase 5: 22, Phase 6: 3, Phase 7: 8, Phase 8: 4, export: 2, import: 2, Phase 9: 1, deletion: 6, support access: 4)');
 select is_empty($$
   select c.fn from callable c join pg_proc p on p.oid = c.oid
   where c.auth and exists (select 1 from unnest(p.proargnames) a where a ilike '%actor%')

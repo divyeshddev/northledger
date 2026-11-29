@@ -3,6 +3,9 @@ import type { z } from 'zod';
 import type * as v from '@northledger/validation';
 
 export const operations = {
+  postAdminSupportAccess: { method: 'POST', path: '/admin/support-access' },
+  getAdminTenants: { method: 'GET', path: '/admin/tenants' },
+  getAdminWorkspacesSummary: { method: 'GET', path: '/admin/workspaces/{targetId}/summary' },
   postAuthEvents: { method: 'POST', path: '/auth/events' },
   postBillingStripeWebhook: { method: 'POST', path: '/billing/stripe/webhook' },
   getCorporation: { method: 'GET', path: '/corporations/{corporationId}' },
@@ -197,10 +200,16 @@ export const operations = {
   getWorkspacesMembers: { method: 'GET', path: '/workspaces/{workspaceId}/members' },
   deleteWorkspacesMembersById: { method: 'DELETE', path: '/workspaces/{workspaceId}/members/{userId}' },
   patchWorkspacesMembersById: { method: 'PATCH', path: '/workspaces/{workspaceId}/members/{userId}' },
+  getWorkspacesSupportAccess: { method: 'GET', path: '/workspaces/{workspaceId}/support-access' },
+  postWorkspacesSupportAccessApprove: { method: 'POST', path: '/workspaces/{workspaceId}/support-access/{grantId}/approve' },
+  postWorkspacesSupportAccessRevoke: { method: 'POST', path: '/workspaces/{workspaceId}/support-access/{grantId}/revoke' },
   postWorkspacesTransferOwnership: { method: 'POST', path: '/workspaces/{workspaceId}/transfer-ownership' },
 } as const;
 
 export interface OperationTypes {
+  postAdminSupportAccess: { params: Record<never, never>; query: never; body: z.input<typeof v.requestSupportAccessSchema> };
+  getAdminTenants: { params: Record<never, never>; query: z.input<typeof v.pageQuery>; body: never };
+  getAdminWorkspacesSummary: { params: { targetId: string }; query: never; body: never };
   postAuthEvents: { params: Record<never, never>; query: never; body: z.input<typeof v.authEventSchema> };
   postBillingStripeWebhook: { params: Record<never, never>; query: never; body: never };
   getCorporation: { params: { corporationId: string }; query: never; body: never };
@@ -395,6 +404,9 @@ export interface OperationTypes {
   getWorkspacesMembers: { params: { workspaceId: string }; query: never; body: never };
   deleteWorkspacesMembersById: { params: { workspaceId: string; userId: string }; query: never; body: never };
   patchWorkspacesMembersById: { params: { workspaceId: string; userId: string }; query: never; body: z.input<typeof v.changeMemberSchema> };
+  getWorkspacesSupportAccess: { params: { workspaceId: string }; query: never; body: never };
+  postWorkspacesSupportAccessApprove: { params: { workspaceId: string; grantId: string }; query: never; body: z.input<typeof v.approveSupportAccessSchema> };
+  postWorkspacesSupportAccessRevoke: { params: { workspaceId: string; grantId: string }; query: never; body: never };
   postWorkspacesTransferOwnership: { params: { workspaceId: string }; query: never; body: z.input<typeof v.transferOwnershipSchema> };
 }
 
