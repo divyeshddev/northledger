@@ -42,6 +42,7 @@ for (const group of groups) {
 // Mobile width and open overlays (drawer, dialog, select list, date popover) in both themes.
 for (const theme of themes) {
   test(`axe: mobile width, every route (${theme})`, async ({ page }) => {
+    test.setTimeout(150_000); // one page at a time through every route; the route list grows with the product
     await page.setViewportSize({ width: 375, height: 812 });
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
     const failures: string[] = [];

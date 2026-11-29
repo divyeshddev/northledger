@@ -59,6 +59,8 @@ export interface NavAccess {
   canReadDividends: boolean;
   canReadGst: boolean;
   canReadReports: boolean;
+  canSeeSupportAccess: boolean;
+  canCloseWorkspace: boolean;
   canImport: boolean;
 }
 
@@ -167,6 +169,24 @@ export function buildAppNavigation(access: NavAccess): NavGroup[] {
           ? [{ label: 'Billing', href: '/settings/billing', icon: 'credits' as const }]
           : []),
         { label: 'Security', href: '/settings/security', icon: 'security' as const },
+        ...(access.canSeeSupportAccess
+          ? [
+              {
+                label: 'Support access',
+                href: '/settings/support-access',
+                icon: 'security' as const,
+              },
+            ]
+          : []),
+        ...(access.canCloseWorkspace
+          ? [
+              {
+                label: 'Close workspace',
+                href: '/settings/close-workspace',
+                icon: 'setup' as const,
+              },
+            ]
+          : []),
         ...(access.canManageBilling
           ? [
               {

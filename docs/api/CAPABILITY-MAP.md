@@ -9,6 +9,8 @@ calls an endpoint that is not in `docs/api/openapi.json`, or when a server actio
 | component: finance/refund-dialog | `ANY /corporations/{corporationId}/bank-accounts`<br>`POST /corporations/{corporationId}/refunds` |
 | page: (auth)/login/login-form | `POST /auth/events` |
 | page: adjustments/adjustment-form | `GET /corporations/{corporationId}/accounts`<br>`POST /corporations/{corporationId}/adjustments` |
+| page: admin/tenant-list | `GET /admin/tenants`<br>`POST /admin/support-access` |
+| page: admin/workspaces/[workspaceId]/workspace-summary | `GET /admin/workspaces/{x}/summary` |
 | page: clients/[clientId]/client-detail | `ANY /corporations/{corporationId}/clients/{x}/activity`<br>`ANY /corporations/{corporationId}/documents`<br>`GET /corporations/{corporationId}/clients/{x}`<br>`PATCH /corporations/{corporationId}/clients/{x}` |
 | page: clients/clients-list | `GET /corporations/{corporationId}/clients` |
 | page: contracts/[contractId]/contract-detail | `ANY /corporations/{corporationId}/contracts/{x}/activity`<br>`ANY /corporations/{corporationId}/documents`<br>`GET /corporations/{corporationId}/contracts/{x}`<br>`PATCH /corporations/{corporationId}/contracts/{x}` |
@@ -33,6 +35,7 @@ calls an endpoint that is not in `docs/api/openapi.json`, or when a server actio
 | page: settings/accounting/categories-section | `GET /corporations/{corporationId}/accounts`<br>`GET /corporations/{corporationId}/expense-categories`<br>`POST /corporations/{corporationId}/expense-categories`<br>`PUT /corporations/{corporationId}/expense-categories/{x}` |
 | page: settings/accounting/chart-section | `GET /corporations/{corporationId}/accounts`<br>`POST /corporations/{corporationId}/accounts`<br>`PUT /corporations/{corporationId}/accounts/{x}` |
 | page: settings/accounting/numbering-section | `GET /corporations/{corporationId}/numbering`<br>`PUT /corporations/{corporationId}/numbering` |
+| page: settings/close-workspace/close-workspace-panel | `POST /workspaces/{x}/close` |
 | page: settings/corporation/corporation-settings | `GET /corporations/{corporationId}` |
 | page: settings/export/export-panel | `GET /corporations/{corporationId}/export` |
 | page: settings/import/import-panel | `POST /corporations/{corporationId}/imports/clients`<br>`POST /corporations/{corporationId}/imports/{x}/revert` |

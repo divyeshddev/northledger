@@ -5407,6 +5407,19 @@ export type Database = {
         Returns: undefined;
       };
       workspace_deletion_status: { Args: { p_workspace_id: string }; Returns: Json };
+      workspace_support_access: {
+        Args: { p_workspace_id: string };
+        Returns: {
+          approved_at: string;
+          expires_at: string;
+          id: string;
+          reason: string;
+          requested_at: string;
+          revoked_at: string;
+          scope: string;
+          state: string;
+        }[];
+      };
     };
     Enums: {
       member_role: 'owner' | 'admin' | 'bookkeeper' | 'accountant' | 'viewer';
@@ -5423,6 +5436,19 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      admin_tenants: {
+        Args: { p_limit: number; p_offset: number; p_staff_user_id: string };
+        Returns: {
+          corporations: number;
+          created_at: string;
+          members: number;
+          mode: string;
+          name: string;
+          plan_key: string;
+          status: string;
+          workspace_id: string;
+        }[];
+      };
       advance_contract_recurrence: {
         Args: {
           p_actor_user_id: string;
@@ -6042,8 +6068,22 @@ export type Database = {
         };
         Returns: string;
       };
+      staff_identity: { Args: { p_user_id: string }; Returns: string };
+      staff_request_support_access: {
+        Args: {
+          p_reason: string;
+          p_scope: string;
+          p_staff_user_id: string;
+          p_workspace_id: string;
+        };
+        Returns: string;
+      };
       stripe_customer_workspace: { Args: { p_stripe_customer_id: string }; Returns: string };
       stripe_event_processed: { Args: { p_event_id: string }; Returns: boolean };
+      support_workspace_summary: {
+        Args: { p_staff_user_id: string; p_workspace_id: string };
+        Returns: Json;
+      };
       sync_deletions: {
         Args: {
           p_actor_user_id: string;
