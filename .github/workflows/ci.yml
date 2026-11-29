@@ -56,6 +56,13 @@ jobs:
       - run: pnpm --filter @northledger/web build
       - run: pnpm check:bundle
       - run: pnpm --filter @northledger/web test:e2e --grep-invert screenshot
+      # Lighthouse against the public pages (accessibility, best practices, SEO must pass; performance only warns).
+      - name: Lighthouse (public pages)
+        run: |
+          pnpm --filter @northledger/web start -p 3100 > /tmp/web.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:3100/ >/dev/null && break; sleep 1; done
+          export CHROME_PATH="$(cd apps/web && node -e "console.log(require('@playwright/test').chromium.executablePath())")"
+          npx --yes @lhci/cli@0.14.0 autorun
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
