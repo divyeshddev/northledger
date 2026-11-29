@@ -124,6 +124,16 @@ select is_empty($$
      and exists (select 1 from pg_attribute a where a.attrelid = t.table_name::regclass and a.attname = 'workspace_id' and not a.attisdropped)
      and case when exists (select 1 from pg_attribute a where a.attrelid = t.table_name::regclass and a.attname = 'workspace_id' and not a.attisdropped) then (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %s where workspace_id in (%L, %L)', t.table_name::regclass, tests.ws('A'), tests.ws('B')), false, true, '')))[1]::text::int else 0 end > 0
 $$, 'no catalogued table holds a row of an erased workspace');
+-- erasure leaves no sync tombstones behind: the delete triggers that write them are exempt while a workspace is erased (D-151)
+select is_empty($$select 1 from ops.sync_deletions s where not exists (select 1 from public.corporations c where c.id = s.corporation_id)$$,
+  'no sync tombstone is left for a corporation that was erased');
+select is_empty($$
+  select g.tgname from pg_trigger g join pg_class c on c.oid = g.tgrelid
+   where not g.tgisinternal and g.tgparentid = 0 and (g.tgtype & 1) = 1 and (g.tgtype & 8) = 8
+     and c.relnamespace::regnamespace::text in ('public', 'ledger')
+     and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'workspace_id' and not a.attisdropped)
+     and pg_get_triggerdef(g.oid) not like '%nl.erasure_workspace%'
+$$, 'every DELETE row trigger on a workspace table has the erasure exemption');
 -- the table is closed to every API role
 select tests.login_as(tests.u('alice'), 'aal2');
 select throws_ok($$select * from platform.workspace_deletions$$, '42501', null, 'no API role can read the deletion table');
