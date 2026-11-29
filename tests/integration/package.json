@@ -14,12 +14,12 @@
   },
   "devDependencies": {
     "@northledger/config": "workspace:*",
-    "@supabase/supabase-js": "2.119.0",
+    "@supabase/supabase-js": "2.119.2",
     "@types/node": "22.19.1",
     "@types/pg": "8.23.1",
-    "eslint": "10.14.0",
+    "eslint": "10.15.0",
     "pg": "8.23.1",
     "typescript": "6.0.3",
-    "vitest": "5.1.0"
+    "vitest": "5.1.2"
   }
 }
