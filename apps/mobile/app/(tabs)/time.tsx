@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
-import { createTimeEntrySchema } from '@northledger/validation';
+import { buildTimeEntry } from '../../src/forms/build';
 import { Body, Button, Choices, Field, H, Screen } from '../../src/ui/kit';
 import { queue } from '../../src/lib/queue-instance';
 import { loadRefData, type Choice } from '../../src/lib/refdata';
@@ -26,17 +26,11 @@ export default function Time() {
 
   async function save() {
     setSaved(false);
-    const parsed = createTimeEntrySchema.safeParse({
-      contractId,
-      date,
-      quantity,
-      unit: 'hours',
-      billable: true,
-    });
-    if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? 'Check the details.');
+    const built = buildTimeEntry({ contractId, date, quantity });
+    if (!built.ok) return setError(built.message);
     if (!corporationId) return setError('Choose a corporation on Home first.');
     setError('');
-    await queue.add(corporationId, { kind: 'time_entry', body: parsed.data });
+    await queue.add(corporationId, { kind: 'time_entry', body: built.body });
     void queue.sync().catch(() => undefined);
     setQuantity('');
     setSaved(true);

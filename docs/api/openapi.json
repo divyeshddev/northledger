@@ -22431,7 +22431,11 @@
                             "enum": [
                               "invoices",
                               "expenses",
-                              "time_entries"
+                              "time_entries",
+                              "clients",
+                              "contracts",
+                              "documents",
+                              "mileage_logs"
                             ]
                           },
                           "id": {

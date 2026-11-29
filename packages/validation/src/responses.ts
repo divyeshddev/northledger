@@ -56,7 +56,19 @@ export const responseSchemas = {
   getMeDevices: z.object({ items: z.array(deviceRow) }),
   getSyncDeletions: z.object({
     items: z.array(
-      z.object({ table: z.enum(['invoices', 'expenses', 'time_entries']), id, deletedAt: iso }),
+      z.object({
+        table: z.enum([
+          'invoices',
+          'expenses',
+          'time_entries',
+          'clients',
+          'contracts',
+          'documents',
+          'mileage_logs',
+        ]),
+        id,
+        deletedAt: iso,
+      }),
     ),
     horizon: iso,
     syncedAt: iso,
