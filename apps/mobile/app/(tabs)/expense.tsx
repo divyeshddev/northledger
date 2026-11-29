@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { expenseSchema } from '@northledger/validation';
+import { buildExpense } from '../../src/forms/build';
 import { Body, Button, Choices, Field, H, Screen } from '../../src/ui/kit';
 import { queue } from '../../src/lib/queue-instance';
 import { loadRefData, type RefData } from '../../src/lib/refdata';
@@ -73,20 +73,11 @@ export default function Expense() {
 
   async function save() {
     setSaved(false);
-    const parsed = expenseSchema.safeParse({
-      expenseDate: date,
-      description,
-      categoryId,
-      amountBeforeTax: amount,
-      taxAmount: tax,
-      taxCode: Number(tax) > 0 ? 'gst_hst' : 'none',
-      paidByType: 'bank_account',
-      paidByBankAccountId: bankId,
-    });
-    if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? 'Check the details.');
+    const built = buildExpense({ date, description, categoryId, bankId, amount, tax });
+    if (!built.ok) return setError(built.message);
     if (!corporationId) return setError('Choose a corporation on Home first.');
     setError('');
-    await queue.add(corporationId, { kind: 'expense', body: parsed.data, receipt });
+    await queue.add(corporationId, { kind: 'expense', body: built.body, receipt });
     void queue.sync().catch(() => undefined);
     setDescription('');
     setAmount('');

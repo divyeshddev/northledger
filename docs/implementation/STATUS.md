@@ -354,3 +354,9 @@ Owner: read the Phase 2b hand-off, `docs/database/LEDGER-LIMITATIONS.md` and the
 **Updated:** 2026-11-28. Built: delete tombstones for sync (`ops.sync_deletions`, trigger, `workflow.sync_deletions`, `GET /corporations/{id}/sync/deletions`; D-9-1), response schemas for the app's operations in OpenAPI and the typed client (D-9-2), and `apps/mobile` (sign-in, biometric unlock, corporation switcher, receipt capture, expense drafts, time entry, encrypted offline queue). Details and the honest not-done list: `docs/mobile/MOBILE-STRATEGY.md` section 8.
 
 **Verification:** locally, type check, lint and unit tests (queue: 9 tests) for the mobile app, all packages and web, and `expo export --platform android` succeeds. pgTAP, the API journey integration test and e2e run only in CI (no Docker here); see the PR for their result. Not run on a phone or simulator.
+
+## Phase 9b — more tombstones, store checklist, form tests (branch `phase-9b-tombstones`)
+
+**Updated:** 2026-11-29. Built: tombstones for clients, contracts, documents and mileage logs (migration 20261223100000, pgTAP 118 extended, response schema and OpenAPI regenerated; D-9-3); `docs/mobile/STORE-POLICIES.md`; `src/forms/build.ts` with 8 new unit tests, used by the time, trip and expense screens (D-9-4).
+
+**Not done:** `STORE-POLICIES.md` is built from store pages found by search, not read in full: verify before submitting. Screens are still not rendered in any test and the app has not run on a device. The new pgTAP assertions run only in CI.

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
-import { mileageLogSchema } from '@northledger/validation';
+import { buildMileage } from '../../src/forms/build';
 import { Body, Button, Choices, Field, H, Screen } from '../../src/ui/kit';
 import { queue } from '../../src/lib/queue-instance';
 import { loadRefData, type Choice } from '../../src/lib/refdata';
@@ -30,19 +30,11 @@ export default function Trip() {
 
   async function save() {
     setSaved(false);
-    const parsed = mileageLogSchema.safeParse({
-      vehicleId,
-      logDate: date,
-      odometerStart: start,
-      odometerEnd: end,
-      businessKm: business,
-      purpose,
-      source: 'manual',
-    });
-    if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? 'Check the details.');
+    const built = buildMileage({ vehicleId, date, start, end, business, purpose });
+    if (!built.ok) return setError(built.message);
     if (!corporationId) return setError('Choose a corporation on Home first.');
     setError('');
-    await queue.add(corporationId, { kind: 'mileage', body: parsed.data });
+    await queue.add(corporationId, { kind: 'mileage', body: built.body });
     void queue.sync().catch(() => undefined);
     setStart('');
     setEnd('');

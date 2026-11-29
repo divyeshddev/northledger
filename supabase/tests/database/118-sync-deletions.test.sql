@@ -19,6 +19,15 @@ select is(workflow.sync_deletions(tests.u('alice'), tests.corp('A1'), null)->'it
 select is(jsonb_array_length(workflow.sync_deletions(tests.u('bob'), tests.corp('B1'), null)->'items'), 0, 'another corporation does not see it');
 delete from ops.sync_deletions;
 
+-- the other synced tables record their deletes too
+select is((select count(*)::int from pg_trigger where tgname in ('clients_record_deletion', 'contracts_record_deletion', 'documents_record_deletion', 'mileage_logs_record_deletion') and not tgisinternal), 4,
+  'clients, contracts, documents and mileage logs record their deletes');
+delete from public.contracts where id = md5('k1')::uuid;
+delete from public.clients where id = md5('c1')::uuid;
+select is((select array_agg(x->>'table' order by x->>'table') from jsonb_array_elements(workflow.sync_deletions(tests.u('alice'), tests.corp('A1'), null)->'items') x),
+  array['clients', 'contracts'], 'a contract and a client delete are both recorded');
+delete from ops.sync_deletions;
+
 select throws_ok($$select workflow.sync_deletions(tests.u('bob'), tests.corp('A1'), null)$$, 'P0002', null, 'a user without access to the corporation gets not found');
 select throws_ok($$select workflow.sync_deletions(null, tests.corp('A1'), null)$$, 'P0002', null, 'no actor is not found');
 
