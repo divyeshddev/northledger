@@ -5436,6 +5436,18 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      admin_job_runs: {
+        Args: { p_limit: number; p_staff_user_id: string };
+        Returns: {
+          affected: number;
+          error: string;
+          finished_at: string;
+          id: number;
+          job_name: string;
+          ok: boolean;
+          started_at: string;
+        }[];
+      };
       admin_tenants: {
         Args: { p_limit: number; p_offset: number; p_staff_user_id: string };
         Returns: {

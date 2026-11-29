@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import type * as v from '@northledger/validation';
 
 export const operations = {
+  getAdminJobRuns: { method: 'GET', path: '/admin/job-runs' },
   postAdminSupportAccess: { method: 'POST', path: '/admin/support-access' },
   getAdminTenants: { method: 'GET', path: '/admin/tenants' },
   getAdminWorkspacesSummary: { method: 'GET', path: '/admin/workspaces/{targetId}/summary' },
@@ -207,6 +208,7 @@ export const operations = {
 } as const;
 
 export interface OperationTypes {
+  getAdminJobRuns: { params: Record<never, never>; query: never; body: never };
   postAdminSupportAccess: { params: Record<never, never>; query: never; body: z.input<typeof v.requestSupportAccessSchema> };
   getAdminTenants: { params: Record<never, never>; query: z.input<typeof v.pageQuery>; body: never };
   getAdminWorkspacesSummary: { params: { targetId: string }; query: never; body: never };

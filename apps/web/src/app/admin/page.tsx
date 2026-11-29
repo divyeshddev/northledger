@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { JobRuns } from './job-runs';
 import { TenantList } from './tenant-list';
 
 export const metadata: Metadata = { title: 'Platform admin', robots: { index: false } };
@@ -15,6 +16,12 @@ export default function AdminHome() {
         </p>
       </div>
       <TenantList />
+      <section className="flex flex-col gap-3" aria-labelledby="jobs-h">
+        <h2 id="jobs-h" className="t-section-title">
+          Scheduled jobs
+        </h2>
+        <JobRuns />
+      </section>
     </div>
   );
 }
