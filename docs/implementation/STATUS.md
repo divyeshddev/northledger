@@ -365,3 +365,9 @@ Owner: read the Phase 2b hand-off, `docs/database/LEDGER-LIMITATIONS.md` and the
 **Updated:** 2026-11-29. Built: tombstones for clients, contracts, documents and mileage logs (migration 20261223100000, pgTAP 118 extended, response schema and OpenAPI regenerated; D-9-3); `docs/mobile/STORE-POLICIES.md`; `src/forms/build.ts` with 8 new unit tests, used by the time, trip and expense screens (D-9-4).
 
 **Not done:** `STORE-POLICIES.md` is built from store pages found by search, not read in full: verify before submitting. Screens are still not rendered in any test and the app has not run on a device. The new pgTAP assertions run only in CI.
+
+## Phase 9c — screen tests, erasure check (branch `phase-9c-screens`)
+
+**Updated:** 2026-11-29. Built: 16 jest-expo screen tests (D-9-5); migration 20261224100000 so the tombstone triggers are exempt during workspace erasure, found by the check you asked for (D-9-6), with two new pgTAP assertions in 117; `STORE-POLICIES.md` marked unverified.
+
+**Not done:** no run on a device or simulator (owner's step). Screen-reader behaviour is only checked through accessibility roles and labels in the tests. The new pgTAP checks run only in CI.

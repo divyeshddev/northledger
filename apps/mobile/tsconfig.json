@@ -6,5 +6,5 @@
     "types": [],
     "allowImportingTsExtensions": true
   },
-  "include": ["src", "app", "*.ts", "*.d.ts"]
+  "include": ["src", "app", "__tests__", "*.ts", "*.d.ts"]
 }

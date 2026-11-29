@@ -59,7 +59,7 @@ Email sent by the local stack (confirmation, magic link, reset) appears in Mailp
 
 ```
 apps/web/              Next.js 16 App Router: marketing, auth, app shell, /api/v1 (src/app/api/v1), service layer (src/server)
-apps/mobile/           placeholder; Expo app arrives in Phase 9
+apps/mobile/           Expo app (Phase 9): capture and offline queue on the public API
 packages/domain/       pure TypeScript: money (decimal, named rounding), dates (fiscal years, timezones), the permission matrix
 packages/validation/   Zod schemas shared by forms, API and mobile
 packages/api-client/   typed transport for /api/v1 (endpoints are generated later)
