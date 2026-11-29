@@ -1,5 +1,7 @@
 # Store policies: checklist for the mobile app
 
+> **UNVERIFIED. Check the official store pages before submission.** The rules below were not read from the official pages in full. Do not treat this file as a compliance statement.
+
 Status: **prepared, not submitted.** No developer account exists and nothing has been submitted. Opening an Apple Developer or Google Play account costs money, so it is an owner stop gate (CLAUDE.md section 6, and the owner's $0 rule).
 
 **How far to trust this page.** The rules below come from the store pages listed at the end. I found those pages by search but did **not** read their full text in this session. Treat every rule here as a pointer to verify on the official page before submission, not as a verified summary. Store rules change often. Nothing here is a ruling that the app will pass review.
