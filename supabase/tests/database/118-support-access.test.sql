@@ -64,5 +64,13 @@ select throws_ok($$select * from workflow.admin_tenants(tests.u('staffer'), 500,
 select tests.logout();
 select tests.login_as(tests.u('alice'));
 select throws_ok($$select workflow.staff_identity(tests.u('alice'))$$, '42501', null, 'a signed-in user cannot call the staff functions directly');
+-- scheduled-job record (staff only)
+select tests.logout();
+select private.run_lapse_overdue_job();
+select tests.login_as_service();
+select ok((select count(*) from workflow.admin_job_runs(tests.u('staffer'), 10)) >= 1, 'staff can read the job record');
+select throws_ok($$select * from workflow.admin_job_runs(tests.u('alice'), 10)$$, 'P0002', null, 'a non-staff user cannot read the job record');
+select throws_ok($$select * from workflow.admin_job_runs(tests.u('staffer'), 0)$$, '22023', null, 'a page size outside 1 to 200 is refused');
+select tests.logout();
 select * from finish();
 rollback;
