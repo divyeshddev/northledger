@@ -43,6 +43,10 @@ export interface StripeGateway {
     trialDays: number;
   }): Promise<string>;
   createPortalSession(input: { customerId: string; returnUrl: string }): Promise<string>;
+  /** Stop (or resume) renewal at the end of the paid period. Reversible: used while a workspace deletion is in its grace period. */
+  setCancelAtPeriodEnd(subscriptionId: string, cancel: boolean): Promise<void>;
+  /** Cancel now. Used only immediately before a workspace is erased. */
+  cancelSubscription(subscriptionId: string): Promise<void>;
 }
 
 export class SignatureError extends Error {
@@ -136,6 +140,12 @@ export function stripeGateway(): StripeGateway {
         return_url: i.returnUrl,
       });
       return s.url;
+    },
+    async setCancelAtPeriodEnd(subscriptionId, cancel) {
+      await stripe.subscriptions.update(subscriptionId, { cancel_at_period_end: cancel });
+    },
+    async cancelSubscription(subscriptionId) {
+      await stripe.subscriptions.cancel(subscriptionId);
     },
   };
 }

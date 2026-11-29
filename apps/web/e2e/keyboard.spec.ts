@@ -133,6 +133,7 @@ test.describe('honest, working sign-in and navigation', () => {
       'Export data',
       'Billing',
       'Security',
+      'Delete workspace',
     ]);
   });
 

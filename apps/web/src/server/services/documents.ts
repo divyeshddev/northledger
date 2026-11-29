@@ -13,6 +13,13 @@ const SIGNATURES: Record<string, (b: Uint8Array) => boolean> = {
     b.length >= 8 && [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((v, i) => b[i] === v),
 };
 
+/** Removes stored files by path (workspace erasure only). Throws when the bucket reports an error, so nothing is marked purged. */
+export async function removeStoredFiles(paths: string[]): Promise<void> {
+  if (paths.length === 0) return;
+  const { error } = await privilegedClient().storage.from(BUCKET).remove(paths);
+  if (error) throw problems.unavailable();
+}
+
 /** The server mints the upload URL for the exact path the DATABASE generated after a tenant and capability check. */
 export async function signedUploadFor(
   path: string,
