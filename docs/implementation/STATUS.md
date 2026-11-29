@@ -1,5 +1,37 @@
 # NorthLedger — Status
 
+## Hand-off to the owner (2026-11-29, builder thread, phases 7 to 10 at $0)
+
+**Built and merged (CI green on each):** billing against Stripe test mode, tasks and scheduler, PWA and API, data export, CSV client import, support access and admin (tenant list, job runs and failures), workspace closing and deletion, scheduled job record and hourly lapse job, tombstone triggers, Expo mobile slices, and Phase 10 preparation documents with a Lighthouse check in CI (passes on the 7 public pages). Nothing has cost money since the repo was made public; CI runs on pull requests and pushes to `main` only.
+
+**Not verified, said plainly:** pgTAP, integration and e2e run only in CI against a local Supabase stack, never against a hosted project. The newest admin page and the Phase 10 documents have not been opened or reviewed by a person. No backup has ever been taken or restored. No CPA has validated any calculation. No lawyer has reviewed Terms or Privacy. No outside security review exists; `docs/security/ASVS-L1-SELF-REVIEW.md` is a self-review, not a certification.
+
+### Stop gates that need Divyesh (nothing below was started)
+
+| # | Gate | Why it stops | See |
+|---|---|---|---|
+| 1 | Create the hosted Supabase project (Canada region) and choose a plan with documented backups | Costs money; Free plan backups are not documented (OQ-1). Real customer data must not go on a plan without backups | LAUNCH-READINESS-REPORT B1 |
+| 2 | One backup restore on staging, recorded | Needs the project from gate 1 | RUNBOOK section 5 |
+| 3 | Run pgTAP and integration against hosted staging; verify hosted Auth settings | Needs gate 1; Claude does the run | SECURITY-LIMITATIONS 1 |
+| 4 | Engage a lawyer: Terms, Privacy, retention and deletion wording, breach notification | Paid; legal sign-off | docs/legal/LEGAL-REVIEW-CHECKLIST.md |
+| 5 | Engage a CPA: group A of the checklist, six-year retention, Quick Method (the estimate stays off until signed) | Paid; professional sign-off | docs/financial-model/CPA-REVIEW-CHECKLIST.md, OQ-29, OQ-30 |
+| 6 | Decide break-glass access for a locked-out Owner | Needs counsel | OQ-11 |
+| 7 | Error monitoring (Sentry, US) and email (Resend, US) accounts | Accounts and possible cost; disclosed vendor exceptions | OQ-4, OQ-5 |
+| 8 | Vercel project, domain, DNS, email sending domain | Creates external resources and cost | RUNBOOK section 1 |
+| 9 | Stripe live mode, products, prices, tax on our own fee, refund policy | Real money | LAUNCH-READINESS-REPORT, Before charging |
+| 10 | App store accounts and submissions (Apple, Google) | Fees and legal terms | Phase 9 notes |
+| 11 | First production deployment approval | Stop gate 3 in CLAUDE.md | RUNBOOK section 3 |
+| 12 | Any real customer data, beta invitations | Needs gates 1 to 5 | docs/implementation/BETA-PLAN.md |
+| 13 | Optional paid items: outside penetration test, uptime or alerting service | Cost | LAUNCH-READINESS-REPORT, Can follow |
+
+### Open follow-ups that need no money
+- minimatch advisory (moderate, Expo build tooling) from `pnpm audit`; a pnpm override needs a check that the mobile build still works.
+- Notification preferences (in-app) were not built in this thread; email delivery waits on gate 7.
+- Per-IP and Data API rate limits, wider audit coverage (SECURITY-LIMITATIONS 10, 11, 18).
+- Retention wording on the close-workspace screen needs owner or counsel review.
+
+The sections below are the per-phase history, newest first.
+
 ## Workspace deletion workflow (branch `phase-7-deletion`, builder thread, 2026-11-28)
 
 Built: request (Owner, aal2, typed name, export prompt) with a 30-day grace, cancel, sealing with the six-year retention date, the daily pg_cron state job, the destructive `workflow.erase_workspace` (trigger exemption flag, no `session_replication_role`; migration 20261220100100), the server-side erasure runner (Stripe cancel, file purge, then rows), the API (`/workspaces/{id}/deletion` GET/POST/DELETE, `/internal/erasure`), the Owner screen `/settings/delete-workspace`, pgTAP `117-workspace-deletion`, unit tests for the runner. Decisions D-150 to D-153.

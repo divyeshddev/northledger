@@ -40,6 +40,6 @@ Phases 1 to 6 (foundation, tenant security, ledger, core business, invoicing and
 ## Evidence summary for this report
 
 - Local, run 2026-11-29: type check, lint, unit tests (56) and prettier on the admin slice; production build; Lighthouse on 7 public pages (accessibility 1.0, best practices 0.96, SEO 1.0 except Terms and Privacy at 0.63 because they are deliberately noindex while drafts; performance 1.0, run on a laptop class machine, not a user device).
-- CI only (not run locally): pgTAP, integration, e2e. Results are on the pull requests.
+- CI only (not run locally): pgTAP, integration, e2e. Results are on the pull requests. The Lighthouse step ran in CI on PR 23 (head 98412bc) over the same 7 pages and its assertions passed.
 - **Not performed:** backup restore, hosted verification, outside security review, CPA validation, legal review, browser inspection of the newest admin pages, load testing.
 - See `docs/security/ASVS-L1-SELF-REVIEW.md` for the self-review and its searches.
