@@ -1,6 +1,8 @@
 -- Phase 7 / operations: platform staff can read the scheduled-job record (DECISIONS D-142).
 -- Metadata only: job name, times, outcome, rows affected and the database's own error text (already cut to 300 characters).
 -- Staff identity is re-checked inside the function; no tenant data is read.
+grant create on schema workflow to nl_definer;
+
 create function workflow.admin_job_runs(p_staff_user_id uuid, p_limit integer)
 returns table (id bigint, job_name text, started_at timestamptz, finished_at timestamptz, ok boolean, affected integer, error text)
 language plpgsql stable security definer set search_path = '' as $$
@@ -15,3 +17,4 @@ begin
 end $$;
 grant execute on function workflow.admin_job_runs(uuid, integer) to service_role;
 alter function workflow.admin_job_runs(uuid, integer) owner to nl_definer;
+revoke create on schema workflow from nl_definer;
