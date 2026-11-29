@@ -187,6 +187,15 @@ export function buildAppNavigation(access: NavAccess): NavGroup[] {
               },
             ]
           : []),
+        ...(access.canManageBilling
+          ? [
+              {
+                label: 'Delete workspace',
+                href: '/settings/delete-workspace',
+                icon: 'security' as const,
+              },
+            ]
+          : []),
       ],
     },
   ];

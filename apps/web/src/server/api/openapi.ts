@@ -74,6 +74,15 @@ export interface OperationSummary {
   clientRequestId: boolean;
 }
 
+/** The documented success body when a response schema exists for the operation (validation `responseSchemas`). */
+function successResponse(registry: Registry, operationId: string): Json {
+  const all = registry.responseSchemas as Record<string, unknown> | undefined;
+  const js = all?.[operationId] ? jsonSchema(all[operationId]) : undefined;
+  return js
+    ? { description: 'Success.', content: { 'application/json': { schema: js } } }
+    : { description: 'Success.' };
+}
+
 export function buildOpenApi(routes: RouteInfo[], registry: Registry) {
   const paths: Record<string, Record<string, unknown>> = {};
   const ops: OperationSummary[] = [];
@@ -132,7 +141,7 @@ export function buildOpenApi(routes: RouteInfo[], registry: Registry) {
       parameters,
       ...(requestBody ? { requestBody } : {}),
       responses: {
-        [r.method === 'POST' ? '201' : '200']: { description: 'Success.' },
+        [r.method === 'POST' ? '201' : '200']: successResponse(registry, operationId),
         '400': problem('The request is invalid.'),
         '401': problem('Not signed in.'),
         '403': problem('Signed in but not allowed.'),

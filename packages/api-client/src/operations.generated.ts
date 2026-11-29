@@ -156,6 +156,7 @@ export const operations = {
   postSuppliers: { method: 'POST', path: '/corporations/{corporationId}/suppliers' },
   getSuppliersById: { method: 'GET', path: '/corporations/{corporationId}/suppliers/{supplierId}' },
   patchSuppliersById: { method: 'PATCH', path: '/corporations/{corporationId}/suppliers/{supplierId}' },
+  getSyncDeletions: { method: 'GET', path: '/corporations/{corporationId}/sync/deletions' },
   getTasks: { method: 'GET', path: '/corporations/{corporationId}/tasks' },
   postTasks: { method: 'POST', path: '/corporations/{corporationId}/tasks' },
   getTasksById: { method: 'GET', path: '/corporations/{corporationId}/tasks/{taskId}' },
@@ -173,6 +174,7 @@ export const operations = {
   postWriteOffsReview: { method: 'POST', path: '/corporations/{corporationId}/write-offs/{writeOffId}/review' },
   getYearEndById: { method: 'GET', path: '/corporations/{corporationId}/year-end/{fiscalYearId}' },
   getHealth: { method: 'GET', path: '/health' },
+  postInternalErasure: { method: 'POST', path: '/internal/erasure' },
   postInvitationsAccept: { method: 'POST', path: '/invitations/accept' },
   getMe: { method: 'GET', path: '/me' },
   patchMe: { method: 'PATCH', path: '/me' },
@@ -188,6 +190,9 @@ export const operations = {
   postWorkspacesClose: { method: 'POST', path: '/workspaces/{workspaceId}/close' },
   getWorkspacesCorporations: { method: 'GET', path: '/workspaces/{workspaceId}/corporations' },
   postWorkspacesCorporations: { method: 'POST', path: '/workspaces/{workspaceId}/corporations' },
+  deleteWorkspacesDeletion: { method: 'DELETE', path: '/workspaces/{workspaceId}/deletion' },
+  getWorkspacesDeletion: { method: 'GET', path: '/workspaces/{workspaceId}/deletion' },
+  postWorkspacesDeletion: { method: 'POST', path: '/workspaces/{workspaceId}/deletion' },
   getWorkspacesInvitations: { method: 'GET', path: '/workspaces/{workspaceId}/invitations' },
   postWorkspacesInvitations: { method: 'POST', path: '/workspaces/{workspaceId}/invitations' },
   deleteWorkspacesInvitationsById: { method: 'DELETE', path: '/workspaces/{workspaceId}/invitations/{invitationId}' },
@@ -355,6 +360,7 @@ export interface OperationTypes {
   postSuppliers: { params: { corporationId: string }; query: never; body: z.input<typeof v.createSupplierSchema> };
   getSuppliersById: { params: { corporationId: string; supplierId: string }; query: never; body: never };
   patchSuppliersById: { params: { corporationId: string; supplierId: string }; query: never; body: z.input<typeof v.updateSupplierSchema> };
+  getSyncDeletions: { params: { corporationId: string }; query: z.input<typeof v.syncDeletionsQuery>; body: never };
   getTasks: { params: { corporationId: string }; query: z.input<typeof v.taskListQuery>; body: never };
   postTasks: { params: { corporationId: string }; query: never; body: z.input<typeof v.createTaskSchema> };
   getTasksById: { params: { corporationId: string; taskId: string }; query: never; body: never };
@@ -372,6 +378,7 @@ export interface OperationTypes {
   postWriteOffsReview: { params: { corporationId: string; writeOffId: string }; query: never; body: never };
   getYearEndById: { params: { corporationId: string; fiscalYearId: string }; query: never; body: never };
   getHealth: { params: Record<never, never>; query: never; body: never };
+  postInternalErasure: { params: Record<never, never>; query: never; body: never };
   postInvitationsAccept: { params: Record<never, never>; query: never; body: z.input<typeof v.acceptInvitationSchema> };
   getMe: { params: Record<never, never>; query: never; body: never };
   patchMe: { params: Record<never, never>; query: never; body: z.input<typeof v.updateProfileSchema> };
@@ -387,6 +394,9 @@ export interface OperationTypes {
   postWorkspacesClose: { params: { workspaceId: string }; query: never; body: never };
   getWorkspacesCorporations: { params: { workspaceId: string }; query: never; body: never };
   postWorkspacesCorporations: { params: { workspaceId: string }; query: never; body: z.input<typeof v.createCorporationSchema> };
+  deleteWorkspacesDeletion: { params: { workspaceId: string }; query: never; body: never };
+  getWorkspacesDeletion: { params: { workspaceId: string }; query: never; body: never };
+  postWorkspacesDeletion: { params: { workspaceId: string }; query: never; body: z.input<typeof v.requestDeletionSchema> };
   getWorkspacesInvitations: { params: { workspaceId: string }; query: never; body: never };
   postWorkspacesInvitations: { params: { workspaceId: string }; query: never; body: z.input<typeof v.inviteMemberSchema> };
   deleteWorkspacesInvitationsById: { params: { workspaceId: string; invitationId: string }; query: never; body: never };

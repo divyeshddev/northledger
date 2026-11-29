@@ -106,32 +106,31 @@ select is_empty($$select fn from callable where anon$$, 'no function in our sche
 select results_eq($$select fn collate "default" from callable where auth order by 1$$, array[
   'private.corporations_with', 'private.current_user_id', 'private.is_valid_timezone', 'private.my_workspaces',
   'private.visible_user_ids', 'private.workspaces_with',
-  'public.accept_invitation', 'public.approve_support_access', 'public.change_member_role', 'public.close_workspace',
+  'public.accept_invitation', 'public.approve_support_access', 'public.cancel_workspace_deletion', 'public.change_member_role', 'public.close_workspace',
   'public.create_corporation', 'public.create_document', 'public.create_workspace', 'public.invite_member',
-  'public.leave_workspace', 'public.remove_member', 'public.revoke_invitation', 'public.revoke_support_access',
+  'public.leave_workspace', 'public.remove_member', 'public.request_workspace_deletion', 'public.revoke_invitation', 'public.revoke_support_access',
   'public.save_opening_balances', 'public.set_gst_method', 'public.set_gst_registration', 'public.set_member_scope',
   'public.set_numbering_format', 'public.set_onboarding_step', 'public.set_payroll_settings', 'public.set_shareholding', 'public.transfer_ownership',
-  'public.update_corporation_settings', 'public.update_document', 'public.update_workspace', 'public.workspace_support_access'
+  'public.update_corporation_settings', 'public.update_document', 'public.update_workspace', 'public.workspace_deletion_status', 'public.workspace_support_access'
 ], 'the functions callable by authenticated are exactly the allowlist (policy helpers + user RPCs)');
 select results_eq($$select fn collate "default" from callable where svc order by 1$$, array[
   'workflow.admin_tenants', 'workflow.advance_contract_recurrence', 'workflow.advisory_facts', 'workflow.allocate_payment', 'workflow.apply_credit_note',
   'workflow.approve_payroll_run', 'workflow.attach_expense_receipt', 'workflow.bulk_categorize_expenses', 'workflow.cancel_dividend',
   'workflow.claim_subscription_sync', 'workflow.close_fiscal_year', 'workflow.complete_subscription_sync', 'workflow.create_account', 'workflow.declare_dividend', 'workflow.delete_expense_draft',
-  'workflow.delete_invoice_draft', 'workflow.delete_mileage_log', 'workflow.delete_payroll_run_draft', 'workflow.export_manifest', 'workflow.export_rows', 'workflow.file_gst_hst_period',
+  'workflow.delete_invoice_draft', 'workflow.delete_mileage_log', 'workflow.delete_payroll_run_draft', 'workflow.erase_workspace', 'workflow.export_manifest', 'workflow.export_rows', 'workflow.file_gst_hst_period',
   'workflow.finalize_document', 'workflow.generate_fiscal_year', 'workflow.generate_gst_hst_periods', 'workflow.get_stripe_customer', 'workflow.gst_hst_period_lines',
   'workflow.gst_hst_threshold_data', 'workflow.gst_hst_worksheet_data', 'workflow.idempotency_begin', 'workflow.idempotency_finish', 'workflow.import_clients', 'workflow.issue_credit_note', 'workflow.issue_invoice',
-  'workflow.lapse_overdue_subscriptions', 'workflow.lock_period', 'workflow.log_auth_event', 'workflow.log_report_export', 'workflow.mark_invoice_sent', 'workflow.pay_expense', 'workflow.pay_payroll_run',
+  'workflow.lapse_overdue_subscriptions', 'workflow.lock_period', 'workflow.log_auth_event', 'workflow.log_report_export', 'workflow.mark_invoice_sent', 'workflow.mark_workspace_storage_purged', 'workflow.pay_expense', 'workflow.pay_payroll_run',
   'workflow.post_adjustment', 'workflow.post_expense', 'workflow.post_opening_balances', 'workflow.rate_limit_hit', 'workflow.record_bank_transfer',
   'workflow.record_gst_hst_payment', 'workflow.record_other_income', 'workflow.record_payment', 'workflow.record_payroll_remittance',
   'workflow.refund_unapplied', 'workflow.register_device', 'workflow.reimburse_mileage', 'workflow.relock_period', 'workflow.reopen_fiscal_year', 'workflow.report_balances', 'workflow.report_general_ledger', 'workflow.report_monthly_pl', 'workflow.reverse_payroll_run',
-  'workflow.revert_import', 'workflow.review_employee_ei', 'workflow.review_expense', 'workflow.review_payroll_run', 'workflow.review_write_off', 'workflow.revoke_device',
+  'workflow.revert_import', 'workflow.review_employee_ei', 'workflow.review_expense', 'workflow.review_payroll_run', 'workflow.review_write_off', 'workflow.revoke_device', 'workflow.run_workspace_deletions',
   'workflow.save_credit_note_draft', 'workflow.save_employee', 'workflow.save_expense_category', 'workflow.save_expense_draft',
   'workflow.save_invoice_draft', 'workflow.save_mileage_log', 'workflow.save_payroll_profile', 'workflow.save_payroll_run', 'workflow.save_stripe_customer', 'workflow.save_vehicle',
-  'workflow.settle_dividend', 'workflow.shareholder_loan_action', 'workflow.staff_identity', 'workflow.staff_request_support_access',
-  'workflow.stripe_customer_workspace', 'workflow.stripe_event_processed', 'workflow.support_workspace_summary', 'workflow.unlock_period', 'workflow.update_account',
-  'workflow.update_dividend_records', 'workflow.void_expense', 'workflow.void_invoice', 'workflow.void_payment', 'workflow.workspace_billing_usage', 'workflow.write_off_invoice',
+  'workflow.settle_dividend', 'workflow.shareholder_loan_action', 'workflow.staff_identity', 'workflow.staff_request_support_access', 'workflow.stripe_customer_workspace', 'workflow.stripe_event_processed', 'workflow.support_workspace_summary', 'workflow.sync_deletions', 'workflow.unlock_period', 'workflow.update_account',
+  'workflow.update_dividend_records', 'workflow.void_expense', 'workflow.void_invoice', 'workflow.void_payment', 'workflow.workspace_billing_usage', 'workflow.workspace_erasure_due', 'workflow.workspace_storage_paths', 'workflow.workspace_subscription_ids', 'workflow.write_off_invoice',
   'workflow.year_end_checklist'
-], 'the functions callable by service_role are exactly the allowlisted workflow functions (2a: 3, 2b: 6, Phase 4: 35, Phase 5: 22, Phase 6: 3, Phase 7: 8, Phase 8: 4, export: 2, import: 2, support access: 4)');
+], 'the functions callable by service_role are exactly the allowlisted workflow functions (2a: 3, 2b: 6, Phase 4: 35, Phase 5: 22, Phase 6: 3, Phase 7: 8, Phase 8: 4, export: 2, import: 2, Phase 9: 1, deletion: 6, support access: 4)');
 select is_empty($$
   select c.fn from callable c join pg_proc p on p.oid = c.oid
   where c.auth and exists (select 1 from unnest(p.proargnames) a where a ilike '%actor%')
@@ -147,8 +146,8 @@ select results_eq($$
   select (n.nspname || '.' || p.proname) collate "default" from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname in (select s from our_schemas) and p.prosecdef
     and pg_get_userbyid(p.proowner) not in ('nl_definer', 'nl_workflow') order by 1
-$$, array['private.mfa_factor_state', 'private.verified_email_of'],
-  'the only definer functions owned by postgres are the two single-purpose readers of auth.* (verified email, MFA factor age)');
+$$, array['private.mfa_factor_state', 'private.verified_email_of', 'workflow.erase_workspace'],
+  'the only definer functions owned by postgres are the two single-purpose readers of auth.* (verified email, MFA factor age) and the workspace eraser, which must get past the append-only triggers');
 select is_empty($$
   select r.rolname::text from pg_roles r where r.rolname in ('nl_definer', 'nl_workflow') and (r.rolbypassrls or r.rolsuper or r.rolcanlogin)
 $$, 'nl_definer and nl_workflow are NOLOGIN, non-superuser and do not bypass RLS');

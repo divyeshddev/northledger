@@ -39,6 +39,7 @@ export const appRoutes = [
   '/settings/security',
   '/settings/support-access',
   '/settings/close-workspace',
+  '/settings/delete-workspace',
 ] as const;
 /** The onboarding page needs a user with no workspace: the saved "fresh" session. */
 export const onboardingRoutes = ['/onboarding'] as const;

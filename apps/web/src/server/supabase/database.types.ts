@@ -5262,6 +5262,7 @@ export type Database = {
         Args: { p_duration_minutes?: number; p_grant_id: string };
         Returns: undefined;
       };
+      cancel_workspace_deletion: { Args: { p_workspace_id: string }; Returns: undefined };
       change_member_role: {
         Args: {
           p_role: Database['public']['Enums']['member_role'];
@@ -5317,6 +5318,10 @@ export type Database = {
       };
       leave_workspace: { Args: { p_workspace_id: string }; Returns: undefined };
       remove_member: { Args: { p_user_id: string; p_workspace_id: string }; Returns: undefined };
+      request_workspace_deletion: {
+        Args: { p_confirm_name: string; p_export_acknowledged: boolean; p_workspace_id: string };
+        Returns: Json;
+      };
       revoke_invitation: { Args: { p_invitation_id: string }; Returns: undefined };
       revoke_support_access: { Args: { p_grant_id: string }; Returns: undefined };
       save_opening_balances: {
@@ -5401,6 +5406,7 @@ export type Database = {
         Args: { p_name?: string; p_settings?: Json; p_workspace_id: string };
         Returns: undefined;
       };
+      workspace_deletion_status: { Args: { p_workspace_id: string }; Returns: Json };
       workspace_support_access: {
         Args: { p_workspace_id: string };
         Returns: {
@@ -5583,6 +5589,7 @@ export type Database = {
         Args: { p_actor_user_id: string; p_corporation_id: string; p_run_id: string };
         Returns: undefined;
       };
+      erase_workspace: { Args: { p_workspace_id: string }; Returns: Json };
       export_manifest: {
         Args: { p_actor_user_id: string; p_corporation_id: string };
         Returns: Json;
@@ -5730,6 +5737,7 @@ export type Database = {
         Args: { p_actor_user_id: string; p_corporation_id: string; p_invoice_id: string };
         Returns: undefined;
       };
+      mark_workspace_storage_purged: { Args: { p_workspace_id: string }; Returns: undefined };
       pay_expense: {
         Args: {
           p_actor_user_id: string;
@@ -5941,6 +5949,7 @@ export type Database = {
         Returns: undefined;
       };
       revoke_device: { Args: { p_actor_user_id: string; p_device_id: string }; Returns: undefined };
+      run_workspace_deletions: { Args: Record<PropertyKey, never>; Returns: Json };
       save_credit_note_draft: {
         Args: {
           p_actor_user_id: string;
@@ -6075,6 +6084,15 @@ export type Database = {
         Args: { p_staff_user_id: string; p_workspace_id: string };
         Returns: Json;
       };
+      sync_deletions: {
+        Args: {
+          p_actor_user_id: string;
+          p_corporation_id: string;
+          p_limit?: number;
+          p_since: string;
+        };
+        Returns: Json;
+      };
       unlock_period: {
         Args: {
           p_actor_user_id: string;
@@ -6135,6 +6153,12 @@ export type Database = {
         Returns: string;
       };
       workspace_billing_usage: { Args: { p_workspace_id: string }; Returns: Json };
+      workspace_erasure_due: { Args: Record<PropertyKey, never>; Returns: Json };
+      workspace_storage_paths: {
+        Args: { p_after: string; p_limit: number; p_workspace_id: string };
+        Returns: Json;
+      };
+      workspace_subscription_ids: { Args: { p_workspace_id: string }; Returns: Json };
       write_off_invoice: {
         Args: {
           p_actor_user_id: string;

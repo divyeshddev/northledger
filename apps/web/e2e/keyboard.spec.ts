@@ -135,6 +135,7 @@ test.describe('honest, working sign-in and navigation', () => {
       'Security',
       'Support access',
       'Close workspace',
+      'Delete workspace',
     ]);
   });
 

@@ -1,5 +1,10 @@
 # NorthLedger — Status
 
+## Workspace deletion workflow (branch `phase-7-deletion`, builder thread, 2026-11-28)
+
+Built: request (Owner, aal2, typed name, export prompt) with a 30-day grace, cancel, sealing with the six-year retention date, the daily pg_cron state job, the destructive `workflow.erase_workspace` (trigger exemption flag, no `session_replication_role`; migration 20261220100100), the server-side erasure runner (Stripe cancel, file purge, then rows), the API (`/workspaces/{id}/deletion` GET/POST/DELETE, `/internal/erasure`), the Owner screen `/settings/delete-workspace`, pgTAP `117-workspace-deletion`, unit tests for the runner. Decisions D-150 to D-153.
+**Not verified locally** (no database in the builder environment): all SQL, pgTAP and the generated `database.types.ts` (hand-edited, `Args: never` for the two no-argument functions) are checked only by CI. **Open for CEO/CPA:** the six-year rule and what a sealed workspace's members may still see. **Not built:** user-level account deletion (person with no workspace), a scheduler entry for `/internal/erasure` (needs `CRON_SECRET` and a Vercel cron or equivalent), email to the owner at grace end.
+
 ## Phase 7 — SaaS commercial features: STARTED, first slice only (branch `phase-7-saas`, cut from `main` after Phase 6 merged as 6d77e1a)
 
 **Updated:** 2026-11-18. Built: the central plan and entitlement module (`packages/domain/src/billing`, 15 unit tests, typecheck clean; `canWrite` fails closed, overrides are sanitised, counts are validated, storage and seat checks added after the Opus review). It is **not called by any API or screen yet**. Also built: the design and owner checklist in `docs/billing/BILLING.md`. **No Stripe account, key or code exists; nothing has touched Stripe.** Limits are provisional placeholders and no price is defined. Not built: Checkout and portal, webhooks and sync, tasks and reminders, the scheduler, email, CSV import, workspace export and deletion, the platform admin area, support access, marketing pages. Opus 5.5 reviewed the slice and required changes, made in two follow-up commits; the billing state machine still needs an Opus review before it is built. Owner decision recorded: the accountant role is the free seat, bookkeepers count (a possible reading that bookkeepers are free too is noted in `docs/billing/BILLING.md`). Still open: the grace period. Draft PR 8 is open; CI is green on d85d791.
@@ -346,3 +351,11 @@ Owner: read the Phase 2b hand-off, `docs/database/LEDGER-LIMITATIONS.md` and the
 **Verification status: see the run noted in the hand-off.** Locally (no Docker, so no database): type check, lint, the unit tests of every package and `pnpm format:check` pass; the production build compiles. **Not run locally, CI only:** pgTAP (`supabase/tests/database/116`, `117`, and the catalog test), the integration tests (including `api-journey.integration.test.ts`) and the Playwright specs (`e2e/pwa.spec.ts`, the sign-out cache test in `auth-flows.spec.ts`). The generated `database.types.ts` additions were written by hand to match what the generator emits; `pnpm check:db-types` in CI is the judge.
 
 **Not built / caveats:** see MOBILE-STRATEGY section 7 (no Expo scratch app, no response schemas, no tombstones, no Lighthouse, no push sending, STORE-POLICIES not written, no phone-width screenshots reviewed). Opus 5.5 advisor review of the API audit and the sync and idempotency design was **not** requested from this thread (the advisor is the coordinator's to schedule). Merge note: the catalog test allowlist and `database.types.ts` are edited by several threads; expect a trivial conflict with the tasks and billing branches.
+
+---
+
+## Phase 9 — Expo app, first slice (builder thread; branch `phase-9-mobile`, cut from `main` after PR 12)
+
+**Updated:** 2026-11-28. Built: delete tombstones for sync (`ops.sync_deletions`, trigger, `workflow.sync_deletions`, `GET /corporations/{id}/sync/deletions`; D-9-1), response schemas for the app's operations in OpenAPI and the typed client (D-9-2), and `apps/mobile` (sign-in, biometric unlock, corporation switcher, receipt capture, expense drafts, time entry, encrypted offline queue). Details and the honest not-done list: `docs/mobile/MOBILE-STRATEGY.md` section 8.
+
+**Verification:** locally, type check, lint and unit tests (queue: 9 tests) for the mobile app, all packages and web, and `expo export --platform android` succeeds. pgTAP, the API journey integration test and e2e run only in CI (no Docker here); see the PR for their result. Not run on a phone or simulator.
