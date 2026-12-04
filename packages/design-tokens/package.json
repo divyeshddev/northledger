@@ -16,7 +16,7 @@
   },
   "devDependencies": {
     "@northledger/config": "workspace:*",
-    "@types/node": "22.19.1",
+    "@types/node": "26.6.11",
     "eslint": "10.14.0",
     "vitest": "5.1.0"
   }

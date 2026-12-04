@@ -15,7 +15,7 @@
   "devDependencies": {
     "@northledger/config": "workspace:*",
     "@supabase/supabase-js": "2.119.0",
-    "@types/node": "22.19.1",
+    "@types/node": "26.6.11",
     "@types/pg": "8.23.1",
     "eslint": "10.14.0",
     "pg": "8.23.1",
